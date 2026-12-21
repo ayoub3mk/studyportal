@@ -10731,3 +10731,4 @@ function closeWheelModal() {
         spinBtn.innerHTML = '<i class="fa-solid fa-rotate me-2"></i> أدر العجلة';
     }
 }
+

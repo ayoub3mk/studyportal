@@ -1223,54 +1223,17 @@ tailwind.config = {
      ============================================================ -->
 <section id="tab-calculator" class="hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-6 mb-4 text-center">
-        
-        <h3 class="text-xl font-black text-slate-900 dark:text-white mb-6">
+        <h3 class="text-xl font-black text-slate-900 dark:text-white mb-4">
             <i class="fa-solid fa-calculator text-brand-500 me-2"></i>
-            الحاسبة العلمية 991 Plus
+            الحاسبة (Mathda)
         </h3>
-        
-        <button onclick="openCalcApp()" 
-            class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-base font-black shadow-lg transition-all mb-3">
-            <i class="fa-solid fa-bolt me-2"></i>
-            افتح التطبيق
-        </button>
-        
-        <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-6">
-            إذا لم يكن مثبتًا، سيتم توجيهك لصفحة التحميل
+        <iframe src="https://mathda.com/calculator" title="Mathda Calculator"
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700"
+            style="height: 600px;" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+            إذا لم تظهر، افتح في
+            <a href="https://mathda.com/calculator" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 underline">نافذة جديدة</a>.
         </p>
-        
-        <div class="mt-4 w-full">
-            <iframe src="https://mathda.com" title="Mathda Calculator" 
-                class="w-full rounded-xl border border-slate-200 dark:border-slate-700" 
-                style="height: 600px;" loading="lazy" referrerpolicy="no-referrer"></iframe>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
-                إذا لم تظهر الحاسبة، افتحها في 
-                <a href="https://mathda.com" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 underline">نافذة جديدة</a>.
-            </p>
-        </div>
-        
-        <div class="flex flex-wrap items-center justify-center gap-3">
-            <a href="https://play.google.com/store/apps/details?id=advanced.scientific.calculator.calc991.plus&pcampaignid=web_share" 
-               target="_blank" rel="noopener noreferrer"
-               class="inline-flex items-center gap-3 px-5 py-2.5 rounded-xl bg-black hover:bg-slate-900 text-white transition-all">
-                <svg viewBox="0 0 512 512" class="w-7 h-7" fill="currentColor"><path d="M325.3 234.3L104.6 13l280.8 161.2-60.1 60.1zM47 0C34 6.8 25.3 19.2 25.3 35.3v441.3c0 16.1 8.7 28.5 21.7 35.3l256.6-256L47 0zm425.2 225.6l-58.9-34.1-65.7 64.5 65.7 64.5 60.1-34.1c18-14.3 18-46.5-1.2-60.8zM104.6 499l280.8-161.2-60.1-60.1L104.6 499z"/></svg>
-                <div class="text-left">
-                    <p class="text-[9px] uppercase tracking-wider opacity-80 leading-none">GET IT ON</p>
-                    <p class="text-base font-bold leading-tight">Google Play</p>
-                </div>
-            </a>
-            
-            <a href="https://apps.apple.com/us/app/scientific-calculator-plus-991/id1449106995" 
-               target="_blank" rel="noopener noreferrer"
-               class="inline-flex items-center gap-3 px-5 py-2.5 rounded-xl bg-black hover:bg-slate-900 text-white transition-all">
-                <svg viewBox="0 0 24 24" class="w-7 h-7" fill="currentColor"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-                <div class="text-left">
-                    <p class="text-[9px] uppercase tracking-wider opacity-80 leading-none">Download on the</p>
-                    <p class="text-base font-bold leading-tight">App Store</p>
-                </div>
-            </a>
-        </div>
-        
     </div>
 </section>
 </main>
