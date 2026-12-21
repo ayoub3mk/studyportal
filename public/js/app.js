@@ -1826,8 +1826,13 @@ function renderHomework() {
         var pc = hwItem.priority === 'urgent' ? 'prio-urgent' : hwItem.priority === 'medium' ? 'prio-medium' : 'prio-normal';
         var pl = hwItem.priority === 'urgent' ? 'عاجل' : hwItem.priority === 'medium' ? 'متوسط' : 'عادي';
         var dt = hwItem.due ? formatDue(hwItem.due) : 'بدون موعد';
+        var isOverdue = false;
+        if (hwItem.due && !hwItem.completed) {
+            var dd = parseLocalDate(hwItem.due);
+            if (dd) { dd.setHours(0,0,0,0); var tt = new Date(); tt.setHours(0,0,0,0); if (dd < tt) isOverdue = true; }
+        }
         var card = document.createElement('div');
-        card.className = 'border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 bg-white dark:bg-slate-800 flex items-start gap-2 group';
+        card.className = 'border rounded-xl p-2.5 flex items-start gap-2 group ' + (isOverdue ? 'border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800');
         card.innerHTML = '' +
             '<button onclick="toggleHw(\'' + hwItem.id + '\')" class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ' +
                 (hwItem.completed ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-400') + '">' +
@@ -1851,7 +1856,7 @@ function renderHomework() {
 }
 function formatDue(due) {
     var today = new Date(); today.setHours(0,0,0,0);
-    var d = new Date(due); d.setHours(0,0,0,0);
+    var d = parseLocalDate(due); if (!d) return due || 'بدون موعد'; d.setHours(0,0,0,0);
     var diff = Math.round((d - today) / 86400000);
     if (diff < 0) return 'متأخر · ' + due;
     if (diff === 0) return 'اليوم · ' + due;
@@ -1874,7 +1879,8 @@ function openAddHomeworkModal() {
     if (document.getElementById('hwSubjectSelect').options.length) document.getElementById('hwSubjectSelect').selectedIndex = 0;
     document.getElementById('hwTitleInput').value = '';
     document.getElementById('hwDetailsInput').value = '';
-    document.getElementById('hwDueInput').value = '';
+    var _d = new Date(); _d.setDate(_d.getDate() + 3);
+    document.getElementById('hwDueInput').value = _d.toISOString().slice(0, 10);
     document.getElementById('hwPriorityInput').value = 'normal';
     document.getElementById('homeworkModal').classList.remove('hidden');
 }
