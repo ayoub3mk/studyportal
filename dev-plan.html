@@ -35,7 +35,7 @@
   .progress-wrap{margin-top:16px}
   .progress-top{display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; font-weight:600}
   .progress-bar{height:10px; background:var(--line); border-radius:99px; overflow:hidden}
-  .progress-fill{height:100%; width:7.1%; background:linear-gradient(90deg,var(--done),#34d399); border-radius:99px}
+  .progress-fill{height:100%; width:8.9%; background:linear-gradient(90deg,var(--done),#34d399); border-radius:99px}
   .legend{display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-top:12px}
   .legend b{color:var(--ink)}
   .legend .ok{color:var(--done)}
@@ -104,7 +104,7 @@
     <p class="sub">تطوير وظيفي وميزات فقط — التصميم الحالي يبقى كما هو.</p>
     <div class="meta">منجز سابقاً: تقسيم <code>index.html</code> إلى CSS و JS.</div>
     <div class="progress-wrap">
-      <div class="progress-top"><span>التقدم</span><span>4 من 56 بنداً منجز</span></div>
+      <div class="progress-top"><span>التقدم</span><span>5 من 56 بنداً منجز</span></div>
       <div class="progress-bar"><div class="progress-fill"></div></div>
     </div>
     <div class="legend">
@@ -137,9 +137,9 @@
 
   <!-- ثانياً -->
   <section class="card">
-    <div class="sec-head"><h2>ثانياً: تطويرات الميزات الأساسية (الـ30 ميزة)</h2><span class="count">0 / 30</span></div>
+    <div class="sec-head"><h2>ثانياً: تطويرات الميزات الأساسية (الـ30 ميزة)</h2><span class="count">1 / 30</span></div>
     <ul class="items">
-      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> الحسابات والمستخدمون</div><div class="desc"><ul><li>مراجعة العزل التام بين المستخدمين (JWT + req.userId) في كل المسارات.</li><li>التأكد من cascade delete عند حذف مستخدم.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> الحسابات والمستخدمون</div><div class="desc"><ul><li>مراجعة العزل التام بين المستخدمين (JWT + req.userId) في كل المسارات.</li><li>التأكد من cascade delete عند حذف مستخدم.</li></ul></div><div class="desc">تمّت المراجعة: كل المسارات تستخدم req.userId وتتحقق من الملكية. حذف المستخدم صار يحذف كل بياناته المرتبطة داخل معاملة واحدة. طرد المستخدم المحذوف أو المعطّل عند فتح التطبيق.</div></div><span class="state ok">منجز</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> قائمة المراجعة</div><div class="desc"><ul><li>إضافة حقل «مواد الحفظ» (نوع مادة memorization).</li><li>حالة لكل درس حفظ: «تم الحفظ ✓» / «قيد الحفظ» / «لم يُحفظ» + شريط تقدم.</li><li>تحسين البحث والفلترة.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> نظام التمارين</div><div class="desc"><ul><li>الحفاظ على Drag &amp; Drop والأسهم ↑↓.</li><li>مراجعة البادج 2/5 وحفظ النص Debounced.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">4.</span> الجدول الأسبوعي</div><div class="desc"><ul><li>تحسين جدول A/B ومنطق currentWeekLetter().</li><li>التأكد من استعادة الجدول الافتراضي (20 حصة).</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
@@ -237,7 +237,7 @@
   </div>
 
   <footer>
-    الحالة: 4 بنود منجزة في الكود المحلي — غير مرفوعة بعد إلى GitHub.
+    الحالة: 5 بنود منجزة في الكود المحلي — غير مرفوعة بعد إلى GitHub.
   </footer>
 
 </main>

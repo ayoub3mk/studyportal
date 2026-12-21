@@ -287,6 +287,7 @@ app.delete('/api/users/:userId', accountAuthRequired, async function(req, res) {
         }
 
         await db.deleteUser(userId);
+        delete aiChats[userId];
         res.json({ ok: true });
     } catch (err) {
         console.error('Delete user error:', err);
@@ -302,8 +303,9 @@ app.delete('/api/users/:userId', accountAuthRequired, async function(req, res) {
 app.get('/api/me', userAuthRequired, async function(req, res) {
     try {
         var user = await db.findUserById(req.userId);
-        if (!user) {
-            return res.status(404).json({ error: 'not_found' });
+        if (!user || user.disabled) {
+            res.clearCookie('user_token');
+            return res.status(401).json({ error: user ? 'user_disabled' : 'not_found' });
         }
 
         var data = (await db.getUserData(req.userId)) || {};

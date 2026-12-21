@@ -113,7 +113,33 @@ async function updateUserProfile(userId, profile) {
 }
 
 async function deleteUser(userId) {
-    await pool.query('DELETE FROM users WHERE id = $1', [userId]);
+    /* حذف كل بيانات المستخدم المرتبطة ثم المستخدم نفسه — داخل معاملة واحدة */
+    var client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query(
+            'DELETE FROM tutoring_items WHERE session_id IN (SELECT id FROM tutoring_sessions WHERE user_id = $1)',
+            [userId]
+        );
+        await client.query('DELETE FROM tutoring_sessions WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM exam_results WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM subject_coefficients WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM daily_progress WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM user_stats WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM user_badges WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM focus_sessions WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM messages WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM parent_link_codes WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM parent_children WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM user_data WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM users WHERE id = $1', [userId]);
+        await client.query('COMMIT');
+    } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+    } finally {
+        client.release();
+    }
 }
 /* ============================================================
    لوحة المدير: نظرة عامة على الموقع
