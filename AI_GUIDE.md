@@ -265,6 +265,7 @@
 | `5541ee0` | **أولاً/4 RTL/LTR:** إضافة `applyDirection()` واستدعاؤها في التحميل/الدخول/الاستيراد/تغيير اللغة؛ تحويل العشرات من أصناف Tailwind الفيزيائية إلى منطقية (`me-`, `ms-`, `ps-`, `pe-`, `start-`, `text-start`, `text-end`, `border-e-2`) في `index.html` و`app.js`؛ تحويل حشو حقول الدخول/البحث في `main.css` إلى `padding-block/inline`؛ `tutorial-tip i` إلى `margin-inline-end`؛ رفع SW إلى v6. |
 | `cb9ab8e` | **ثانياً/1 الحسابات والمستخدمون:** مراجعة العزل (سليمة). `deleteUser` في `db.js` صار يحذف داخل معاملة واحدة كل صفوف المستخدم (tutoring_items عبر sessions، tutoring_sessions، exam_results، subject_coefficients، daily_progress، user_stats، user_badges، focus_sessions، messages، parent_link_codes، parent_children، user_data) ثم `users`. `DELETE /api/users/:userId` يمسح `aiChats[userId]`. `/api/me` يطرد المستخدم المحذوف/المعطّل (يمسح الكوكي ويرجع 401). |
 | (آخر commit) | **ثانياً/2 مواد الحفظ + هذا الدليل:** نوع المادة `memorization`، مربع اختيار في مودال المادة، 3 حالات لكل درس مع زر تبديل، شريط تقدم وبادج، بحث/فلتر محسّنان (اسم المادة + إخفاء البطاقات الفارغة + دالة `itemMatchesFilter` موحدة)، إضافة سريعة باسم درس، رفع SW إلى v7، إنشاء `AI_GUIDE.md`. |
+| `2a0bef3` | **ثانياً/3-4 التمارين + الجدول:** مراجعة Drag & Drop/أسهم/بادج/Debounced؛ currentWeekLetter() ب parsing محلي؛ resetTimetable() clone؛ رفع SW إلى v8. |
 
 التقدم الحالي في `dev-plan.html`: **8 من 56** (أولاً 4/4، ثانياً 4/30، ثالثاً 0/2، رابعاً 0/20).
 
