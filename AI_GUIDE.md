@@ -227,7 +227,7 @@
   الأيقونات، `css/main.css`، و5 ملفات JS) ويستخدم **cache-first** للملفات
   الساكنة و**network-first** للتنقل.
 - **قاعدة إلزامية:** عند أي تعديل على ملفات `public/` الساكنة ارفع
-  `CACHE_NAME` (حالياً `study-portal-v7`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
+  `CACHE_NAME` (حالياً `study-portal-v8`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
 - بعد الرفع: Hard Refresh / إعادة تحميل الصفحة مرتين.
 
 ---
@@ -236,7 +236,7 @@
 
 - المستودع: `https://github.com/ayoub3mk/studyportal`، الفرع `main`، clone محلي
   في مجلد المشروع (workspace). الهوية المحلية: `ayoub3mk <...@users.noreply.github.com>`.
-- **لا يوجد لدينا رمز رفع (push) إلى GitHub.** المستخدم **يرفع يدوياً** من موقع
+- **الرفع إلى GitHub ممكن عندما يزود المستخدم رمزاً (token).** بدون رمز نكتفي بـ commits محلية، والمستخدم **يرفع يدوياً** من موقع
   GitHub (سحب وإفلات الملفات). لذلك:
   - اعمل commits محلية فقط، لا `git push`.
   - بعد كل مهمة، أخبر المستخدم بالملفات التي يجب رفعها (داخل `public/` و/أو
@@ -266,7 +266,7 @@
 | `cb9ab8e` | **ثانياً/1 الحسابات والمستخدمون:** مراجعة العزل (سليمة). `deleteUser` في `db.js` صار يحذف داخل معاملة واحدة كل صفوف المستخدم (tutoring_items عبر sessions، tutoring_sessions، exam_results، subject_coefficients، daily_progress، user_stats، user_badges، focus_sessions، messages، parent_link_codes، parent_children، user_data) ثم `users`. `DELETE /api/users/:userId` يمسح `aiChats[userId]`. `/api/me` يطرد المستخدم المحذوف/المعطّل (يمسح الكوكي ويرجع 401). |
 | (آخر commit) | **ثانياً/2 مواد الحفظ + هذا الدليل:** نوع المادة `memorization`، مربع اختيار في مودال المادة، 3 حالات لكل درس مع زر تبديل، شريط تقدم وبادج، بحث/فلتر محسّنان (اسم المادة + إخفاء البطاقات الفارغة + دالة `itemMatchesFilter` موحدة)، إضافة سريعة باسم درس، رفع SW إلى v7، إنشاء `AI_GUIDE.md`. |
 
-التقدم الحالي في `dev-plan.html`: **6 من 56** (أولاً 4/4، ثانياً 2/30، ثالثاً 0/2، رابعاً 0/20).
+التقدم الحالي في `dev-plan.html`: **8 من 56** (أولاً 4/4، ثانياً 4/30، ثالثاً 0/2، رابعاً 0/20).
 
 ---
 

@@ -1632,7 +1632,7 @@ function clearSlot() {
 }
 function resetTimetable() {
     if (!confirm('استعادة الجدول الافتراضي؟')) return;
-    appState.timetable = getDefaultTimetable();
+    appState.timetable = JSON.parse(JSON.stringify(getDefaultTimetable()));
     renderTimetable();
     renderSmartAssistant();
     saveState();

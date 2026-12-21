@@ -60,12 +60,21 @@ function findSubjectById(id) {
     }
     return null;
 }
+function parseLocalDate(value) {
+    if (!value) return null;
+    var m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    var d = new Date(value);
+    return isNaN(d.getTime()) ? null : d;
+}
 function currentWeekLetter() {
     if (appState.manualWeek === "A" || appState.manualWeek === "B") return appState.manualWeek;
-    if (!appState.weekAStart) return "A";
-    var start = new Date(appState.weekAStart); start.setHours(0,0,0,0);
-    var now = new Date(); now.setHours(0,0,0,0);
-    var days = Math.floor((now - start) / 86400000);
-    return (Math.floor(days / 7) % 2 === 0) ? "A" : "B";
+    var start = parseLocalDate(appState.weekAStart);
+    if (!start) return "A";
+    start.setHours(0, 0, 0, 0);
+    var now = new Date(); now.setHours(0, 0, 0, 0);
+    var days = Math.floor((now.getTime() - start.getTime()) / 86400000);
+    var weeks = Math.floor(days / 7);
+    return (weeks % 2 === 0) ? "A" : "B";
 }
 
