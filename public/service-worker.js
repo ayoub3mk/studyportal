@@ -1,9 +1,15 @@
-var CACHE_NAME = 'study-portal-v4';
+var CACHE_NAME = 'study-portal-v5';
 var urlsToCache = [
     '/',
     '/manifest.json',
     '/icon-192.png',
-    '/icon-512.png'
+    '/icon-512.png',
+    '/css/main.css',
+    '/js/i18n.js',
+    '/js/defaults.js',
+    '/js/state.js',
+    '/js/utils.js',
+    '/js/app.js'
 ];
 
 self.addEventListener('install', function(event) {

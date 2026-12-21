@@ -1,0 +1,10502 @@
+/* ============================================================
+   الجزء 5: مصادقة الحساب
+   ============================================================ */
+function showAccTab(tab) {
+    var l = document.getElementById('tabAccLoginBtn');
+    var r = document.getElementById('tabAccRegisterBtn');
+    var lf = document.getElementById('accLoginForm');
+    var rf = document.getElementById('accRegisterForm');
+    if (tab === 'login') {
+        l.classList.add('bg-white','text-slate-900','shadow-sm');
+        l.classList.remove('text-slate-500','dark:text-slate-300');
+        r.classList.remove('bg-white','text-slate-900','shadow-sm');
+        r.classList.add('text-slate-500','dark:text-slate-300');
+        lf.classList.remove('hidden');
+        rf.classList.add('hidden');
+    } else {
+        r.classList.add('bg-white','text-slate-900','shadow-sm');
+        r.classList.remove('text-slate-500','dark:text-slate-300');
+        l.classList.remove('bg-white','text-slate-900','shadow-sm');
+        l.classList.add('text-slate-500','dark:text-slate-300');
+        rf.classList.remove('hidden');
+        lf.classList.add('hidden');
+    }
+}
+
+function submitAccLogin(e) {
+    e.preventDefault();
+    var u = document.getElementById('accLoginUsername').value.trim();
+    var p = document.getElementById('accLoginPassword').value;
+    var err = document.getElementById('accLoginError');
+    var btn = document.getElementById('accLoginBtn');
+    err.classList.add('hidden');
+    if (!u || !p) { err.textContent = 'املأ الحقول'; err.classList.remove('hidden'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading mr-2"></i> جار الدخول...';
+    fetch('/api/account/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username: u, password: p })
+    })
+    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-2"></i> دخول';
+        if (!res.ok) {
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        AUTH_TOKEN = res.data.token;
+        CURRENT_ACCOUNT = res.data.account;
+        try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+        enterAccountPanel();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-2"></i> دخول';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+function submitAccRegister(e) {
+    e.preventDefault();
+    var u = document.getElementById('accRegisterUsername').value.trim();
+    var p = document.getElementById('accRegisterPassword').value;
+    var p2 = document.getElementById('accRegisterPassword2').value;
+    var err = document.getElementById('accRegisterError');
+    var btn = document.getElementById('accRegisterBtn');
+    err.classList.add('hidden');
+    if (p !== p2) { err.textContent = 'كلمتا السر مختلفتان'; err.classList.remove('hidden'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading mr-2"></i> جار الإنشاء...';
+    fetch('/api/account/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username: u, password: p })
+    })
+    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i> إنشاء الحساب';
+        if (!res.ok) {
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        AUTH_TOKEN = res.data.token;
+        CURRENT_ACCOUNT = res.data.account;
+        try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+        enterAccountPanel();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i> إنشاء الحساب';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* ============================================================
+   الجزء 6: لوحة المستخدمين
+   ============================================================ */
+function enterAccountPanel() {
+    document.getElementById('accountScreen').classList.add('hidden');
+    document.getElementById('usersScreen').classList.remove('hidden');
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('accountNameDisplay').textContent = CURRENT_ACCOUNT.username;
+    loadUsers();
+}
+
+function loadUsers() {
+    fetch('/api/users', {
+        credentials: 'include',
+        headers: AUTH_TOKEN ? { 'Authorization': 'Bearer ' + AUTH_TOKEN } : {}
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        CURRENT_USERS = data.users || [];
+        renderUsersList();
+    })
+    .catch(function(err) {
+        console.error('Load users error:', err);
+    });
+}
+
+function renderUsersList() {
+    var c = document.getElementById('usersList');
+    c.innerHTML = '';
+    if (CURRENT_USERS.length === 0) {
+        c.innerHTML = '<div class="col-span-2 text-center py-12 text-slate-500 dark:text-slate-400"><i class="fa-solid fa-users text-4xl mb-3 opacity-30"></i><p>لا يوجد مستخدمون بعد</p><p class="text-xs mt-2">انقر "إضافة مستخدم" للبدء</p></div>';
+        return;
+    }
+    CURRENT_USERS.forEach(function(u) {
+        var card = document.createElement('div');
+        card.className = 'user-card bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-md border border-slate-200 dark:border-slate-700';
+        card.onclick = function() { openUserPasswordModal(u); };
+        var html = '';
+        html += '<div class="flex items-start justify-between mb-3">';
+        html += '<img class="w-14 h-14 rounded-2xl object-cover border-2 border-brand-500/30" src="' + escapeHtml(u.avatar || DEFAULT_AVATAR) + '" alt="">';
+        html += '<button onclick="event.stopPropagation(); deleteUser(\'' + u.id + '\')" class="delete-user-btn w-9 h-9 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-500 dark:text-red-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors"><i class="fa-solid fa-trash text-xs"></i></button>';
+        html += '</div>';
+        html += '<h3 class="font-bold text-lg text-slate-900 dark:text-white">' + escapeHtml(u.name) + '</h3>';
+        html += '<p class="text-xs text-slate-500 dark:text-slate-400">' + escapeHtml(u.grade || 'لم يُعيَّن بعد') + '</p>';
+        html += '<div class="mt-3 flex items-center gap-2 text-xs text-brand-600 dark:text-brand-400 font-bold"><i class="fa-solid fa-arrow-left"></i><span>انقر للدخول</span></div>';
+        card.innerHTML = html;
+        c.appendChild(card);
+    });
+}
+
+function openAddUserModal() {
+    document.getElementById('newUserName').value = '';
+    document.getElementById('newUserPassword').value = '';
+    document.getElementById('addUserError').classList.add('hidden');
+    document.getElementById('addUserModal').classList.remove('hidden');
+}
+function closeAddUserModal() {
+    document.getElementById('addUserModal').classList.add('hidden');
+}
+function submitAddUser(e) {
+    e.preventDefault();
+    var name = document.getElementById('newUserName').value.trim();
+    var pwd = document.getElementById('newUserPassword').value.trim();
+    var err = document.getElementById('addUserError');
+    var btn = document.getElementById('addUserBtn');
+    err.classList.add('hidden');
+    if (!name) { err.textContent = 'اسم المستخدم مطلوب'; err.classList.remove('hidden'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    fetch('/api/users', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + AUTH_TOKEN
+        },
+        credentials: 'include',
+        body: JSON.stringify({ name: name, password: pwd })
+    })
+    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = 'إضافة';
+        if (!res.ok) {
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeAddUserModal();
+        loadUsers();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'إضافة';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+function deleteUser(userId) {
+    if (!confirm('حذف المستخدم؟ سيتم حذف كل بياناته.')) return;
+    fetch('/api/users/' + userId, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: AUTH_TOKEN ? { 'Authorization': 'Bearer ' + AUTH_TOKEN } : {}
+    })
+    .then(function(r) { return r.json(); })
+    .then(function() { loadUsers(); })
+    .catch(function(err) { console.error(err); });
+}
+
+function openUserPasswordModal(user) {
+    selectedUserId = user.id;
+    document.getElementById('userPasswordName').textContent = user.name;
+    document.getElementById('userPasswordInput').value = '';
+    document.getElementById('userPasswordError').classList.add('hidden');
+    document.getElementById('userPasswordModal').classList.remove('hidden');
+    setTimeout(function() { document.getElementById('userPasswordInput').focus(); }, 100);
+}
+function closeUserPasswordModal() {
+    document.getElementById('userPasswordModal').classList.add('hidden');
+    selectedUserId = null;
+}
+function submitUserPassword(e) {
+    e.preventDefault();
+    var pwd = document.getElementById('userPasswordInput').value;
+    var err = document.getElementById('userPasswordError');
+    var btn = document.getElementById('userPasswordBtn');
+    err.classList.add('hidden');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    fetch('/api/users/' + selectedUserId + '/login', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + AUTH_TOKEN
+        },
+        credentials: 'include',
+        body: JSON.stringify({ password: pwd })
+    })
+    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = 'دخول';
+        if (!res.ok) {
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeUserPasswordModal();
+        CURRENT_USER = res.data.user;
+        enterUserApp();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'دخول';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* ============================================================
+   الجزء 7: دخول المستخدم للتطبيق
+   ============================================================ */
+function enterUserApp() {
+    document.getElementById('usersScreen').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    loadUserData();
+}
+
+function loadUserData() {
+    fetch('/api/me', { credentials: 'include' })
+    .then(function(r) {
+        if (r.status === 401) {
+            backToUsers();
+            return null;
+        }
+        return r.json();
+    })
+    .then(function(data) {
+        if (!data || !data.user) return;
+        var u = data.user;
+        appState.lang = u.lang || 'ar';
+        appState.darkMode = !!u.darkMode;
+        appState.subjects = u.subjects || [];
+        appState.timetable = u.timetable || {};
+        appState.homework = u.homework || [];
+        appState.preparation = u.preparation || {};
+        appState.prepChecked = u.prepChecked || { date: null, checked: {} };
+        appState.series = (u.extras && u.extras.series) || [];
+        appState.notes = (u.extras && u.extras.notes) || [];
+        appState.tutorial = (u.extras && u.extras.tutorial) || null;
+        appState.notifications = (u.extras && u.extras.notifications) || null;
+        appState.exams = (u.extras && u.extras.exams) || [];
+        appState.theme = (u.extras && u.extras.theme) || 'orange';
+        /* Migration تلقائي للأوراق */
+        try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
+        CURRENT_USER = u;
+        purgeOldHomework();
+        applyTheme();
+        applyThemeColor();
+        applyLanguage();
+        renderApp();
+    })
+    .catch(function(err) {
+        console.error('Load user data error:', err);
+    });
+}
+
+/* ============================================================
+   الجزء 8: عرض التطبيق
+   ============================================================ */
+function renderApp() {
+    document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+    document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+    document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
+    document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
+    document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
+    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+
+    updateProgress();
+    renderCountdown();
+    renderSubjects();
+    renderSmartAssistant();
+    switchTab(currentTab);
+    updateHwBadge();
+    renderWeekToggle();
+}
+
+function updateProgress() {
+    var total = 0, done = 0;
+    appState.subjects.forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+                sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+            });
+        } else if (s.items) {
+            s.items.forEach(function(it) { total++; if (it.checked) done++; });
+        }
+    });
+    var pct = total > 0 ? Math.round(done / total * 100) : 0;
+    document.getElementById('overallPercentage').textContent = pct;
+    document.getElementById('completedItemsCount').textContent = done;
+    document.getElementById('totalItemsCount').textContent = total;
+    var circle = document.getElementById('progressCircle');
+    if (circle) {
+        var circ = 2 * Math.PI * 20;
+        circle.style.strokeDashoffset = circ - (pct / 100) * circ;
+    }
+}
+
+/* ============================================================
+   الجزء 9: المواد
+   ============================================================ */
+function renderSubjects() {
+    var c = document.getElementById('subjectsContainer');
+    if (!c) return;
+    c.innerHTML = '';
+    var si = document.getElementById('searchInput');
+    var fi = document.getElementById('filterSelect');
+    var search = si ? si.value.toLowerCase().trim() : '';
+    var filter = fi ? fi.value : 'all';
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+
+    appState.subjects.forEach(function(subj) {
+        var total = 0, done = 0;
+        if (subj.sections) {
+            subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { total++; if (it.checked) done++; }); });
+        } else if (subj.items) {
+            subj.items.forEach(function(it) { total++; if (it.checked) done++; });
+        }
+        var subPct = total > 0 ? Math.round(done / total * 100) : 0;
+        var nm = displayName(subj);
+
+        var examBadge = '';
+        if (subj.examDate) {
+            var d = new Date(subj.examDate);
+            var diff = Math.ceil((d - today) / 86400000);
+            var cls = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+            var txt = d.toLocaleDateString(localeTag());
+            if (diff < 0) { cls = 'bg-red-100 text-red-700'; txt = 'انتهى'; }
+            else if (diff === 0) { cls = 'bg-amber-100 text-amber-800'; txt = t('dayToday'); }
+            else if (diff <= 3) { cls = 'bg-amber-100 text-amber-800'; txt = 'بعد ' + diff + ' ' + t('dayCount'); }
+            examBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md ' + cls + '"><i class="fa-solid fa-calendar-check mr-1"></i>' + escapeHtml(txt) + '</span>';
+        }
+
+               var itemsHtml = '';
+       if (subj.sections) {
+    subj.sections.forEach(function(sec) {
+        var badgeText = sec.key === '1' ? t('sectionControl1') : t('sectionControl2');
+        /* رأس القسم + زر عجلة الحظ */
+        itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-l-2 border-brand-500">';
+        itemsHtml += '<div class="flex items-center gap-2">';
+        itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black">' + sec.key + '</span>';
+        itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + badgeText + '</span>';
+        itemsHtml += '</div>';
+        itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', \'' + sec.key + '\')" title="عجلة الحظ — اختر ورقة عشوائية" class="flex items-center gap-1 px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-[10px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95">';
+        itemsHtml += '<i class="fa-solid fa-dice"></i>';
+        itemsHtml += '<span>عجلة</span>';
+        itemsHtml += '</button>';
+        itemsHtml += '</div>';
+        sec.items.forEach(function(item, idx) {
+            itemsHtml += renderItemRow(subj.id, sec.key, item, idx, search, filter);
+        });
+        /* زر إضافة ورقة للقسم */
+        itemsHtml += '<button onclick="quickAddItem(\'' + subj.id + '\', \'' + sec.key + '\')" class="w-full mt-1 py-2 px-3 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">';
+        itemsHtml += '<i class="fa-solid fa-plus"></i>';
+        itemsHtml += '<span>إضافة ورقة</span>';
+        itemsHtml += '</button>';
+    });
+} else if (subj.items) {
+    /* رأس المادة + زر عجلة الحظ */
+    itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-l-2 border-brand-500">';
+    itemsHtml += '<div class="flex items-center gap-2">';
+    itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black"><i class="fa-solid fa-book"></i></span>';
+    itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + escapeHtml(nm) + '</span>';
+    itemsHtml += '</div>';
+    itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', null)" title="عجلة الحظ — اختر ورقة عشوائية" class="flex items-center gap-1 px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-[10px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95">';
+    itemsHtml += '<i class="fa-solid fa-dice"></i>';
+    itemsHtml += '<span>عجلة</span>';
+    itemsHtml += '</button>';
+    itemsHtml += '</div>';
+    
+    /* الأوراق */
+    subj.items.forEach(function(item, idx) {
+        itemsHtml += renderItemRow(subj.id, null, item, idx, search, filter);
+    });
+    
+    /* زر إضافة ورقة للمادة */
+    itemsHtml += '<button onclick="quickAddItem(\'' + subj.id + '\', null)" class="w-full mt-1 py-2 px-3 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">';
+    itemsHtml += '<i class="fa-solid fa-plus"></i>';
+    itemsHtml += '<span>إضافة ورقة</span>';
+    itemsHtml += '</button>';
+}
+
+        var card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
+        var ch = '';
+        ch += '<div class="p-3 bg-slate-50 dark:bg-slate-700/40 border-b border-slate-200 dark:border-slate-700">';
+        ch += '<div class="flex items-center justify-between gap-2">';
+        ch += '<h3 class="font-bold text-xs text-brand-700 dark:text-brand-300 uppercase truncate">' + escapeHtml(nm) + '</h3>';
+        ch += '<div class="flex items-center gap-1 flex-shrink-0">';
+        ch += '<button onclick="openEditSubject(\'' + subj.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 text-[10px]"><i class="fa-solid fa-pen"></i></button>';
+        ch += '<button onclick="deleteSubject(\'' + subj.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 text-[10px]"><i class="fa-solid fa-trash-can"></i></button>';
+        ch += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300">' + done + '/' + total + '</span>';
+        ch += '</div></div>';
+        if (examBadge) ch += '<div class="mt-1.5">' + examBadge + '</div>';
+        ch += '<div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 mt-2 overflow-hidden"><div class="bg-brand-500 h-1.5 rounded-full transition-all" style="width:' + subPct + '%"></div></div>';
+        ch += '</div>';
+        ch += '<div class="p-2 space-y-1 custom-scrollbar max-h-[400px] overflow-y-auto">' + itemsHtml + '</div>';
+        card.innerHTML = ch;
+        c.appendChild(card);
+    });
+}
+
+function renderItemRow(subjId, secKey, item, idx, search, filter) {
+        var mS = !search || 
+        item.code.toLowerCase().indexOf(search) !== -1 || 
+        (item.note || '').toLowerCase().indexOf(search) !== -1 ||
+        (item.teacher || '').toLowerCase().indexOf(search) !== -1 ||
+        (item.exercises && item.exercises.label && item.exercises.label.toLowerCase().indexOf(search) !== -1);
+    var mF = filter === 'all' || (filter === 'completed' && item.checked) || (filter === 'pending' && !item.checked);
+    if (!mS || !mF) return '';
+    var sk = secKey || '';
+    var linkIcon = item.link
+        ? '<a href="' + escapeHtml(item.link) + '" target="_blank" class="text-brand-600 dark:text-brand-400 text-xs px-1"><i class="fa-solid fa-link"></i></a>'
+        : '<button onclick="openLinkModal(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="text-slate-300 dark:text-slate-600 hover:text-brand-500 text-xs px-1"><i class="fa-solid fa-link"></i></button>';
+    
+    /* ضمان وجود الحقول الجديدة */
+    var corrige = item.corrige || false;
+    var teacher = item.teacher || '';
+    var exercises = item.exercises || { label: '', checked: false };
+    
+    var h = '';
+    h += '<div class="rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors">';
+    
+    /* ══════════════ السطر 1: الكود + الملاحظة + الرابط + الحذف ══════════════ */
+    h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    h += '<button onclick="toggleItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0 ' +
+        (item.checked ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-400 border border-slate-300 dark:border-slate-600') + '">' +
+        (item.checked ? '<i class="fa-solid fa-check"></i>' : '') + '</button>';
+    h += '<input type="text" value="' + escapeHtml(item.code) + '" onchange="updateItemCode(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', this.value)" class="w-16 sm:w-24 text-center text-xs font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 rounded-lg py-1 px-1 font-mono">';
+    h += '<input type="text" value="' + escapeHtml(item.note || '') + '" placeholder="' + t('notePlaceholder') + '" onchange="updateItemNote(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', this.value)" class="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1">';
+    h += linkIcon;
+    h += '<button onclick="deleteItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="text-slate-300 dark:text-slate-600 hover:text-red-500 text-xs px-1 opacity-0 group-hover/item:opacity-100 transition-opacity"><i class="fa-solid fa-trash-can"></i></button>';
+    h += '</div>';
+    
+    /* ══════════════ السطر 2: الحقول الجديدة ══════════════ */
+    h += '<div class="flex flex-wrap items-center gap-1.5 pb-1.5 px-2">';
+    
+    /* 📄 حل (corrigé) */
+    h += '<button onclick="toggleItemCorrige(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" ' +
+        'title="' + (corrige ? 'يوجد حل ✓' : 'لا يوجد حل') + '" ' +
+        'class="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold transition-colors ' +
+        (corrige 
+            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800' 
+            : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:text-emerald-600') + '">';
+    h += '<i class="fa-solid ' + (corrige ? 'fa-check-circle' : 'fa-circle-dot') + '"></i>';
+    h += '<span>حل</span>';
+    h += '</button>';
+    
+    /* 👨‍🏫 الأستاذ */
+    h += '<div class="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600">';
+    h += '<i class="fa-solid fa-chalkboard-user text-indigo-500"></i>';
+    h += '<input type="text" value="' + escapeHtml(teacher) + '" ' +
+        'placeholder="الأستاذ..." ' +
+        'maxlength="50" ' +
+        'onchange="updateItemTeacher(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', this.value)" ' +
+        'class="w-20 sm:w-28 bg-transparent text-[10px] text-slate-700 dark:text-slate-200 outline-none placeholder:text-slate-400">';
+    h += '</div>';
+    
+        /* 📝 التمارين (زر واحد يفتح النافذة) */
+    var exItems = exercises.items || [];
+    var exDone = exItems.filter(function(ex) { return ex.checked; }).length;
+    var exTotal = exItems.length;
+    var exBadge = exTotal > 0 ? (exDone + '/' + exTotal) : 'التمارين';
+    var exColor = exTotal > 0 && exDone === exTotal 
+        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+        : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900/50 hover:bg-amber-100 dark:hover:bg-amber-900/50';
+    
+       h += '<button onclick="openExercisesModal(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" ' +
+        'title="إدارة التمارين" ' +
+        'class="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold border transition-colors ' + exColor + '">';
+    h += '<i class="fa-solid fa-pen-ruler"></i>';
+    h += '<span>' + exBadge + '</span>';
+    h += '</button>';
+    
+    h += '</div>'; /* نهاية السطر 2 (الحقول الجديدة) */
+    h += '</div>'; /* نهاية الحاوية الرئيسية */
+    
+    return h;
+}
+/* ============================================================
+   الإضافة السريعة للأوراق (Quick Add)
+   ============================================================ */
+
+var quickAddState = {
+    active: false,
+    subjectId: null,
+    sectionKey: null,
+    currentRow: null
+};
+
+function quickAddItem(subjectId, sectionKey) {
+    /* إذا كانت هناك إضافة نشطة بالفعل، ألغِها */
+    if (quickAddState.active) {
+        cancelQuickAdd();
+    }
+    
+    quickAddState.active = true;
+    quickAddState.subjectId = subjectId;
+    quickAddState.sectionKey = sectionKey || null;
+    
+    /* ابحث عن زر الإضافة المناسب */
+    var selector = sectionKey 
+        ? 'button[onclick*="quickAddItem(\'' + subjectId + '\', \'' + sectionKey + '\')"]'
+        : 'button[onclick*="quickAddItem(\'' + subjectId + '\', null)"]';
+    var addBtn = document.querySelector(selector);
+    
+    if (!addBtn) {
+        console.warn('لم يُعثر على الزر');
+        quickAddState.active = false;
+        return;
+    }
+    
+    /* ابحث عن حاوية العناصر (items) في نفس البطاقة */
+    var card = addBtn.closest('.bg-white, .dark\\:bg-slate-800');
+    if (!card) {
+        console.warn('لم يُعثر على البطاقة');
+        quickAddState.active = false;
+        return;
+    }
+    
+    var itemsContainer = card.querySelector('.space-y-1.custom-scrollbar');
+    if (!itemsContainer) {
+        console.warn('لم يُعثر على حاوية العناصر');
+        quickAddState.active = false;
+        return;
+    }
+    
+    /* أنشئ الصف السريع */
+    var row = document.createElement('div');
+    row.className = 'quick-add-row flex items-center gap-1.5 py-1 px-2';
+    row.setAttribute('data-quick-add', 'true');
+    
+    row.innerHTML = 
+        '<span class="quick-add-hint">' +
+            '<i class="fa-solid fa-spinner fa-spin"></i>' +
+            '<span>جديد</span>' +
+        '</span>' +
+        '<input type="text" placeholder="2024" maxlength="20" ' +
+            'class="quick-code-input w-16 sm:w-24 text-center text-xs font-extrabold text-slate-800 dark:text-slate-100 rounded-lg py-1 px-1 font-mono" ' +
+            'id="quickAddCodeInput">' +
+        '<input type="text" placeholder="ملاحظة..." maxlength="100" ' +
+            'class="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1" ' +
+            'id="quickAddNoteInput">' +
+        '<button onclick="saveQuickAdd()" title="حفظ (Enter)" ' +
+            'class="w-7 h-7 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center flex-shrink-0 transition-colors">' +
+            '<i class="fa-solid fa-check text-xs"></i>' +
+        '</button>' +
+        '<button onclick="cancelQuickAdd()" title="إلغاء (Esc)" ' +
+            'class="quick-add-close w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0">' +
+            '<i class="fa-solid fa-xmark text-xs"></i>' +
+        '</button>';
+    
+    /* أضف الصف في نهاية الحاوية */
+    itemsContainer.appendChild(row);
+    
+    quickAddState.currentRow = row;
+    
+    /* احفظ مرجع في الزر */
+    addBtn.style.display = 'none';
+    
+    /* اذهب للحقل تلقائيًا */
+    setTimeout(function() {
+        var codeInput = document.getElementById('quickAddCodeInput');
+        if (codeInput) {
+            codeInput.focus();
+            /* التمرير للصف */
+            row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }, 100);
+    
+    /* أضف مستمع Enter/Escape */
+    addQuickAddListeners();
+}
+
+function addQuickAddListeners() {
+    var codeInput = document.getElementById('quickAddCodeInput');
+    var noteInput = document.getElementById('quickAddNoteInput');
+    
+    function handleKey(e) {
+        /* Enter — احفظ وافتح صف جديد */
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveQuickAdd();
+        }
+        /* Escape — ألغِ */
+        else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelQuickAdd();
+        }
+        /* Tab — انتقل بين الحقول */
+        else if (e.key === 'Tab' && !e.shiftKey) {
+            /* من الكود → الملاحظة */
+            if (e.target === codeInput && noteInput) {
+                e.preventDefault();
+                noteInput.focus();
+            }
+            /* من الملاحظة → حفظ */
+            else if (e.target === noteInput) {
+                e.preventDefault();
+                saveQuickAdd();
+            }
+        }
+        /* Shift+Tab — رجوع */
+        else if (e.key === 'Tab' && e.shiftKey) {
+            if (e.target === noteInput && codeInput) {
+                e.preventDefault();
+                codeInput.focus();
+            }
+        }
+    }
+    
+    if (codeInput) codeInput.addEventListener('keydown', handleKey);
+    if (noteInput) noteInput.addEventListener('keydown', handleKey);
+}
+
+function saveQuickAdd() {
+    if (!quickAddState.active) return;
+    
+    var codeInput = document.getElementById('quickAddCodeInput');
+    var noteInput = document.getElementById('quickAddNoteInput');
+    
+    if (!codeInput) return;
+    
+    var code = codeInput.value.trim();
+    var note = noteInput ? noteInput.value.trim() : '';
+    
+    if (!code) {
+        /* الصف الفارغ → ألغِ */
+        cancelQuickAdd();
+        return;
+    }
+    
+    /* احصل على الحاوية */
+    var arr = getItemsContainer(quickAddState.subjectId, quickAddState.sectionKey);
+    if (!arr) {
+        showToast('❌ خطأ في الحفظ');
+        cancelQuickAdd();
+        return;
+    }
+    
+    /* أضف العنصر (مع الحقول الجديدة) */
+    arr.push({
+        code: code,
+        checked: false,
+        note: note,
+        link: '',
+        corrige: false,
+        teacher: '',
+        exercises: { label: '', items: [] }
+    });
+    
+    /* احفظ على السيرفر */
+    saveState();
+    
+    /* أعد عرض المواد */
+    var sId = quickAddState.subjectId;
+    var sKey = quickAddState.sectionKey;
+    renderSubjects();
+    
+    /* أعد فتح الإضافة للصف التالي */
+    setTimeout(function() {
+        quickAddItem(sId, sKey);
+    }, 150);
+}
+
+function cancelQuickAdd() {
+    if (!quickAddState.active) return;
+    
+    /* احذف الصف */
+    if (quickAddState.currentRow && quickAddState.currentRow.parentNode) {
+        quickAddState.currentRow.parentNode.removeChild(quickAddState.currentRow);
+    }
+    
+    /* أعد إظهار الزر */
+    var selector = quickAddState.sectionKey 
+        ? 'button[onclick*="quickAddItem(\'' + quickAddState.subjectId + '\', \'' + quickAddState.sectionKey + '\')"]'
+        : 'button[onclick*="quickAddItem(\'' + quickAddState.subjectId + '\', null)"]';
+    var addBtn = document.querySelector(selector);
+    if (addBtn) addBtn.style.display = '';
+    
+    /* أعد تعيين الحالة */
+    quickAddState.active = false;
+    quickAddState.subjectId = null;
+    quickAddState.sectionKey = null;
+    quickAddState.currentRow = null;
+}
+   /* ============================================================
+   Migration: إضافة الحقول الجديدة للأوراق القديمة
+   ============================================================ */
+
+function migrateSubjectItems() {
+    if (!appState.subjects || !Array.isArray(appState.subjects)) return false;
+    
+    var changed = false;
+    
+    appState.subjects.forEach(function(subj) {
+        /* المواد المقسمة (مثل الرياضيات) */
+        if (subj.sections && Array.isArray(subj.sections)) {
+            subj.sections.forEach(function(sec) {
+                if (!sec.items || !Array.isArray(sec.items)) return;
+                sec.items.forEach(function(item) {
+                    if (migrateItemFields(item)) changed = true;
+                });
+            });
+        }
+        /* المواد العادية */
+        else if (subj.items && Array.isArray(subj.items)) {
+            subj.items.forEach(function(item) {
+                if (migrateItemFields(item)) changed = true;
+            });
+        }
+    });
+    
+    if (changed) {
+        console.log('✅ Migration: تم تحديث أوراق قديمة');
+        saveState();
+    }
+    
+    return changed;
+}
+
+function migrateItemFields(item) {
+    if (!item) return false;
+    var changed = false;
+    
+    /* corrige (هل يوجد حل؟) */
+    if (typeof item.corrige === 'undefined') {
+        item.corrige = false;
+        changed = true;
+    }
+    
+    /* teacher (اسم الأستاذ) */
+    if (typeof item.teacher === 'undefined') {
+        item.teacher = '';
+        changed = true;
+    }
+    
+      /* exercises (ورقة التمارين - النسخة الجديدة) */
+    if (typeof item.exercises === 'undefined' || item.exercises === null || typeof item.exercises !== 'object') {
+        item.exercises = { label: '', items: [] };
+        changed = true;
+    } else {
+        /* تحقق من الحقول الداخلية */
+        if (typeof item.exercises.label === 'undefined') {
+            item.exercises.label = '';
+            changed = true;
+        }
+        if (!Array.isArray(item.exercises.items)) {
+            /* دعم النسخة القديمة: checked → items */
+            item.exercises.items = [];
+            if (item.exercises.checked) {
+                item.exercises.items.push({ n: 1, text: '', checked: true });
+            }
+            /* احذف الحقل القديم */
+            delete item.exercises.checked;
+            changed = true;
+        }
+        /* تحقق من كل تمرين */
+        item.exercises.items.forEach(function(ex, i) {
+            if (!ex || typeof ex !== 'object') {
+                item.exercises.items[i] = { n: i + 1, text: '', checked: false };
+                changed = true;
+                return;
+            }
+            if (typeof ex.n === 'undefined') {
+                ex.n = i + 1;
+                changed = true;
+            }
+            if (typeof ex.text === 'undefined') {
+                ex.text = '';
+                changed = true;
+            }
+            if (typeof ex.checked === 'undefined') {
+                ex.checked = false;
+                changed = true;
+            }
+        });
+              /* تأكد من أن n مرتبة */
+        item.exercises.items.forEach(function(ex, i) {
+            if (ex.n !== i + 1) {
+                ex.n = i + 1;
+                changed = true;
+            }
+        });
+    }
+    
+    return changed;
+}
+/* ============================================================
+   الجزء 10: عمليات الأوراق
+   ============================================================ */
+function getItemsContainer(subjId, secKey) {
+    var s = findSubjectById(subjId);
+    if (!s) return null;
+    if (secKey) {
+        if (!s.sections) return null;
+        for (var i = 0; i < s.sections.length; i++) {
+            if (String(s.sections[i].key) === String(secKey)) return s.sections[i].items;
+        }
+        return null;
+    }
+    return s.items || null;
+}
+
+function toggleItem(sid, sk, i) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    arr[i].checked = !arr[i].checked;
+    renderApp();
+    saveState();
+}
+function updateItemCode(sid, sk, i, v) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    arr[i].code = v;
+    saveState();
+}
+function updateItemNote(sid, sk, i, v) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    arr[i].note = v;
+    saveState();
+}
+function deleteItem(sid, sk, i) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    if (!confirm('حذف الورقة؟')) return;
+    arr.splice(i, 1);
+    renderApp();
+    saveState();
+}
+/* ═══════════════════════════════════════════════════════════
+   دوال الحقول الجديدة (حل / أستاذ / تمارين)
+   ═══════════════════════════════════════════════════════════ */
+
+function toggleItemCorrige(sid, sk, i) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    arr[i].corrige = !arr[i].corrige;
+    renderSubjects();
+    saveState();
+}
+
+function updateItemTeacher(sid, sk, i, v) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    arr[i].teacher = (v || '').trim();
+    saveState();
+}
+
+
+/* ═══════════════════════════════════════════════════════════
+   نافذة إدارة التمارين
+   ═══════════════════════════════════════════════════════════ */
+
+var exercisesModalState = {
+    subjectId: null,
+    sectionKey: null,
+    itemIndex: null,
+    debounceTimer: null
+};
+
+function openExercisesModal(subjId, secKey, itemIdx) {
+    var arr = getItemsContainer(subjId, secKey);
+    if (!arr || !arr[itemIdx]) {
+        showToast('❌ لم يُعثر على الورقة');
+        return;
+    }
+    
+    var item = arr[itemIdx];
+    
+    /* ضمان البنية */
+    if (!item.exercises) item.exercises = { label: '', items: [] };
+    if (!Array.isArray(item.exercises.items)) item.exercises.items = [];
+    
+    exercisesModalState.subjectId = subjId;
+    exercisesModalState.sectionKey = secKey || null;
+    exercisesModalState.itemIndex = itemIdx;
+    
+    /* العنوان */
+    var subj = findSubjectById(subjId);
+    var subjectName = subj ? displayName(subj) : '—';
+    document.getElementById('exercisesTitle').textContent = 'ورقة ' + item.code;
+    document.getElementById('exercisesSubtitle').textContent = subjectName;
+    
+    /* حقل العنوان */
+    var labelInput = document.getElementById('exercisesLabelInput');
+    if (labelInput) labelInput.value = item.exercises.label || '';
+    
+    /* عرض القائمة */
+    renderExercisesList();
+    
+    /* افتح النافذة */
+    document.getElementById('exercisesModal').classList.remove('hidden');
+}
+
+function closeExercisesModal() {
+    /* احفظ أي تعديلات معلقة */
+    saveExercisesImmediate();
+    
+    document.getElementById('exercisesModal').classList.add('hidden');
+    
+    exercisesModalState.subjectId = null;
+    exercisesModalState.sectionKey = null;
+    exercisesModalState.itemIndex = null;
+    
+    /* حدّث العرض */
+    renderSubjects();
+}
+
+function getCurrentExerciseItem() {
+    if (exercisesModalState.subjectId == null) return null;
+    var arr = getItemsContainer(exercisesModalState.subjectId, exercisesModalState.sectionKey);
+    if (!arr || !arr[exercisesModalState.itemIndex]) return null;
+    return arr[exercisesModalState.itemIndex];
+}
+
+function renderExercisesList() {
+    var item = getCurrentExerciseItem();
+    if (!item) return;
+    
+    var list = document.getElementById('exercisesList');
+    var badge = document.getElementById('exercisesCountBadge');
+    var items = item.exercises.items || [];
+    
+    /* البادج */
+    var done = items.filter(function(ex) { return ex.checked; }).length;
+    if (badge) badge.textContent = done + '/' + items.length;
+    
+    /* إذا فارغة */
+    if (items.length === 0) {
+        list.innerHTML = 
+            '<div class="exercises-empty">' +
+                '<i class="fa-solid fa-pen-ruler"></i>' +
+                '<p class="text-sm font-bold text-slate-500 dark:text-slate-400">لا توجد تمارين بعد</p>' +
+                '<p class="text-xs text-slate-400 mt-1">اضغط "إضافة تمرين جديد" للبدء</p>' +
+            '</div>';
+        return;
+    }
+    
+    /* اكتب القائمة */
+    list.innerHTML = '';
+    items.forEach(function(ex, idx) {
+        var row = document.createElement('div');
+        row.className = 'exercise-row' + (ex.checked ? ' checked' : '');
+        row.setAttribute('draggable', 'true');
+        row.setAttribute('data-exercise-index', idx);
+        
+        var html = '';
+        
+        /* مقبض السحب (Desktop) */
+        html += '<i class="fa-solid fa-grip-vertical exercise-drag-handle"></i>';
+        
+        /* أسهم الترتيب (Mobile) */
+        html += '<div class="exercise-order-btns">';
+        html += '<button onclick="moveExercise(' + idx + ', -1)" ' + (idx === 0 ? 'disabled' : '') + ' title="أعلى">';
+        html += '<i class="fa-solid fa-chevron-up"></i></button>';
+        html += '<button onclick="moveExercise(' + idx + ', 1)" ' + (idx === items.length - 1 ? 'disabled' : '') + ' title="أسفل">';
+        html += '<i class="fa-solid fa-chevron-down"></i></button>';
+        html += '</div>';
+        
+        /* الرقم */
+        html += '<span class="exercise-number">' + (idx + 1) + '</span>';
+        
+        /* زر ✓ */
+        html += '<button class="exercise-check' + (ex.checked ? ' checked' : '') + '" ' +
+            'onclick="toggleExercise(' + idx + ')">';
+        html += '<i class="fa-solid fa-check"></i>';
+        html += '</button>';
+        
+        /* حقل النص */
+        html += '<input type="text" ' +
+            'class="exercise-text-input" ' +
+            'value="' + escapeHtml(ex.text || '') + '" ' +
+            'placeholder="وصف التمرين (اختياري)..." ' +
+            'maxlength="200" ' +
+            'oninput="onExerciseTextChange(' + idx + ', this.value)">';
+        
+        /* زر الحذف */
+        html += '<button class="exercise-btn-mini delete" onclick="deleteExercise(' + idx + ')" title="حذف">';
+        html += '<i class="fa-solid fa-trash-can"></i>';
+        html += '</button>';
+        
+        row.innerHTML = html;
+        list.appendChild(row);
+    });
+    
+    /* Drag & Drop */
+    initExerciseDragDrop();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   عمليات التمارين
+   ═══════════════════════════════════════════════════════════ */
+
+function addExerciseItem() {
+    var item = getCurrentExerciseItem();
+    if (!item) return;
+    
+    if (!item.exercises) item.exercises = { label: '', items: [] };
+    if (!Array.isArray(item.exercises.items)) item.exercises.items = [];
+    
+    item.exercises.items.push({
+        n: item.exercises.items.length + 1,
+        text: '',
+        checked: false
+    });
+    
+    renderExercisesList();
+    saveExercisesImmediate();
+    
+    /* ركّز على آخر حقل */
+    setTimeout(function() {
+        var inputs = document.querySelectorAll('.exercise-text-input');
+        if (inputs.length > 0) {
+            inputs[inputs.length - 1].focus();
+            /* مرّر للأسفل */
+            var list = document.getElementById('exercisesList');
+            if (list) list.scrollTop = list.scrollHeight;
+        }
+    }, 100);
+}
+
+function toggleExercise(idx) {
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises.items[idx]) return;
+    
+    item.exercises.items[idx].checked = !item.exercises.items[idx].checked;
+    renderExercisesList();
+    saveExercisesImmediate();
+}
+
+function deleteExercise(idx) {
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises.items[idx]) return;
+    
+    if (!confirm('حذف هذا التمرين؟')) return;
+    
+    item.exercises.items.splice(idx, 1);
+    /* أعد ترقيم */
+    item.exercises.items.forEach(function(ex, i) { ex.n = i + 1; });
+    
+    renderExercisesList();
+    saveExercisesImmediate();
+}
+
+function moveExercise(idx, direction) {
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises.items[idx]) return;
+    
+    var newIdx = idx + direction;
+    if (newIdx < 0 || newIdx >= item.exercises.items.length) return;
+    
+    /* بدّل */
+    var temp = item.exercises.items[idx];
+    item.exercises.items[idx] = item.exercises.items[newIdx];
+    item.exercises.items[newIdx] = temp;
+    
+    /* أعد ترقيم */
+    item.exercises.items.forEach(function(ex, i) { ex.n = i + 1; });
+    
+    renderExercisesList();
+    saveExercisesImmediate();
+}
+
+function onExerciseTextChange(idx, value) {
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises.items[idx]) return;
+    
+    item.exercises.items[idx].text = value;
+    /* Debounced save */
+    debouncedSaveExercises();
+}
+
+function updateExercisesLabel(value) {
+    var item = getCurrentExerciseItem();
+    if (!item) return;
+    if (!item.exercises) item.exercises = { label: '', items: [] };
+    item.exercises.label = (value || '').trim();
+    debouncedSaveExercises();
+}
+
+function markAllExercises(checked) {
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises.items) return;
+    
+    item.exercises.items.forEach(function(ex) { ex.checked = checked; });
+    renderExercisesList();
+    saveExercisesImmediate();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   الحفظ (فوري + Debounced)
+   ═══════════════════════════════════════════════════════════ */
+
+function saveExercisesImmediate() {
+    if (exercisesModalState.debounceTimer) {
+        clearTimeout(exercisesModalState.debounceTimer);
+        exercisesModalState.debounceTimer = null;
+    }
+    saveState();
+}
+
+function debouncedSaveExercises() {
+    if (exercisesModalState.debounceTimer) {
+        clearTimeout(exercisesModalState.debounceTimer);
+    }
+    exercisesModalState.debounceTimer = setTimeout(function() {
+        saveState();
+        exercisesModalState.debounceTimer = null;
+    }, 600);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Drag & Drop
+   ═══════════════════════════════════════════════════════════ */
+
+var _draggedRow = null;
+
+function initExerciseDragDrop() {
+    var rows = document.querySelectorAll('.exercise-row');
+    
+    rows.forEach(function(row) {
+        row.addEventListener('dragstart', handleDragStart);
+        row.addEventListener('dragend', handleDragEnd);
+        row.addEventListener('dragover', handleDragOver);
+        row.addEventListener('dragleave', handleDragLeave);
+        row.addEventListener('drop', handleDrop);
+    });
+}
+
+function handleDragStart(e) {
+    _draggedRow = this;
+    this.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    /* متصفح Firefox يحتاج setData */
+    try { e.dataTransfer.setData('text/html', this.innerHTML); } catch (err) {}
+}
+
+function handleDragEnd(e) {
+    this.classList.remove('dragging');
+    document.querySelectorAll('.exercise-row').forEach(function(r) {
+        r.classList.remove('drag-over');
+    });
+    _draggedRow = null;
+}
+
+function handleDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (this !== _draggedRow) {
+        this.classList.add('drag-over');
+    }
+}
+
+function handleDragLeave(e) {
+    this.classList.remove('drag-over');
+}
+
+function handleDrop(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.classList.remove('drag-over');
+    
+    if (_draggedRow === this) return;
+    
+    var fromIdx = parseInt(_draggedRow.getAttribute('data-exercise-index'));
+    var toIdx = parseInt(this.getAttribute('data-exercise-index'));
+    
+    if (isNaN(fromIdx) || isNaN(toIdx) || fromIdx === toIdx) return;
+    
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises.items) return;
+    
+    /* انقل */
+    var moved = item.exercises.items.splice(fromIdx, 1)[0];
+    item.exercises.items.splice(toIdx, 0, moved);
+    
+    /* أعد ترقيم */
+    item.exercises.items.forEach(function(ex, i) { ex.n = i + 1; });
+    
+    renderExercisesList();
+    saveExercisesImmediate();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   إغلاق بمفتاح Escape
+   ═══════════════════════════════════════════════════════════ */
+
+document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    
+    var modal = document.getElementById('exercisesModal');
+    if (modal && !modal.classList.contains('hidden')) {
+        /* لا تُغلق إذا كان هناك حقل نشط */
+        if (document.activeElement && document.activeElement.classList.contains('exercise-text-input')) {
+            document.activeElement.blur();
+            return;
+        }
+        closeExercisesModal();
+    }
+});
+/* ============================================================
+   الجزء 11: المادة — إضافة / تعديل / حذف
+   ============================================================ */
+function openAddSubjectModal() {
+    editingSubjectId = null;
+    document.getElementById('subjectModalTitle').textContent = 'إضافة مادة';
+    document.getElementById('subjectTitleAr').value = '';
+    document.getElementById('subjectTitleFr').value = '';
+    document.getElementById('subjectTitleEn').value = '';
+    document.getElementById('subjectExamDateInput').value = '';
+    document.getElementById('subjectItemsInput').value = '';
+    document.getElementById('subjectModal').classList.remove('hidden');
+}
+function openEditSubject(id) {
+    var s = findSubjectById(id);
+    if (!s) return;
+    editingSubjectId = id;
+    document.getElementById('subjectModalTitle').textContent = 'تعديل المادة';
+    document.getElementById('subjectTitleAr').value = s.name.ar || '';
+    document.getElementById('subjectTitleFr').value = s.name.fr || '';
+    document.getElementById('subjectTitleEn').value = s.name.en || '';
+    document.getElementById('subjectExamDateInput').value = s.examDate || '';
+    document.getElementById('subjectItemsInput').value = '';
+    document.getElementById('subjectModal').classList.remove('hidden');
+}
+function closeSubjectModal() {
+    document.getElementById('subjectModal').classList.add('hidden');
+    /* تحقق من اكتمال الجولة */
+    if (typeof checkTutorialCompletionAfterAdd === 'function') {
+        checkTutorialCompletionAfterAdd();
+    }
+}
+function saveSubject(e) {
+    e.preventDefault();
+    var ar = document.getElementById('subjectTitleAr').value.trim();
+    var fr = document.getElementById('subjectTitleFr').value.trim();
+    var en = document.getElementById('subjectTitleEn').value.trim();
+    var examDate = document.getElementById('subjectExamDateInput').value;
+    var rawItems = document.getElementById('subjectItemsInput').value.trim();
+    if (!ar) return;
+    var name = { ar: ar, fr: fr || ar, en: en || ar };
+    if (editingSubjectId) {
+        var s = findSubjectById(editingSubjectId);
+        if (s) {
+            s.name = name;
+            s.examDate = examDate;
+            if (rawItems && s.items) {
+                s.items = rawItems.split('\n').map(function(x){return x.trim();}).filter(Boolean).map(function(c){return {code:c,checked:false,note:'',link:''};});
+            }
+        }
+    } else {
+        var codes = rawItems ? rawItems.split('\n').map(function(x){return x.trim();}).filter(Boolean) : [];
+        appState.subjects.push({
+            id: 'subj_' + Date.now(),
+            name: name,
+            examDate: examDate,
+            items: codes.map(function(c){return {code:c,checked:false,note:'',link:''};})
+        });
+    }
+    closeSubjectModal();
+    renderApp();
+    saveState();
+}
+function deleteSubject(id) {
+    if (!confirm('حذف المادة؟')) return;
+    appState.subjects = appState.subjects.filter(function(x){return x.id !== id;});
+    var dk = Object.keys(appState.timetable);
+    dk.forEach(function(d){ appState.timetable[d] = appState.timetable[d].filter(function(s){return s.subjectId !== id;}); });
+    appState.homework = appState.homework.filter(function(h){return h.subjectId !== id;});
+    renderApp();
+    saveState();
+}
+
+/* ============================================================
+   الجزء 12: الورقة — إضافة
+   ============================================================ */
+function openAddItem(sid, sk) {
+    addingItemSubjectId = sid;
+    addingItemSectionKey = sk || null;
+    document.getElementById('itemCodeInput').value = '';
+    document.getElementById('itemNoteInput').value = '';
+    document.getElementById('itemModal').classList.remove('hidden');
+}
+function closeItemModal() {
+    document.getElementById('itemModal').classList.add('hidden');
+    addingItemSubjectId = null;
+    addingItemSectionKey = null;
+}
+function saveItem(e) {
+    e.preventDefault();
+    var arr = getItemsContainer(addingItemSubjectId, addingItemSectionKey);
+    if (!arr) return;
+    var code = document.getElementById('itemCodeInput').value.trim();
+    var note = document.getElementById('itemNoteInput').value.trim();
+    if (!code) return;
+    arr.push({code:code, checked:false, note:note, link:''});
+    closeItemModal();
+    renderApp();
+    saveState();
+}
+
+/* ============================================================
+   الجزء 13: الرابط
+   ============================================================ */
+function openLinkModal(sid, sk, i) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    linkItemSubjectId = sid;
+    linkItemSectionKey = sk || null;
+    linkItemIndex = i;
+    document.getElementById('linkItemLabel').textContent = arr[i].code;
+    document.getElementById('linkUrlInput').value = arr[i].link || '';
+    document.getElementById('linkModal').classList.remove('hidden');
+}
+function closeLinkModal() {
+    document.getElementById('linkModal').classList.add('hidden');
+}
+function saveItemLink(e) {
+    e.preventDefault();
+    var arr = getItemsContainer(linkItemSubjectId, linkItemSectionKey);
+    if (!arr || !arr[linkItemIndex]) return;
+    arr[linkItemIndex].link = document.getElementById('linkUrlInput').value.trim();
+    closeLinkModal();
+    renderSubjects();
+    saveState();
+}
+function clearItemLink() {
+    var arr = getItemsContainer(linkItemSubjectId, linkItemSectionKey);
+    if (!arr || !arr[linkItemIndex]) return;
+    arr[linkItemIndex].link = '';
+    closeLinkModal();
+    renderSubjects();
+    saveState();
+}
+
+/* ============================================================
+   الجزء 14: الجدول
+   ============================================================ */
+function renderTimetable() {
+    var container = document.getElementById('timetableGrid');
+    if (!container) return;
+    container.innerHTML = '';
+    var week = currentWeekLetter();
+    var table = document.createElement('table');
+    table.className = 'tt-table';
+    var thead = document.createElement('thead');
+    var headRow = document.createElement('tr');
+    var corner = document.createElement('th');
+    corner.className = 'tt-day-head';
+    headRow.appendChild(corner);
+    for (var c = 0; c < TIME_COLUMNS.length; c++) {
+        var th = document.createElement('th');
+        th.className = 'tt-hour-head';
+        th.textContent = TIME_COLUMNS[c];
+        headRow.appendChild(th);
+    }
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    DAY_KEYS.forEach(function(day) {
+        var row = document.createElement('tr');
+        var dayTd = document.createElement('td');
+        dayTd.className = 'tt-day-cell';
+        dayTd.textContent = dayLabel(day);
+        row.appendChild(dayTd);
+        var slots = (appState.timetable[day] || []).filter(function(s){ return s.week === 'AB' || s.week === week; });
+        var covered = [];
+        for (var z = 0; z < TIME_COLUMNS.length; z++) covered[z] = false;
+        for (var i = 0; i < TIME_COLUMNS.length; i++) {
+            if (covered[i]) continue;
+            var hour = TIME_COLUMNS[i];
+            var slot = null;
+            for (var k = 0; k < slots.length; k++) if (slots[k].start === hour) { slot = slots[k]; break; }
+            if (slot) {
+                var endIdx = TIME_COLUMNS.indexOf(slot.end);
+                var span = (endIdx > i) ? (endIdx - i) : 1;
+                var td = document.createElement('td');
+                td.className = 'tt-slot';
+                td.colSpan = span;
+                var block = document.createElement('div');
+                block.className = 'tt-block tt-subject';
+                if (slot.week === 'A') block.classList.add('week-a');
+                else if (slot.week === 'B') block.classList.add('week-b');
+                var subj = findSubjectById(slot.subjectId);
+                var nm = subj ? displayName(subj) : '—';
+                var rm = displayRoom(slot.room);
+                block.innerHTML = '<div class="font-bold leading-tight">' + escapeHtml(nm) + '</div><div class="text-[9px] opacity-80">' + escapeHtml(rm) + ' · ' + slot.start + '-' + slot.end + '</div>';
+                var realIdx = appState.timetable[day].indexOf(slot);
+                (function(d, ii){ block.onclick = function(){ openSlotModal(d, ii); }; })(day, realIdx);
+                td.appendChild(block);
+                row.appendChild(td);
+                for (var kk = i; kk < i + span; kk++) covered[kk] = true;
+            } else {
+                var eTd = document.createElement('td');
+                eTd.className = 'tt-slot';
+                var empty = document.createElement('div');
+                empty.className = 'tt-empty';
+                empty.textContent = '—';
+                (function(d, h){ empty.onclick = function(){ openSlotModal(d, -1, h); }; })(day, hour);
+                eTd.appendChild(empty);
+                row.appendChild(eTd);
+            }
+        }
+        tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+}
+
+function openSlotModal(day, idx, defaultStart) {
+    editingSlot = {day: day, index: idx};
+    var sel = document.getElementById('slotSubjectSelect');
+    sel.innerHTML = '';
+    appState.subjects.forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+    document.getElementById('slotModalContext').textContent = dayLabel(day) + ' — ' + (idx >= 0 ? 'تعديل' : 'إضافة');
+    if (idx >= 0) {
+        var slot = appState.timetable[day][idx];
+        sel.value = slot.subjectId;
+        document.getElementById('slotRoomInput').value = slot.room || '';
+        document.getElementById('slotStartInput').value = slot.start || '08:00';
+        document.getElementById('slotEndInput').value = slot.end || '09:00';
+        document.getElementById('slotWeekInput').value = slot.week || 'AB';
+        document.getElementById('btnDeleteSlot').style.display = '';
+    } else {
+        if (sel.options.length) sel.selectedIndex = 0;
+        document.getElementById('slotRoomInput').value = '';
+        document.getElementById('slotStartInput').value = defaultStart || '08:00';
+        var m = timeToMins(defaultStart || '08:00') + 60;
+        var eh = String(Math.floor(m/60)).padStart(2,'0');
+        var em = String(m%60).padStart(2,'0');
+        document.getElementById('slotEndInput').value = eh + ':' + em;
+        document.getElementById('slotWeekInput').value = 'AB';
+        document.getElementById('btnDeleteSlot').style.display = 'none';
+    }
+    document.getElementById('slotModal').classList.remove('hidden');
+}
+function closeSlotModal() {
+    document.getElementById('slotModal').classList.add('hidden');
+    editingSlot = {day:null, index:null};
+}
+function saveSlot(e) {
+    e.preventDefault();
+    var day = editingSlot.day;
+    if (!day) return;
+    var subjectId = document.getElementById('slotSubjectSelect').value;
+    var room = document.getElementById('slotRoomInput').value.trim();
+    var start = document.getElementById('slotStartInput').value;
+    var end = document.getElementById('slotEndInput').value;
+    var week = document.getElementById('slotWeekInput').value;
+    if (!subjectId) return;
+    if (timeToMins(end) <= timeToMins(start)) return;
+    if (!Array.isArray(appState.timetable[day])) appState.timetable[day] = [];
+    var slot = {subjectId:subjectId, room:room, start:start, end:end, week:week};
+    if (editingSlot.index >= 0) appState.timetable[day][editingSlot.index] = slot;
+    else appState.timetable[day].push(slot);
+    appState.timetable[day].sort(function(a,b){return a.start.localeCompare(b.start);});
+    closeSlotModal();
+    renderTimetable();
+    renderSmartAssistant();
+    saveState();
+}
+function clearSlot() {
+    var day = editingSlot.day;
+    if (!day || editingSlot.index < 0) return;
+    if (!confirm('حذف الحصة؟')) return;
+    appState.timetable[day].splice(editingSlot.index, 1);
+    closeSlotModal();
+    renderTimetable();
+    renderSmartAssistant();
+    saveState();
+}
+function resetTimetable() {
+    if (!confirm('استعادة الجدول الافتراضي؟')) return;
+    appState.timetable = getDefaultTimetable();
+    renderTimetable();
+    renderSmartAssistant();
+    saveState();
+}
+function setManualWeek(w) {
+    appState.manualWeek = (w === 'auto') ? null : w;
+    renderWeekToggle();
+    renderTimetable();
+    renderSmartAssistant();
+    saveState();
+}
+function renderWeekToggle() {
+    var cur = currentWeekLetter();
+    var man = appState.manualWeek;
+    var tA = document.getElementById('ttWeekA');
+    var tB = document.getElementById('ttWeekB');
+    var tAuto = document.getElementById('ttWeekAuto');
+    if (tA && tB && tAuto) {
+        tA.classList.toggle('active', man === 'A');
+        tB.classList.toggle('active', man === 'B');
+        tAuto.classList.toggle('active', man === null);
+    }
+}
+
+/* ============================================================
+   الجزء 15: الواجبات
+   ============================================================ */
+function renderHomework() {
+    var list = document.getElementById('homeworkList');
+    if (!list) return;
+    list.innerHTML = '';
+    var sel = document.getElementById('hwSubjectSelect');
+    if (sel) {
+        sel.innerHTML = '';
+        appState.subjects.forEach(function(s) {
+            var o = document.createElement('option');
+            o.value = s.id;
+            o.textContent = displayName(s);
+            sel.appendChild(o);
+        });
+    }
+    var hw = appState.homework || [];
+    var cAll = hw.length;
+    var cDone = 0, cPend = 0;
+    hw.forEach(function(h){ if (h.completed) cDone++; else cPend++; });
+    document.getElementById('hwCountAll').textContent = cAll;
+    document.getElementById('hwCountCompleted').textContent = cDone;
+    document.getElementById('hwCountPending').textContent = cPend;
+    document.querySelectorAll('.hw-filter-btn').forEach(function(b){
+        var active = b.dataset.hwf === hwFilter;
+        b.classList.toggle('bg-brand-500', active);
+        b.classList.toggle('text-white', active);
+        b.classList.toggle('border-brand-500', active);
+        b.classList.toggle('text-slate-600', !active);
+        b.classList.toggle('dark:text-slate-300', !active);
+    });
+    var items = hw.slice();
+    if (hwFilter === 'pending') items = items.filter(function(h){return !h.completed;});
+    if (hwFilter === 'completed') items = items.filter(function(h){return h.completed;});
+    items.sort(function(a,b){
+        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        var rank = {urgent:0, medium:1, normal:2};
+        var ra = rank[a.priority] != null ? rank[a.priority] : 2;
+        var rb = rank[b.priority] != null ? rank[b.priority] : 2;
+        if (ra !== rb) return ra - rb;
+        return (a.due || '9999').localeCompare(b.due || '9999');
+    });
+    if (items.length === 0) {
+        list.innerHTML = '<p class="text-center text-sm text-slate-400 py-6">لا توجد واجبات</p>';
+        updateHwBadge();
+        return;
+    }
+    items.forEach(function(hwItem){
+        var subj = findSubjectById(hwItem.subjectId);
+        var nm = subj ? displayName(subj) : '—';
+        var pc = hwItem.priority === 'urgent' ? 'prio-urgent' : hwItem.priority === 'medium' ? 'prio-medium' : 'prio-normal';
+        var pl = hwItem.priority === 'urgent' ? 'عاجل' : hwItem.priority === 'medium' ? 'متوسط' : 'عادي';
+        var dt = hwItem.due ? formatDue(hwItem.due) : 'بدون موعد';
+        var card = document.createElement('div');
+        card.className = 'border border-slate-200 dark:border-slate-700 rounded-xl p-2.5 bg-white dark:bg-slate-800 flex items-start gap-2 group';
+        card.innerHTML = '' +
+            '<button onclick="toggleHw(\'' + hwItem.id + '\')" class="mt-0.5 w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ' +
+                (hwItem.completed ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-400') + '">' +
+                (hwItem.completed ? '<i class="fa-solid fa-check text-xs"></i>' : '') + '</button>' +
+            '<div class="flex-1 min-w-0 ' + (hwItem.completed ? 'hw-done' : '') + '">' +
+                '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
+                    '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ' + pc + '">' + pl + '</span>' +
+                    '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">' + escapeHtml(nm) + '</span>' +
+                    '<span class="text-[10px] font-semibold text-slate-400"><i class="fa-regular fa-clock mr-0.5"></i>' + escapeHtml(dt) + '</span>' +
+                '</div>' +
+                '<h4 class="font-bold text-sm text-slate-900 dark:text-white">' + escapeHtml(hwItem.title) + '</h4>' +
+                (hwItem.details ? '<p class="text-xs text-slate-500 mt-1 whitespace-pre-wrap">' + escapeHtml(hwItem.details) + '</p>' : '') +
+            '</div>' +
+            '<div class="flex gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">' +
+                '<button onclick="openEditHw(\'' + hwItem.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 text-[10px]"><i class="fa-solid fa-pen"></i></button>' +
+                '<button onclick="deleteHw(\'' + hwItem.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 text-[10px]"><i class="fa-solid fa-trash-can"></i></button>' +
+            '</div>';
+        list.appendChild(card);
+    });
+    updateHwBadge();
+}
+function formatDue(due) {
+    var today = new Date(); today.setHours(0,0,0,0);
+    var d = new Date(due); d.setHours(0,0,0,0);
+    var diff = Math.round((d - today) / 86400000);
+    if (diff < 0) return 'متأخر · ' + due;
+    if (diff === 0) return 'اليوم · ' + due;
+    if (diff === 1) return 'غداً · ' + due;
+    if (diff <= 3) return 'بعد ' + diff + ' يوم';
+    return due;
+}
+function setHwFilter(f) { hwFilter = f; renderHomework(); }
+function updateHwBadge() {
+    var pending = (appState.homework || []).filter(function(h){return !h.completed;}).length;
+    var b = document.getElementById('hwBadge');
+    if (!b) return;
+    if (pending > 0) { b.textContent = pending; b.classList.remove('hidden'); }
+    else b.classList.add('hidden');
+}
+function openAddHomeworkModal() {
+    editingHomeworkId = null;
+    document.getElementById('homeworkModalTitle').textContent = 'واجب جديد';
+    renderHomework();
+    if (document.getElementById('hwSubjectSelect').options.length) document.getElementById('hwSubjectSelect').selectedIndex = 0;
+    document.getElementById('hwTitleInput').value = '';
+    document.getElementById('hwDetailsInput').value = '';
+    document.getElementById('hwDueInput').value = '';
+    document.getElementById('hwPriorityInput').value = 'normal';
+    document.getElementById('homeworkModal').classList.remove('hidden');
+}
+function openEditHw(id) {
+    var h = (appState.homework || []).find(function(x){return x.id === id;});
+    if (!h) return;
+    editingHomeworkId = id;
+    document.getElementById('homeworkModalTitle').textContent = 'تعديل الواجب';
+    renderHomework();
+    document.getElementById('hwSubjectSelect').value = h.subjectId || '';
+    document.getElementById('hwTitleInput').value = h.title || '';
+    document.getElementById('hwDetailsInput').value = h.details || '';
+    document.getElementById('hwDueInput').value = h.due || '';
+    document.getElementById('hwPriorityInput').value = h.priority || 'normal';
+    document.getElementById('homeworkModal').classList.remove('hidden');
+}
+function closeHomeworkModal() {
+    document.getElementById('homeworkModal').classList.add('hidden');
+    editingHomeworkId = null;
+    if (typeof checkTutorialCompletionAfterAdd === 'function') {
+        checkTutorialCompletionAfterAdd();
+    }
+}
+function saveHomework(e) {
+    e.preventDefault();
+    var subjectId = document.getElementById('hwSubjectSelect').value;
+    var title = document.getElementById('hwTitleInput').value.trim();
+    var details = document.getElementById('hwDetailsInput').value.trim();
+    var due = document.getElementById('hwDueInput').value;
+    var priority = document.getElementById('hwPriorityInput').value;
+    if (!subjectId || !title) return;
+    if (editingHomeworkId) {
+        var h = appState.homework.find(function(x){return x.id === editingHomeworkId;});
+        if (h) { h.subjectId = subjectId; h.title = title; h.details = details; h.due = due; h.priority = priority; }
+    } else {
+        appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false});
+    }
+    closeHomeworkModal();
+    renderHomework();
+    renderSmartAssistant();
+    saveState();
+}
+function toggleHw(id) {
+    var h = appState.homework.find(function(x){return x.id === id;});
+    if (!h) return;
+    h.completed = !h.completed;
+    h.completedAt = h.completed ? Date.now() : null;
+    renderHomework();
+    renderSmartAssistant();
+    saveState();
+}
+function deleteHw(id) {
+    if (!confirm('حذف الواجب؟')) return;
+    appState.homework = appState.homework.filter(function(x){return x.id !== id;});
+    renderHomework();
+    renderSmartAssistant();
+    saveState();
+}
+
+/* ============================================================
+   الجزء 16: الإحصائيات
+   ============================================================ */
+function renderStats() {
+    var total = 0, done = 0;
+    appState.subjects.forEach(function(s){
+        if (s.sections) s.sections.forEach(function(sec){ sec.items.forEach(function(it){ total++; if (it.checked) done++; }); });
+        else if (s.items) s.items.forEach(function(it){ total++; if (it.checked) done++; });
+    });
+    document.getElementById('statsTotalItems').textContent = total;
+    document.getElementById('statsDoneItems').textContent = done;
+    document.getElementById('statsActiveHw').textContent = (appState.homework||[]).filter(function(h){return !h.completed;}).length;
+    var c = document.getElementById('statsBySubject');
+    c.innerHTML = '';
+    appState.subjects.forEach(function(s){
+        var d = 0, tot = 0;
+        if (s.sections) s.sections.forEach(function(sec){ sec.items.forEach(function(it){ tot++; if (it.checked) d++; }); });
+        else if (s.items) s.items.forEach(function(it){ tot++; if (it.checked) d++; });
+        var pct = tot > 0 ? Math.round(d/tot*100) : 0;
+        var row = document.createElement('div');
+        row.innerHTML = '<div class="flex justify-between text-xs font-bold mb-1"><span class="text-slate-700 dark:text-slate-300 uppercase">' + escapeHtml(displayName(s)) + '</span><span class="text-brand-600 dark:text-brand-400">' + d + '/' + tot + ' · ' + pct + '%</span></div>' +
+            '<div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden"><div class="bg-brand-500 h-2 rounded-full" style="width:' + pct + '%"></div></div>';
+        c.appendChild(row);
+    });
+}
+
+/* ============================================================
+   الجزء 17: التبويبات
+   ============================================================ */
+function switchTab(tab) {
+    /* ألغِ أي إضافة سريعة نشطة */
+    if (typeof quickAddState !== 'undefined' && quickAddState.active) {
+        cancelQuickAdd();
+    }
+    
+    /* أغلق نافذة التمارين إن كانت مفتوحة */
+    if (typeof exercisesModalState !== 'undefined' && exercisesModalState.subjectId != null) {
+        closeExercisesModal();
+    }
+    
+    currentTab = tab;
+    ['checklist','timetable','homework','stats','tutoring','progress','results','preparation','series','notes','exams','calculator'].forEach(function(x) {
+     var el = document.getElementById('tab-'+x);
+        if (el) el.classList.toggle('hidden', x !== tab);
+    });
+    document.querySelectorAll('.tab-btn').forEach(function(b){
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    if (tab === 'timetable') renderTimetable();
+    if (tab === 'homework') renderHomework();
+    if (tab === 'stats') renderStats();
+    if (tab === 'checklist') renderSubjects();
+    if (tab === 'tutoring') renderTutoringList();
+    if (tab === 'progress') renderStats();
+}
+
+/* ============================================================
+   الجزء 18: العدّاد
+   ============================================================ */
+function renderCountdown() {
+    var d = document.getElementById('countdownDisplay');
+    var s = document.getElementById('countdownSubject');
+    if (!d) return;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var up = [];
+    appState.subjects.forEach(function(sub){
+        if (!sub.examDate) return;
+        var dd = new Date(sub.examDate); dd.setHours(0,0,0,0);
+        var diff = Math.round((dd - today) / 86400000);
+        if (diff >= 0) up.push({name:displayName(sub), date:dd, diff:diff});
+    });
+    if (up.length === 0) {
+        d.textContent = t('notSet');
+        s.textContent = t('addExamDateHint');
+        return;
+    }
+    up.sort(function(a,b){return a.diff - b.diff;});
+    var n = up[0];
+    if (n.diff === 0) d.textContent = t('dayToday');
+    else if (n.diff === 1) d.textContent = t('dayTomorrow');
+    else d.textContent = n.diff + ' ' + t('dayCount');
+    s.textContent = n.name + ' · ' + n.date.toLocaleDateString(localeTag());
+}
+
+/* ============================================================
+   الجزء 19: المساعد الذكي
+   ============================================================ */
+function renderSmartAssistant() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0');
+    var mm = String(now.getMinutes()).padStart(2, '0');
+    var ss = String(now.getSeconds()).padStart(2, '0');
+    var hr = now.getHours();
+    
+    /* الساعة والتاريخ */
+    setText('saClock', hh + ':' + mm + ':' + ss);
+    setText('saDate', now.toLocaleDateString(localeTag(), {weekday: 'long', day: 'numeric', month: 'long'}));
+    
+    /* الأفاتار يتغير حسب الوقت */
+    var av = document.getElementById('saAvatar');
+    if (av) {
+        var icon = 'fa-wand-magic-sparkles';
+        var rot = '0deg';
+        if (hr >= 5 && hr < 12) icon = 'fa-sun';
+        else if (hr >= 12 && hr < 17) icon = 'fa-cloud-sun';
+        else if (hr >= 17 && hr < 22) icon = 'fa-moon';
+        else icon = 'fa-star';
+        av.innerHTML = '<i class="fa-solid ' + icon + '"></i>';
+    }
+    
+    /* الترحيب حسب الوقت */
+    var greet, mood;
+    if (hr >= 5 && hr < 12) {
+        greet = 'صباح الخير';
+        mood = 'بداية يوم جديد — لنبدأ بقوة!';
+    } else if (hr >= 12 && hr < 17) {
+        greet = 'نهارك سعيد';
+        mood = 'استمر في التقدم — أنت في منتصف الطريق';
+    } else if (hr >= 17 && hr < 22) {
+        greet = 'مساء الخير';
+        mood = 'وقت المراجعة المسائي — ركز قليلاً';
+    } else {
+        greet = 'ليلة هادئة';
+        mood = 'وقت الراحة — نم جيداً لتصحو نشيطاً';
+    }
+    
+    var userName = CURRENT_USER ? CURRENT_USER.name : '';
+    setText('saGreeting', greet + ' ' + userName + '!');
+    setText('saMood', mood);
+    
+    /* النقاط والـ Streak */
+    setText('saPoints', CURRENT_STATS.points || 0);
+    setText('saStreak', CURRENT_STATS.currentStreak || 0);
+    
+    var progress = CURRENT_STATS.todayProgress;
+    var goalText = '0/0';
+    var goalChip = document.getElementById('saGoalChip');
+    if (progress) {
+        goalText = (progress.current_value || 0) + '/' + (progress.goal_value || 0);
+        if (goalChip) {
+            if (progress.goal_met) {
+                goalChip.classList.add('bg-emerald-500/30');
+            } else {
+                goalChip.classList.remove('bg-emerald-500/30');
+            }
+        }
+    }
+    setText('saGoalProgress', goalText);
+    
+    /* السطر 1: حصص اليوم */
+    var week = currentWeekLetter();
+    var dayKey = mapDayToKey(now.getDay());
+    var todaySlots = (appState.timetable[dayKey] || []).filter(function(s){ return s.week === 'AB' || s.week === week; });
+    var todayLabel = dayLabel(dayKey);
+    
+    var todayMsg = '';
+    if (todaySlots.length === 0) {
+        todayMsg = todayLabel + ': لا حصص — يوم راحة.';
+    } else {
+        var sorted = todaySlots.slice().sort(function(a,b){ return a.start.localeCompare(b.start); });
+        var nowM = hr * 60 + now.getMinutes();
+        var nextSlot = null;
+        for (var i = 0; i < sorted.length; i++) {
+            if (timeToMins(sorted[i].start) > nowM) { nextSlot = sorted[i]; break; }
+        }
+        if (nextSlot) {
+            var sub = findSubjectById(nextSlot.subjectId);
+            var nm = sub ? displayName(sub) : '';
+            var dd = timeToMins(nextSlot.start) - nowM;
+            if (dd <= 30) {
+                todayMsg = 'الحصة القادمة بعد ' + dd + ' دقيقة: ' + nm + ' في ' + displayRoom(nextSlot.room);
+            } else if (dd <= 120) {
+                todayMsg = 'الحصة القادمة: ' + nm + ' على ' + nextSlot.start;
+            } else {
+                todayMsg = 'لديك ' + todaySlots.length + ' حصة اليوم، أولها ' + nm + ' على ' + nextSlot.start;
+            }
+        } else {
+            todayMsg = 'انتهت حصص اليوم (' + todaySlots.length + ' حصة). وقت المراجعة!';
+        }
+    }
+    var el1 = document.getElementById('saTodayLine');
+    if (el1) el1.querySelector('span').textContent = todayMsg;
+    
+    /* السطر 2: حصص الغد */
+    var tom = new Date(now.getTime() + 86400000);
+    var tomKey = mapDayToKey(tom.getDay());
+    var tomSlots = (appState.timetable[tomKey] || []).filter(function(s){ return s.week === 'AB' || s.week === week; });
+    var tomLabel = dayLabel(tomKey);
+    
+    var tomMsg = '';
+    if (tomSlots.length === 0) {
+        tomMsg = tomLabel + ': لا حصص — فرصة للمراجعة.';
+    } else {
+        var sortedT = tomSlots.slice().sort(function(a,b){ return a.start.localeCompare(b.start); });
+        var first = sortedT[0];
+        var sub1 = findSubjectById(first.subjectId);
+        var nm1 = sub1 ? displayName(sub1) : '';
+        tomMsg = 'غداً (' + tomLabel + '): ' + tomSlots.length + ' حصة، تبدأ بـ ' + nm1 + ' على ' + first.start + '. جهّز أدواتك الليلة!';
+    }
+    var el2 = document.getElementById('saTomorrowLine');
+    if (el2) el2.querySelector('span').textContent = tomMsg;
+    
+    /* السطر 3: الواجبات أو الأهداف */
+    var pendingHw = (appState.homework || []).filter(function(h){ return !h.completed; });
+    var hwMsg = '';
+    
+    if (pendingHw.length > 0) {
+        /* فرز حسب الأولوية والموعد */
+        pendingHw.sort(function(a,b){
+            var rank = {urgent:0, medium:1, normal:2};
+            var ra = rank[a.priority] || 2;
+            var rb = rank[b.priority] || 2;
+            if (ra !== rb) return ra - rb;
+            return (a.due || '9999').localeCompare(b.due || '9999');
+        });
+        var urgent = pendingHw.filter(function(h){ return h.priority === 'urgent'; }).length;
+        var top = pendingHw[0];
+        hwMsg = 'لديك ' + pendingHw.length + ' واجب معلق' + (urgent > 0 ? ' (منها ' + urgent + ' عاجل)' : '') + '. الأهم: ' + top.title;
+    } else {
+        hwMsg = 'ما شاء الله! لا واجبات معلقة.';
+    }
+    var el3 = document.getElementById('saHomeworkLine');
+    if (el3) el3.querySelector('span').textContent = hwMsg;
+    
+    /* السطر 4: نصيحة اليوم */
+    var tip = getDailyTip(hr, progress);
+    var el4 = document.getElementById('saTipLine');
+    if (el4) el4.querySelector('span').textContent = tip;
+}
+
+/* نصائح متغيرة حسب الوقت والحالة */
+function getDailyTip(hr, progress) {
+    var missed = (CURRENT_STATS.missedDays || []).length;
+    var streak = CURRENT_STATS.currentStreak || 0;
+    
+    /* 1. إذا كان هناك تحذير فوري */
+    if (missed > 0) {
+        return 'لديك ' + missed + ' يوم فائت. انقر تبويب "التقدم" لإصلاحه بالنقاط.';
+    }
+    
+    /* 2. إذا كان الـ Streak عاليًا */
+    if (streak >= 30) {
+        return 'شهر كامل من الانتظام! أنت أسطورة 🔥';
+    }
+    if (streak >= 7) {
+        return 'Streak = ' + streak + ' يوم! استمر في هذه العادة الرائعة.';
+    }
+    
+    /* 3. تحذيرات حسب الوقت */
+    if (hr >= 20 && hr < 24) {
+        if (progress && !progress.goal_met) {
+            var rem = progress.goal_value - progress.current_value;
+            return 'بقي القليل على نهاية اليوم! لديك ' + rem + ' مهمة لتحقيق الهدف.';
+        }
+    }
+    
+    /* 4. حسب ساعات اليوم */
+    if (hr >= 5 && hr < 9) {
+        var tips = [
+            'ابدأ يومك بأصعب مادة — عقلك في أفضل حالاته الآن.',
+            'قبل أي شيء: اشرب كوب ماء وراجع ورقة واحدة.',
+            'لا تفتح الهاتف أول الصباح. ابدأ بمهمة واحدة فقط.',
+            'الصباح الباكر = 3 أضعاف الإنتاجية.'
+        ];
+        return tips[new Date().getDate() % tips.length];
+    }
+    
+    if (hr >= 12 && hr < 15) {
+        var tips2 = [
+            'بعد الغداء، خذ 10 دقائق راحة قبل المراجعة.',
+            'المذاكرة بعد الغداء صعبة — ابدأ بمادة سهلة.',
+            'ساعة دراسة في الظهر = ساعتان في الليل.'
+        ];
+        return tips2[new Date().getDate() % tips2.length];
+    }
+    
+    if (hr >= 17 && hr < 22) {
+        var tips3 = [
+            'المساء للتركيز العميق — أغلق كل التطبيقات.',
+            'قم بمراجعة ما درسته هذا الصباح الآن.',
+            'قبل النوم: راجع ملاحظات اليوم لمدة 10 دقائق.',
+            'استخدم تقنية Pomodoro — 25 دقيقة تركيز، 5 راحة.'
+        ];
+        return tips3[new Date().getDate() % tips3.length];
+    }
+    
+    /* 5. النصيحة الافتراضية */
+    var defaultTips = [
+        'قاعدة 2 دقيقة: ابدأ المهمة لدقيقتين، ستكملها تلقائياً.',
+        'لا تذاكر لمدة 4 ساعات متواصلة. قسّمها إلى 4 × 50 دقيقة.',
+        'اكتب ما تعلمته اليوم بكلماتك — أقوى طريقة للحفظ.',
+        'النوم 7 ساعات = ذاكرة أقوى بنسبة 40%.',
+        'راجع بشكل متكرر — الأفضل من الجلسة الطويلة.',
+        'اشرب ماء كل 30 دقيقة أثناء الدراسة.'
+    ];
+    return defaultTips[new Date().getDate() % defaultTips.length];
+}
+
+/* تحديث المساعد كل 30 ثانية */
+setInterval(function() {
+    if (CURRENT_USER) renderSmartAssistant();
+}, 30000);
+
+
+/* ============================================================
+   الجزء 20: الإعدادات
+   ============================================================ */
+function openSettingsModal() {
+    if (!CURRENT_USER) return;
+    document.getElementById('settingUsername').value = CURRENT_USER.name || '';
+    document.getElementById('settingGrade').value = CURRENT_USER.grade || '';
+    document.getElementById('settingTerm').value = CURRENT_USER.term || '';
+    document.getElementById('settingExamType').value = CURRENT_USER.examType || 'مراقبة';
+    document.getElementById('settingSchoolYear').value = CURRENT_USER.schoolYear || '';
+    document.getElementById('settingWeekAStart').value = appState.weekAStart || '';
+    document.getElementById('settingsAvatarPreview').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+    document.getElementById('settingsModal').classList.remove('hidden');
+}
+function closeSettingsModal() {
+    document.getElementById('settingsModal').classList.add('hidden');
+}
+function handleAvatarUpload(e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function(ev){ document.getElementById('settingsAvatarPreview').src = ev.target.result; };
+    r.readAsDataURL(f);
+}
+function saveProfileSettings(e) {
+    e.preventDefault();
+    var newName = document.getElementById('settingUsername').value.trim();
+    var oldName = CURRENT_USER.name;
+    
+    /* حدّث محليا */
+    CURRENT_USER.grade = document.getElementById('settingGrade').value.trim();
+    CURRENT_USER.term = document.getElementById('settingTerm').value.trim();
+    CURRENT_USER.examType = document.getElementById('settingExamType').value;
+    CURRENT_USER.schoolYear = document.getElementById('settingSchoolYear').value.trim();
+    CURRENT_USER.avatar = document.getElementById('settingsAvatarPreview').src;
+    appState.weekAStart = document.getElementById('settingWeekAStart').value;
+    
+    /* إذا تغير الاسم، أرسله للسيرفر */
+    var namePromise = Promise.resolve();
+    if (newName && newName !== oldName) {
+        namePromise = fetch('/api/me/name', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ name: newName })
+        }).then(function(r) { return r.json().then(function(j){ return {ok: r.ok, data: j}; }); })
+        .then(function(res) {
+            if (!res.ok) throw new Error(res.data.message || 'فشل تغيير الاسم');
+            CURRENT_USER.name = newName;
+        });
+    }
+    
+    namePromise.then(function() {
+        /* حدّث البيانات */
+        saveState();
+        closeSettingsModal();
+        renderApp();
+    }).catch(function(err) {
+        alert(err.message);
+    });
+}
+
+/* نافذة تغيير كلمة السر */
+function openChangePasswordModal() {
+    document.getElementById('cpOldPassword').value = '';
+    document.getElementById('cpNewPassword').value = '';
+    document.getElementById('cpNewPassword2').value = '';
+    document.getElementById('cpError').classList.add('hidden');
+    document.getElementById('changePasswordModal').classList.remove('hidden');
+}
+function closeChangePasswordModal() {
+    document.getElementById('changePasswordModal').classList.add('hidden');
+}
+function submitChangePassword(e) {
+    e.preventDefault();
+    var oldPwd = document.getElementById('cpOldPassword').value;
+    var newPwd = document.getElementById('cpNewPassword').value;
+    var newPwd2 = document.getElementById('cpNewPassword2').value;
+    var err = document.getElementById('cpError');
+    var btn = document.getElementById('cpSubmitBtn');
+    
+    err.classList.add('hidden');
+    if (newPwd !== newPwd2) {
+        err.textContent = 'كلمتا السر الجديدتان مختلفتان';
+        err.classList.remove('hidden');
+        return;
+    }
+    if (newPwd.length < 4) {
+        err.textContent = 'كلمة السر قصيرة (4 أحرف على الأقل)';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/me/password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ oldPassword: oldPwd, newPassword: newPwd })
+    })
+    .then(function(r) { return r.json().then(function(j){ return {ok: r.ok, data: j}; }); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = 'تغيير';
+        if (!res.ok) {
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeChangePasswordModal();
+        alert('تم تغيير كلمة السر بنجاح');
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'تغيير';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+function deleteCurrentUser() {
+    if (!CURRENT_USER) return;
+    var id = CURRENT_USER.id;
+    closeSettingsModal();
+    deleteUser(id);
+    backToUsers();
+}
+
+/* ============================================================
+   الجزء 21: تبديل اللغة والوضع
+   ============================================================ */
+function changeLanguage(l) {
+    appState.lang = l;
+    document.documentElement.setAttribute('lang', l);
+    document.documentElement.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
+    var sel = document.getElementById('langSelect');
+    if (sel) sel.value = l;
+    applyLanguage();
+    renderApp();
+    saveState();
+}
+function applyLanguage() {
+    document.title = t('pageTitle');
+    var elts = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < elts.length; i++) {
+        var k = elts[i].getAttribute('data-i18n');
+        var v = t(k);
+        if (v) elts[i].textContent = v;
+    }
+}
+function toggleDarkMode() {
+    appState.darkMode = !appState.darkMode;
+    applyTheme();
+    saveState();
+}
+function applyTheme() {
+    var icon = document.getElementById('themeIcon');
+    if (appState.darkMode) {
+        document.documentElement.classList.add('dark');
+        if (icon) icon.className = 'fa-solid fa-sun text-amber-400 text-xs';
+    } else {
+        document.documentElement.classList.remove('dark');
+        if (icon) icon.className = 'fa-solid fa-moon text-xs';
+    }
+}
+
+/* ============================================================
+   الجزء 22: التنقل
+   ============================================================ */
+function backToUsers() {
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('usersScreen').classList.remove('hidden');
+    CURRENT_USER = null;
+    if (SYNC_INTERVAL) { clearInterval(SYNC_INTERVAL); SYNC_INTERVAL = null; }
+    loadUsers();
+}
+
+function logoutAccount() {
+    if (!confirm('تسجيل الخروج من الحساب؟')) return;
+    fetch('/api/account/logout', { method:'POST', credentials:'include' })
+    .then(function(){ 
+        AUTH_TOKEN = null;
+        CURRENT_ACCOUNT = null;
+        try { localStorage.removeItem('acc_token'); } catch(e){}
+        location.reload();
+    })
+    .catch(function(){ location.reload(); });
+}
+
+/* ============================================================
+   الجزء 23: الحفظ على السيرفر
+   ============================================================ */
+function saveState() {
+    if (!CURRENT_USER) return;
+    
+    /* مؤشر الحفظ (اختياري) */
+    if (typeof showSaveIndicator === 'function') {
+        showSaveIndicator();
+    }
+    
+    var body = {
+        name: CURRENT_USER.name,
+        avatar: CURRENT_USER.avatar,
+        grade: CURRENT_USER.grade,
+        term: CURRENT_USER.term,
+        examType: CURRENT_USER.examType,
+        schoolYear: CURRENT_USER.schoolYear,
+        subjects: appState.subjects,
+        timetable: appState.timetable,
+        homework: appState.homework,
+        preparation: appState.preparation,
+        prepChecked: appState.prepChecked,
+                      extras: { 
+            series: appState.series || [], 
+            notes: appState.notes || [],
+            tutorial: appState.tutorial || null,
+            notifications: appState.notifications || null,
+            exams: appState.exams || [],
+            theme: appState.theme || 'orange'
+        },
+        lang: appState.lang,
+        darkMode: appState.darkMode
+    };
+    fetch('/api/me', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); }).then(function(d){
+        if (d.ok) console.log('✓ تم الحفظ');
+    }).catch(function(err){ console.error('Save error:', err); });
+}
+
+    
+function manualSave() {
+    if (!CURRENT_USER) return;
+    var btn = document.getElementById('btnManualSave');
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    saveState();
+    setTimeout(function(){
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> تم';
+        btn.classList.add('bg-emerald-500', 'text-white');
+        setTimeout(function(){
+            btn.innerHTML = orig;
+            btn.classList.remove('bg-emerald-500', 'text-white');
+            btn.disabled = false;
+        }, 1500);
+    }, 800);
+}
+
+/* ============================================================
+   الجزء 24: التصدير والاستيراد
+   ============================================================ */
+/* ============================================================
+   نظام التصدير بخيارات
+   ============================================================ */
+
+
+    
+   
+ /* ============================================================
+   نظام التصدير بخيارات
+   ============================================================ */
+
+var EXPORT_OPTIONS = [
+    { id: 'subjects',      label: 'المواد والأوراق',      icon: 'fa-list-check',   default: true,  source: function() { return appState.subjects || []; } },
+    { id: 'timetable',     label: 'الجدول الأسبوعي',       icon: 'fa-table-cells',  default: true,  source: function() { return appState.timetable || {}; } },
+    { id: 'homework',      label: 'الواجبات',              icon: 'fa-book-bookmark',default: true,  source: function() { return appState.homework || []; } },
+    { id: 'preparation',   label: 'التحضير والأدوات',      icon: 'fa-clipboard-check', default: true, source: function() { return appState.preparation || {}; } },
+    { id: 'prepChecked',   label: 'حالة التحضير اليومية', icon: 'fa-check-square', default: false, source: function() { return appState.prepChecked || {}; } },
+    { id: 'series',        label: 'السلاسل',               icon: 'fa-pen-ruler',    default: true,  source: function() { return appState.series || []; } },
+    { id: 'notes',         label: 'الملاحظات',             icon: 'fa-note-sticky',  default: true,  source: function() { return appState.notes || []; } },
+    { id: 'exams',         label: 'الامتحانات',            icon: 'fa-calendar-days',default: true,  source: function() { return appState.exams || []; } },
+    { id: 'results',       label: 'النتائج والمعاملات',    icon: 'fa-graduation-cap', default: true, source: function() { return { results: CURRENT_RESULTS, coefficients: CURRENT_COEFFICIENTS }; } },
+    { id: 'stats',         label: 'النقاط والإحصائيات',    icon: 'fa-star',         default: true,  source: function() { return { points: CURRENT_STATS.points, currentStreak: CURRENT_STATS.currentStreak, longestStreak: CURRENT_STATS.longestStreak }; } },
+    { id: 'badges',        label: 'الشارات',               icon: 'fa-trophy',       default: true,  source: function() { return (typeof badgesState !== 'undefined' ? badgesState.unlocked : {}) || {}; } },
+    { id: 'tutoring',      label: 'دروس خصوصية',           icon: 'fa-chalkboard-user', default: true, source: function() { return CURRENT_TUTORING || []; } },
+    { id: 'settings',      label: 'الإعدادات (لغة، مظهر)', icon: 'fa-gear',        default: true,  source: function() { return { lang: appState.lang, darkMode: appState.darkMode, theme: appState.theme, weekAStart: appState.weekAStart }; } },
+    { id: 'profile',       label: 'الملف الشخصي',          icon: 'fa-user',         default: true,  source: function() { return { name: CURRENT_USER ? CURRENT_USER.name : '', grade: CURRENT_USER ? CURRENT_USER.grade : '', term: CURRENT_USER ? CURRENT_USER.term : '', examType: CURRENT_USER ? CURRENT_USER.examType : '', schoolYear: CURRENT_USER ? CURRENT_USER.schoolYear : '', avatar: CURRENT_USER ? CURRENT_USER.avatar : '' }; } }
+];
+
+var exportSelected = {};
+
+function openExportModal() {
+    exportSelected = {};
+    EXPORT_OPTIONS.forEach(function(opt) { exportSelected[opt.id] = opt.default; });
+    renderExportOptions();
+    updateExportSizeEstimate();
+    document.getElementById('exportModal').classList.remove('hidden');
+}
+
+function closeExportModal() {
+    document.getElementById('exportModal').classList.add('hidden');
+}
+
+function renderExportOptions() {
+    var container = document.getElementById('exportOptions');
+    if (!container) return;
+    container.innerHTML = '';
+    
+    EXPORT_OPTIONS.forEach(function(opt) {
+        var isChecked = !!exportSelected[opt.id];
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = function() { toggleExportOption(opt.id); };
+        btn.className = 'w-full flex items-center gap-3 p-3 rounded-xl border-2 transition-colors text-right ' + 
+            (isChecked 
+                ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800' 
+                : 'bg-slate-50 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600');
+        
+        btn.innerHTML = 
+            '<div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ' +
+                (isChecked ? 'bg-emerald-500 text-white' : 'bg-slate-200 dark:bg-slate-600 text-slate-500 dark:text-slate-400') + '">' +
+                '<i class="fa-solid ' + (isChecked ? 'fa-check' : opt.icon) + ' text-sm"></i>' +
+            '</div>' +
+            '<div class="flex-1 min-w-0">' +
+                '<p class="text-sm font-bold ' + (isChecked ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-200') + '">' + opt.label + '</p>' +
+                '<p class="text-[10px] ' + (isChecked ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400') + '">' + getExportCount(opt.id) + '</p>' +
+            '</div>';
+        
+        container.appendChild(btn);
+    });
+}
+
+function getExportCount(optId) {
+    try {
+        var data = EXPORT_OPTIONS.find(function(o) { return o.id === optId; }).source();
+        if (Array.isArray(data)) return data.length + ' عنصر';
+        if (data && typeof data === 'object') return Object.keys(data).length + ' عنصر';
+        return '0 عنصر';
+    } catch(e) { return '—'; }
+}
+
+function toggleExportOption(optId) {
+    exportSelected[optId] = !exportSelected[optId];
+    renderExportOptions();
+    updateExportSizeEstimate();
+}
+
+function toggleExportAll(value) {
+    EXPORT_OPTIONS.forEach(function(opt) { exportSelected[opt.id] = value; });
+    renderExportOptions();
+    updateExportSizeEstimate();
+}
+
+function updateExportSizeEstimate() {
+    var el = document.getElementById('exportSizeEstimate');
+    if (!el) return;
+    var preview = buildExportData();
+    var size = new Blob([JSON.stringify(preview)]).size;
+    if (size < 1024) el.textContent = size + ' B';
+    else if (size < 1024 * 1024) el.textContent = (size / 1024).toFixed(1) + ' KB';
+    else el.textContent = (size / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+function buildExportData() {
+    var data = {
+        version: 3,
+        exportedAt: new Date().toISOString(),
+        exportedBy: CURRENT_USER ? CURRENT_USER.name : 'User',
+        selectedOptions: Object.keys(exportSelected).filter(function(k) { return exportSelected[k]; })
+    };
+    
+    EXPORT_OPTIONS.forEach(function(opt) {
+        if (!exportSelected[opt.id]) return;
+        try { data[opt.id] = opt.source(); }
+        catch(e) { console.warn('Export error for', opt.id, e); data[opt.id] = null; }
+    });
+    
+    return data;
+}
+
+function confirmExport() {
+    var selected = Object.keys(exportSelected).filter(function(k) { return exportSelected[k]; });
+    if (selected.length === 0) {
+        showToast('⚠️ اختر عنصراً واحداً على الأقل');
+        return;
+    }
+    
+    var btn = document.getElementById('exportConfirmBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التحضير...';
+    
+    setTimeout(function() {
+        try {
+            var data = buildExportData();
+            var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            var url = URL.createObjectURL(blob);
+            var a = document.createElement('a');
+            a.href = url;
+            var userName = (CURRENT_USER && CURRENT_USER.name) ? CURRENT_USER.name.replace(/[^a-zA-Z0-9\u0600-\u06FF]/g, '_') : 'user';
+            a.download = 'study_portal_' + userName + '_' + new Date().toISOString().slice(0, 10) + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            closeExportModal();
+            showToast('✓ تم تصدير ' + selected.length + ' قسم');
+        } catch(e) {
+            console.error('Export error:', e);
+            showToast('❌ فشل التصدير');
+        }
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-download mr-1"></i> تصدير';
+    }, 100);
+}   
+function importJSON() {
+    var inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'application/json,.json';
+    inp.onchange = function(e) {
+        var f = e.target.files[0];
+        if (!f) return;
+        
+        /* تحقق من الحجم */
+        if (f.size > 10 * 1024 * 1024) {
+            alert('❌ الملف كبير جداً (الحد الأقصى 10 MB)');
+            return;
+        }
+        
+        var r = new FileReader();
+        r.onload = function(ev) {
+            try {
+                var parsed = JSON.parse(ev.target.result);
+                
+                /* --- استيراد بالبنية الجديدة (v3) --- */
+                var imported = [];
+                var skipped = [];
+                
+                /* المواد */
+                if (parsed.subjects) {
+                    appState.subjects = parsed.subjects;
+                    imported.push('المواد (' + parsed.subjects.length + ')');
+                }
+                /* الجدول */
+                if (parsed.timetable) {
+                    appState.timetable = parsed.timetable;
+                    imported.push('الجدول');
+                }
+                /* الواجبات */
+                if (parsed.homework) {
+                    appState.homework = parsed.homework;
+                    imported.push('الواجبات (' + parsed.homework.length + ')');
+                }
+                /* التحضير */
+                if (parsed.preparation) {
+                    appState.preparation = parsed.preparation;
+                    imported.push('التحضير');
+                }
+                if (parsed.prepChecked) {
+                    appState.prepChecked = parsed.prepChecked;
+                }
+                /* السلاسل */
+                if (parsed.series) {
+                    appState.series = parsed.series;
+                    imported.push('السلاسل (' + parsed.series.length + ')');
+                } else if (parsed.extras && parsed.extras.series) {
+                    appState.series = parsed.extras.series;
+                    imported.push('السلاسل (' + parsed.extras.series.length + ')');
+                }
+                /* الملاحظات */
+                if (parsed.notes) {
+                    appState.notes = parsed.notes;
+                    imported.push('الملاحظات (' + parsed.notes.length + ')');
+                } else if (parsed.extras && parsed.extras.notes) {
+                    appState.notes = parsed.extras.notes;
+                    imported.push('الملاحظات (' + parsed.extras.notes.length + ')');
+                }
+                /* الامتحانات */
+                if (parsed.exams) {
+                    appState.exams = parsed.exams;
+                    imported.push('الامتحانات (' + parsed.exams.length + ')');
+                }
+                /* النتائج */
+                if (parsed.results && Array.isArray(parsed.results)) {
+                    CURRENT_RESULTS = parsed.results;
+                    imported.push('النتائج (' + parsed.results.length + ')');
+                }
+                if (parsed.coefficients) {
+                    CURRENT_COEFFICIENTS = parsed.coefficients;
+                }
+                /* الشارات */
+                if (parsed.badges && typeof parsed.badges === 'object') {
+                    badgesState.unlocked = parsed.badges;
+                    imported.push('الشارات (' + Object.keys(parsed.badges).length + ')');
+                }
+                /* الإعدادات */
+                if (parsed.settings) {
+                    if (parsed.settings.lang) appState.lang = parsed.settings.lang;
+                    if (typeof parsed.settings.darkMode !== 'undefined') appState.darkMode = parsed.settings.darkMode;
+                    if (parsed.settings.theme) appState.theme = parsed.settings.theme;
+                    if (parsed.settings.weekAStart) appState.weekAStart = parsed.settings.weekAStart;
+                    imported.push('الإعدادات');
+                }
+                /* دعم البنية القديمة */
+                if (parsed.lang) appState.lang = parsed.lang;
+                if (typeof parsed.darkMode !== 'undefined') appState.darkMode = parsed.darkMode;
+                
+                /* Migration */
+                try { migrateSubjectItems(); } catch (e) {}
+                try { if (typeof migrateSeriesItems === 'function') migrateSeriesItems(); } catch (e) {}
+                
+                /* إعادة العرض */
+                applyTheme();
+                applyThemeColor();
+                applyLanguage();
+                renderApp();
+                
+                /* حفظ على السيرفر */
+                saveState();
+                
+                /* رسالة نجاح */
+                var msg = '✅ تم الاستيراد بنجاح!\n\n';
+                if (imported.length > 0) {
+                    msg += '📦 العناصر المُستوردة:\n' + imported.map(function(x) { return '  • ' + x; }).join('\n');
+                } else {
+                    msg += '⚠️ لم يتم استيراد أي عنصر جديد.';
+                }
+                
+                alert(msg);
+                
+                /* حدّث الشارات إذا كانت مستوردة */
+                if (parsed.badges) {
+                    setTimeout(function() {
+                        if (typeof updateBadgesCounters === 'function') updateBadgesCounters();
+                    }, 500);
+                }
+                
+            } catch (err) {
+                console.error('Import error:', err);
+                alert('❌ ملف غير صالح\n\n' + err.message);
+            }
+        };
+        r.readAsText(f);
+    };
+    inp.click();
+}
+/* ============================================================
+   الجزء 25: ترجمة تلقائية
+   ============================================================ */
+async function autoTranslate(fieldId) {
+    var inp = document.getElementById(fieldId);
+    if (!inp) return;
+    var text = inp.value.trim();
+    if (!text) return;
+
+    var srcLang = /[\u0600-\u06FF]/.test(text) ? 'ar' : (/[àâçéèêëîïôûùüÿñæœ]/i.test(text) ? 'fr' : 'en');
+    var targets = ['ar','fr','en'].filter(function(l){ return l !== srcLang; });
+
+    /* جرّب القاموس المحلي أولاً */
+    var dictAll = {};
+    ['ar','fr','en'].forEach(function(l){ dictAll[l] = lookupDict(text, l); });
+    var hasDict = dictAll.ar || dictAll.fr || dictAll.en;
+
+    if (hasDict) {
+        if (fieldId === 'subjectTitleAr' || fieldId === 'subjectTitleFr' || fieldId === 'subjectTitleEn') {
+            if (dictAll.ar) document.getElementById('subjectTitleAr').value = dictAll.ar;
+            if (dictAll.fr) document.getElementById('subjectTitleFr').value = dictAll.fr;
+            if (dictAll.en) document.getElementById('subjectTitleEn').value = dictAll.en;
+        }
+        return;
+    }
+
+    /* إذا لم يكن موجودًا في القاموس، استخدم MyMemory API */
+    var btn = (typeof event !== 'undefined' && event) ? event.currentTarget : null;
+    if (btn) btn.classList.add('loading');
+
+    var results = {};
+    for (var i = 0; i < targets.length; i++) {
+        var tr = await myMemoryTranslate(text, srcLang, targets[i]);
+        if (tr) results[targets[i]] = tr;
+    }
+    results[srcLang] = text;
+
+    if (fieldId === 'subjectTitleAr' || fieldId === 'subjectTitleFr' || fieldId === 'subjectTitleEn') {
+        if (results.ar !== undefined) document.getElementById('subjectTitleAr').value = results.ar;
+        if (results.fr !== undefined) document.getElementById('subjectTitleFr').value = results.fr;
+        if (results.en !== undefined) document.getElementById('subjectTitleEn').value = results.en;
+    }
+
+    if (btn) btn.classList.remove('loading');
+}
+
+/* دالة الترجمة عبر MyMemory */
+function myMemoryTranslate(text, from, to) {
+    return new Promise(function(resolve){
+        try {
+            var u = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=' + from + '|' + to;
+            fetch(u)
+                .then(function(r){ return r.json(); })
+                .then(function(j){
+                    resolve((j && j.responseData && j.responseData.translatedText) || null);
+                })
+                .catch(function(){ resolve(null); });
+        } catch (e) { resolve(null); }
+    });
+}
+
+
+/* ============================================================
+   Pomodoro — نسخة مصححة (بدون تكرار)
+   ============================================================ */
+
+var pomodoroInterval = null;      /* مرجع واحد فقط للمؤقت */
+var pomodoroSeconds = 25 * 60;
+var pomodoroRunning = false;
+var pomodoroMode = "focus";
+
+function togglePomodoro() {
+    /* 🛑 إيقاف أي مؤقت قديم قبل البدء */
+    if (pomodoroInterval) {
+        clearInterval(pomodoroInterval);
+        pomodoroInterval = null;
+    }
+    
+    if (pomodoroRunning) {
+        /* إيقاف مؤقت */
+        pomodoroRunning = false;
+        var btn = document.getElementById('timerToggleBtn');
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-play text-[10px]"></i>';
+        return;
+    }
+    
+    /* بدء جديد */
+    pomodoroRunning = true;
+    var btn = document.getElementById('timerToggleBtn');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-pause text-[10px]"></i>';
+    
+    /* 🎯 استخدم Date.now() لحساب الوقت بدقة */
+    var endTime = Date.now() + (pomodoroSeconds * 1000);
+    
+    pomodoroInterval = setInterval(function() {
+        var now = Date.now();
+        var remaining = Math.max(0, Math.round((endTime - now) / 1000));
+        
+        /* 🛑 إذا انتهى، أوقف */
+        if (remaining <= 0) {
+            clearInterval(pomodoroInterval);
+            pomodoroInterval = null;
+            pomodoroRunning = false;
+            pomodoroSeconds = 0;
+            updatePomodoroDisplay();
+            
+            if (btn) btn.innerHTML = '<i class="fa-solid fa-play text-[10px]"></i>';
+            
+            /* انتهت الجلسة */
+            if (pomodoroMode === 'focus') {
+                alert('🎉 انتهت جلسة التركيز! خذ استراحة 5 دقائق.');
+                pomodoroMode = 'break';
+                pomodoroSeconds = 5 * 60;
+            } else {
+                alert('☕ انتهت الاستراحة! لنبدأ جلسة جديدة.');
+                pomodoroMode = 'focus';
+                pomodoroSeconds = 25 * 60;
+            }
+            updatePomodoroDisplay();
+            return;
+        }
+        
+        /* 🎯 تحديث الرقم فقط إذا تغير */
+        if (remaining !== pomodoroSeconds) {
+            pomodoroSeconds = remaining;
+            updatePomodoroDisplay();
+        }
+    }, 500);   /* كل نصف ثانية، أدق من ثانية كاملة */
+}
+
+function updatePomodoroDisplay() {
+    var m = Math.floor(pomodoroSeconds / 60);
+    var s = pomodoroSeconds % 60;
+    var td = document.getElementById('timerDisplay');
+    var pm = document.getElementById('pomodoroMode');
+    if (td) td.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    if (pm) pm.textContent = pomodoroMode === 'focus' ? 'تركيز' : 'استراحة';
+}
+
+function resetPomodoro() {
+    /* 🛑 أوقف أي مؤقت نشط */
+    if (pomodoroInterval) {
+        clearInterval(pomodoroInterval);
+        pomodoroInterval = null;
+    }
+    pomodoroRunning = false;
+    pomodoroMode = 'focus';
+    pomodoroSeconds = 25 * 60;
+    updatePomodoroDisplay();
+    var btn = document.getElementById('timerToggleBtn');
+    if (btn) btn.innerHTML = '<i class="fa-solid fa-play text-[10px]"></i>';
+}
+
+/* ============================================================
+   الجزء 28: بدء التطبيق
+   ============================================================ */
+window.addEventListener('DOMContentLoaded', function(){
+    /* استرجاع الحساب */
+    try {
+        var saved = localStorage.getItem('acc_token');
+        if (saved) {
+            AUTH_TOKEN = saved;
+            fetch('/api/account/me', {
+                credentials: 'include',
+                headers: { 'Authorization': 'Bearer ' + AUTH_TOKEN }
+            })
+            .then(function(r){ 
+                if (!r.ok) throw new Error();
+                return r.json();
+            })
+            .then(function(data){
+                if (data && data.account) {
+                    CURRENT_ACCOUNT = data.account;
+                    enterAccountPanel();
+                    return;
+                }
+                showAccountScreen();
+            })
+            .catch(function(){
+                try { localStorage.removeItem('acc_token'); } catch(e){}
+                AUTH_TOKEN = null;
+                showAccountScreen();
+            });
+        } else {
+            showAccountScreen();
+        }
+    } catch (e) {
+        showAccountScreen();
+    }
+    
+    /* مؤقتات */
+    countdownTicker = setInterval(function(){ if (CURRENT_USER) renderCountdown(); }, 60000);
+    assistantClockTicker = setInterval(function(){ if (CURRENT_USER) renderSmartAssistant(); }, 1000);
+});
+/* ============================================================
+   دالة مساعدة: كتابة نص في عنصر
+   ============================================================ */
+function setText(id, txt) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = txt;
+}
+
+function showAccountScreen() {
+    document.getElementById('accountScreen').classList.remove('hidden');
+    document.getElementById('usersScreen').classList.add('hidden');
+    document.getElementById('app').classList.add('hidden');
+}
+    
+/* ============================================================
+   الجزء 29: التعديلات على الدوال الموجودة
+   ============================================================ */
+
+/* تعديل switchTab لدعم tutoring */
+var _originalSwitchTab = switchTab;
+switchTab = function(tab) {
+    _originalSwitchTab(tab);
+    if (tab === 'tutoring') renderTutoringList();
+};
+
+/* تعديل renderTimetable لإضافة حصص التدارك */
+var _originalRenderTimetable = renderTimetable;
+
+/* ============================================================
+   الجزء 30: دوال النسخ من مستخدم
+   ============================================================ */
+function toggleCopyOptions() {
+    var checkbox = document.getElementById('copyFromExisting');
+    var options = document.getElementById('copyOptions');
+    if (checkbox.checked) {
+        options.classList.remove('hidden');
+        populateCopySourceSelect();
+    } else {
+        options.classList.add('hidden');
+    }
+}
+
+function populateCopySourceSelect() {
+    var sel = document.getElementById('copySourceSelect');
+    sel.innerHTML = '<option value="">— اختر —</option>';
+    CURRENT_USERS.forEach(function(u) {
+        var o = document.createElement('option');
+        o.value = u.id;
+        o.textContent = u.name;
+        sel.appendChild(o);
+    });
+}
+
+/* تعديل openAddUserModal لإعادة تعيين حالة النسخ */
+var _originalOpenAddUserModal = openAddUserModal;
+openAddUserModal = function() {
+    _originalOpenAddUserModal();
+    var cb = document.getElementById('copyFromExisting');
+    if (cb) cb.checked = false;
+    var opts = document.getElementById('copyOptions');
+    if (opts) opts.classList.add('hidden');
+};
+
+/* تعديل submitAddUser لدعم النسخ */
+/* تعديل submitAddUser لدعم النسخ + نسخ الشارات */
+var _originalSubmitAddUser = submitAddUser;
+submitAddUser = function(e) {
+    e.preventDefault();
+    var name = document.getElementById('newUserName').value.trim();
+    var pwd = document.getElementById('newUserPassword').value.trim();
+    var err = document.getElementById('addUserError');
+    var btn = document.getElementById('addUserBtn');
+    err.classList.add('hidden');
+    if (!name) {
+        err.textContent = 'اسم المستخدم مطلوب';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    var copyFrom = document.getElementById('copyFromExisting').checked;
+    var sourceUserId = document.getElementById('copySourceSelect').value;
+    var copyBadges = document.getElementById('copyBadgesToo') && document.getElementById('copyBadgesToo').checked;
+    
+    if (copyFrom && !sourceUserId) {
+        err.textContent = 'اختر المستخدم المصدر';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    if (copyBadges && !sourceUserId) {
+        err.textContent = 'اختر المستخدم المصدر لنسخ الشارات';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    var url = copyFrom ? '/api/users/copy' : '/api/users';
+    var body = copyFrom 
+        ? { sourceUserId: sourceUserId, targetName: name, targetPassword: pwd }
+        : { name: name, password: pwd };
+    
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + AUTH_TOKEN
+        },
+        credentials: 'include',
+        body: JSON.stringify(body)
+    })
+    .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
+    .then(function(res) {
+        if (!res.ok) {
+            btn.disabled = false;
+            btn.innerHTML = 'إضافة';
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        
+        var newUserId = res.data.userId;
+        
+        /* إذا طُلب نسخ الشارات */
+        if (copyBadges && sourceUserId && newUserId) {
+            return fetch('/api/users/copy-badges', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + AUTH_TOKEN
+                },
+                credentials: 'include',
+                body: JSON.stringify({ sourceUserId: sourceUserId, targetUserId: newUserId })
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(badgeRes) {
+                btn.disabled = false;
+                btn.innerHTML = 'إضافة';
+                closeAddUserModal();
+                loadUsers();
+                if (badgeRes.ok && badgeRes.copied > 0) {
+                    showToast('✓ تم نسخ ' + badgeRes.copied + ' شارة');
+                }
+            });
+        }
+        
+        btn.disabled = false;
+        btn.innerHTML = 'إضافة';
+        closeAddUserModal();
+        loadUsers();
+    })
+    .catch(function(err2) {
+        btn.disabled = false;
+        btn.innerHTML = 'إضافة';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+        console.error(err2);
+    });
+};
+
+/* إعادة تعيين checkbox نسخ الشارات عند فتح المودال */
+var _originalOpenAddUserModal2 = openAddUserModal;
+openAddUserModal = function() {
+    _originalOpenAddUserModal2();
+    var cb = document.getElementById('copyBadgesToo');
+    if (cb) cb.checked = false;
+};
+/* ============================================================
+   الجزء 31: دوال دروس خصوصية (التدارك)
+   ============================================================ */
+
+var CURRENT_TUTORING = [];
+var editingTutoringId = null;
+var currentTutoringForDetail = null;
+
+/* حساب تواريخ جلسات التدارك */
+function computeTutoringDates(session) {
+    var dates = [];
+    var start = new Date(session.start_date);
+    var end = new Date(session.end_date);
+    start.setHours(0,0,0,0);
+    end.setHours(0,0,0,0);
+    
+    if (session.schedule_type === 'weekly') {
+        var targetDay = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'].indexOf(session.week_day);
+        var current = new Date(start);
+        while (current <= end) {
+            if (current.getDay() === targetDay) {
+                dates.push(new Date(current));
+            }
+            current.setDate(current.getDate() + 1);
+        }
+    } else if (session.schedule_type === 'interval') {
+        var interval = session.interval_days || 7;
+        var current = new Date(start);
+        while (current <= end) {
+            dates.push(new Date(current));
+            current.setDate(current.getDate() + interval);
+        }
+    }
+    
+    return dates;
+}
+
+/* تنسيق التاريخ */
+function formatDateAr(d) {
+    var days = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    var months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    return days[d.getDay()] + ' ' + d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+}
+
+function toDateString(d) {
+    var y = d.getFullYear();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + dd;
+}
+/* ============================================================
+   الجزء 32: نظام النقاط والـ Streak
+   ============================================================ */
+
+var CURRENT_STATS = {
+    points: 0,
+    currentStreak: 0,
+    longestStreak: 0,
+    lastCompletedDay: null,
+    repairCost: 20,
+    repairCount: 0,
+    todayStr: null,
+    todayProgress: null,
+    missedDays: [],
+    repairCostTotal: 0,
+    recent: []
+};
+
+var selectedRepairDays = {};
+
+/* جلب الإحصائيات من السيرفر */
+function loadStats() {
+    fetch('/api/stats', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (!data || !data.ok) return;
+        CURRENT_STATS = data;
+        renderStats();
+    })
+    .catch(function(err) { console.error('Load stats error:', err); });
+}
+
+/* عرض الإحصائيات */
+function renderStats() {
+    /* البطاقات */
+    var el;
+    el = document.getElementById('statPoints');
+    if (el) el.textContent = CURRENT_STATS.points || 0;
+    el = document.getElementById('statStreak');
+    if (el) el.textContent = CURRENT_STATS.currentStreak || 0;
+    el = document.getElementById('statLongest');
+    if (el) el.textContent = CURRENT_STATS.longestStreak || 0;
+    el = document.getElementById('statMissed');
+    if (el) el.textContent = (CURRENT_STATS.missedDays || []).length;
+    
+    /* الهدف اليومي */
+    var progress = CURRENT_STATS.todayProgress;
+    if (progress) {
+        var goalType = progress.goal_type === 'papers' ? 'أوراق' : 'مهام';
+        document.getElementById('goalDescription').textContent = 'هدف: ' + progress.goal_value + ' ' + goalType;
+        document.getElementById('goalCurrent').textContent = progress.current_value || 0;
+        document.getElementById('goalTarget').textContent = progress.goal_value || 0;
+        
+        var pct = 0;
+        if (progress.goal_value > 0) {
+            pct = Math.min(100, Math.round((progress.current_value || 0) / progress.goal_value * 100));
+        }
+        var bar = document.getElementById('goalProgressBar');
+        if (bar) bar.style.width = pct + '%';
+        
+        var status = document.getElementById('goalStatus');
+        if (status) {
+            if (progress.goal_met) {
+                status.textContent = '✓ تحقق الهدف!';
+                status.parentElement.classList.add('text-emerald-600', 'dark:text-emerald-400');
+            } else {
+                status.textContent = 'أنجز ' + Math.max(0, progress.goal_value - (progress.current_value || 0)) + ' ' + goalType + ' لتحقيق الهدف';
+            }
+        }
+    } else {
+        document.getElementById('goalDescription').textContent = 'لم يُحدد هدف';
+        document.getElementById('goalCurrent').textContent = '0';
+        document.getElementById('goalTarget').textContent = '0';
+        var bar2 = document.getElementById('goalProgressBar');
+        if (bar2) bar2.style.width = '0%';
+    }
+    
+    /* تحذير الأيام الفائتة */
+    var warning = document.getElementById('missedWarning');
+    var missed = CURRENT_STATS.missedDays || [];
+    if (warning) {
+        if (missed.length > 0) {
+            warning.classList.remove('hidden');
+            var desc = document.getElementById('missedDescription');
+            if (desc) {
+                desc.textContent = 'لديك ' + missed.length + ' يوم فائت. ترميمه سيكلفك ' + CURRENT_STATS.repairCostTotal + ' نقطة.';
+            }
+        } else {
+            warning.classList.add('hidden');
+        }
+    }
+    
+    /* شبكة الأيام الأخيرة */
+    renderRecentDays();
+}
+
+/* عرض الأيام الأخيرة */
+function renderRecentDays() {
+    var grid = document.getElementById('recentDaysGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    
+    var today = new Date();
+    today.setHours(0,0,0,0);
+    
+    /* آخر 30 يوم من الأقدم للأحدث */
+    var days = [];
+    for (var i = 29; i >= 0; i--) {
+        var d = new Date(today);
+        d.setDate(d.getDate() - i);
+        var str = d.getFullYear() + '-' + 
+                  String(d.getMonth() + 1).padStart(2, '0') + '-' + 
+                  String(d.getDate()).padStart(2, '0');
+        days.push({ date: str, day: d });
+    }
+    
+    /* خريطة الأيام المسجّلة */
+    var map = {};
+    (CURRENT_STATS.recent || []).forEach(function(r) {
+        var dayStr = typeof r.day === 'string' ? r.day.slice(0,10) : '';
+        map[dayStr] = r;
+    });
+    
+    /* خريطة الأيام الفائتة (القابلة للترميم) */
+    var missedSet = {};
+    (CURRENT_STATS.missedDays || []).forEach(function(d) {
+        var dayStr = typeof d === 'string' ? d.slice(0,10) : '';
+        if (dayStr) missedSet[dayStr] = true;
+    });
+    
+    var currentCost = CURRENT_STATS.repairCost || 20;
+    
+    days.forEach(function(item) {
+        var cell = document.createElement('div');
+        cell.className = 'aspect-square rounded-md flex items-center justify-center text-[10px] font-bold transition-all';
+        cell.title = item.date;
+        
+        var r = map[item.date];
+        var isMissed = !!missedSet[item.date];
+        
+        if (r && r.goal_met) {
+            /* ✅ محقق */
+            cell.className += ' bg-emerald-500 text-white';
+            cell.innerHTML = '<i class="fa-solid fa-check"></i>';
+            cell.title = item.date + ' — محقق ✓';
+                } else if (isMissed || (r && r.current_value > 0)) {
+            /* 🔴 أو 🟡 (فائت أو فيه نشاط) — كلاهما قابل للترميم */
+            var isRed = isMissed;
+            cell.className += isRed 
+                ? ' bg-red-500 text-white cursor-pointer hover:scale-110 hover:shadow-lg hover:shadow-red-500/50 ring-1 ring-red-700' 
+                : ' bg-amber-500 text-white cursor-pointer hover:scale-110 hover:shadow-lg hover:shadow-amber-500/50';
+            cell.innerHTML = '<i class="fa-solid fa-wrench"></i>';
+            var dd = item.day.toLocaleDateString('ar-TN', { day: 'numeric', month: 'short' });
+            cell.title = dd + ' — انقر للترميم (' + currentCost + ' نقطة)';
+            cell.onclick = (function(dateStr) {
+                return function() { repairSpecificDay(dateStr); };
+            })(item.date);
+        } else {
+            /* ⚪ لا نشاط */
+            var todayStrLocal = new Date();
+            todayStrLocal.setHours(0,0,0,0);
+            var todayStrYMD = todayStrLocal.getFullYear() + '-' + String(todayStrLocal.getMonth() + 1).padStart(2, '0') + '-' + String(todayStrLocal.getDate()).padStart(2, '0');
+            
+            if (item.date < todayStrYMD) {
+                /* يوم ماضي رمادي -> نجعله قابلاً للترميم (بأيقونة 🔧) */
+                cell.className += ' bg-slate-300 dark:bg-slate-600 text-slate-600 dark:text-slate-300 cursor-pointer hover:scale-110 hover:shadow-lg ring-1 ring-slate-400';
+                cell.innerHTML = '<i class="fa-solid fa-wrench"></i>';
+                var dd2 = item.day.toLocaleDateString('ar-TN', { day: 'numeric', month: 'short' });
+                cell.title = dd2 + ' — انقر للترميم (' + currentCost + ' نقطة)';
+                cell.onclick = (function(dateStr) {
+                    return function() { repairSpecificDay(dateStr); };
+                })(item.date);
+            } else {
+                /* اليوم الحالي */
+                cell.className += ' bg-slate-200 dark:bg-slate-700 text-slate-400';
+                cell.textContent = item.day.getDate();
+            }
+        }
+        grid.appendChild(cell);
+    });
+                }
+    /* ═══════════════════════════════════════════════════════
+   ترميم يوم واحد محدد بالنقر عليه
+   ═══════════════════════════════════════════════════════ */
+function repairSpecificDay(dateStr) {
+    var cost = CURRENT_STATS.repairCost || 20;
+    var points = CURRENT_STATS.points || 0;
+    
+    /* هل لديه نقاط كافية؟ */
+    if (points < cost) {
+        showToast('❌ نقاطك غير كافية (' + points + '/' + cost + ' نقطة)');
+        return;
+    }
+    
+    /* تنسيق التاريخ للعرض */
+    var d = new Date(dateStr);
+    var displayDate = d.toLocaleDateString('ar-TN', { 
+        weekday: 'long', day: 'numeric', month: 'long' 
+    });
+    
+    var msg = '🔧 ترميم يوم\n\n' +
+              displayDate + '\n\n' +
+              '💰 التكلفة: ' + cost + ' نقطة\n' +
+              '⭐ نقاطك: ' + points + ' نقطة\n' +
+              '📊 بعد الترميم: ' + (points - cost) + ' نقطة\n\n' +
+              'ملاحظة: السعر يرتفع بـ 10 نقاط بعد كل ترميم.';
+    
+    if (!confirm(msg)) return;
+    
+    fetch('/api/stats/repair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ days: [dateStr] })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (!data.ok) {
+            var errMsg = data.message || 'خطأ';
+            if (data.error === 'not_enough_points') {
+                errMsg = 'نقاطك غير كافية (' + data.have + '/' + data.needed + ' نقطة)';
+            }
+            alert('❌ ' + errMsg);
+            return;
+        }
+        
+        var successMsg = '✅ تم الترميم بنجاح!\n\n' +
+                        '💰 دفعت: ' + data.costPaid + ' نقطة\n' +
+                        '⭐ رصيدك: ' + data.newPoints + ' نقطة\n' +
+                        '🔥 الستريك: ' + data.newStreak + ' يوم\n' +
+                        '💵 السعر القادم: ' + data.newRepairCost + ' نقطة';
+        alert(successMsg);
+        
+        /* إعادة تحميل الإحصائيات */
+        loadStats();
+    })
+    .catch(function(err) {
+        console.error('Repair specific day error:', err);
+        alert('❌ خطأ في الاتصال');
+    });
+    }
+/* تعيين الهدف اليومي */
+function openGoalModal() {
+    var progress = CURRENT_STATS.todayProgress || {};
+    document.getElementById('goalTypeInput').value = progress.goal_type || 'papers';
+    document.getElementById('goalValueInput').value = progress.goal_value || 5;
+    document.getElementById('goalError').classList.add('hidden');
+    document.getElementById('goalModal').classList.remove('hidden');
+}
+function closeGoalModal() {
+    document.getElementById('goalModal').classList.add('hidden');
+}
+function submitGoal(e) {
+    e.preventDefault();
+    var goalType = document.getElementById('goalTypeInput').value;
+    var goalValue = parseInt(document.getElementById('goalValueInput').value, 10) || 5;
+    var err = document.getElementById('goalError');
+    err.classList.add('hidden');
+    
+    fetch('/api/stats/goal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ goalType: goalType, goalValue: goalValue })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (!data.ok) {
+            err.textContent = data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeGoalModal();
+        loadStats();
+    })
+    .catch(function() {
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* فتح نافذة الترميم */
+function openRepairModal() {
+    selectedRepairDays = {};
+    document.getElementById('repairCurrentPoints').textContent = CURRENT_STATS.points || 0;
+    document.getElementById('repairCurrentCost').textContent = CURRENT_STATS.repairCost || 20;
+    renderRepairDaysList();
+    updateRepairTotal();
+    document.getElementById('repairError').classList.add('hidden');
+    document.getElementById('repairModal').classList.remove('hidden');
+}
+function closeRepairModal() {
+    document.getElementById('repairModal').classList.add('hidden');
+}
+function renderRepairDaysList() {
+    var c = document.getElementById('repairDaysList');
+    if (!c) return;
+    c.innerHTML = '';
+    
+    var missed = CURRENT_STATS.missedDays || [];
+    if (missed.length === 0) {
+        c.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">لا توجد أيام فائتة</p>';
+        return;
+    }
+    
+    /* احسب السعر لكل يوم */
+    var cost = CURRENT_STATS.repairCost || 20;
+    var costs = [];
+    for (var i = 0; i < missed.length; i++) {
+        costs.push(cost);
+        cost += 10;
+    }
+    
+    missed.forEach(function(day, idx) {
+        var item = document.createElement('div');
+        item.className = 'flex items-center justify-between p-2 rounded-lg border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer';
+        
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'w-4 h-4 rounded accent-red-500';
+        cb.checked = !!selectedRepairDays[day];
+        cb.onchange = function() {
+            if (cb.checked) selectedRepairDays[day] = true;
+            else delete selectedRepairDays[day];
+            updateRepairTotal();
+        };
+        
+        var lbl = document.createElement('label');
+        lbl.className = 'flex-1 flex items-center gap-2 cursor-pointer mr-2';
+        lbl.appendChild(cb);
+        var span = document.createElement('span');
+        span.className = 'text-xs font-bold text-slate-800 dark:text-slate-100';
+        span.textContent = day;
+        lbl.appendChild(span);
+        
+        var costSpan = document.createElement('span');
+        costSpan.className = 'text-xs font-black text-red-600 dark:text-red-400';
+        costSpan.textContent = costs[idx] + ' نقطة';
+        
+        item.appendChild(lbl);
+        item.appendChild(costSpan);
+        
+        /* النقر على البطاقة كاملة يبدل الحالة */
+        item.onclick = function(e) {
+            if (e.target.tagName !== 'INPUT') {
+                cb.checked = !cb.checked;
+                cb.onchange();
+            }
+        };
+        
+        c.appendChild(item);
+    });
+}
+function updateRepairTotal() {
+    var total = 0;
+    var cost = CURRENT_STATS.repairCost || 20;
+    var missed = CURRENT_STATS.missedDays || [];
+    
+    for (var i = 0; i < missed.length; i++) {
+        if (selectedRepairDays[missed[i]]) {
+            total += cost;
+        }
+        cost += 10;
+    }
+    
+    document.getElementById('repairTotalCost').textContent = total + ' نقطة';
+}
+
+function submitRepair() {
+    var days = Object.keys(selectedRepairDays);
+    var err = document.getElementById('repairError');
+    var btn = document.getElementById('repairSubmitBtn');
+    err.classList.add('hidden');
+    
+    if (days.length === 0) {
+        err.textContent = 'اختر يومًا واحدًا على الأقل';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/stats/repair', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ days: days })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = 'ترميم';
+        if (!data.ok) {
+            var msg = data.message || 'خطأ';
+            if (data.error === 'not_enough_points') {
+                msg = 'نقاطك غير كافية. تحتاج ' + data.needed + ' نقطة، لديك ' + data.have;
+            }
+            err.textContent = msg;
+            err.classList.remove('hidden');
+            return;
+        }
+        closeRepairModal();
+        alert('تم الترميم بنجاح!\nدفعت: ' + data.costPaid + ' نقطة\nStreak الجديد: ' + data.newStreak + ' أيام');
+        loadStats();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'ترميم';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* إعادة ضبط السعر */
+function openResetRepairModal() {
+    document.getElementById('resetCurrentPoints').textContent = CURRENT_STATS.points || 0;
+    document.getElementById('resetRepairModal').classList.remove('hidden');
+}
+function closeResetRepairModal() {
+    document.getElementById('resetRepairModal').classList.add('hidden');
+}
+function submitResetRepairCost() {
+    var btn = document.getElementById('resetRepairBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/stats/reset-repair-cost', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include'
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = 'دفع 100 نقطة';
+        if (!data.ok) {
+            var msg = data.error === 'not_enough_points' 
+                ? 'نقاطك غير كافية (' + data.have + '/' + data.needed + ')'
+                : 'خطأ';
+            alert(msg);
+            return;
+        }
+        closeResetRepairModal();
+        alert('تم إعادة ضبط السعر إلى 20 نقطة');
+        loadStats();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'دفع 100 نقطة';
+        alert('خطأ في الاتصال');
+    });
+}
+
+/* تسجيل مهمة منجزة (يُستدعى عند إنجاز أي مهمة) */
+function reportTaskCompleted(delta) {
+    delta = delta || 1;
+    fetch('/api/stats/complete-task', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ delta: delta })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.ok) {
+            /* تحديث فوري */
+            if (data.totalPoints != null) {
+                CURRENT_STATS.points = data.totalPoints;
+            }
+            if (data.currentStreak != null) {
+                CURRENT_STATS.currentStreak = data.currentStreak;
+            }
+            /* إشعارات */
+            if (data.goalMet && data.bonusPoints > 0) {
+                showToast('🎯 تحقق الهدف! +20 نقطة إضافية');
+            }
+            if (data.streakBonus > 0) {
+                showToast('🔥 7 أيام متتالية! +50 نقطة');
+            }
+            
+            /* 🏅 إشعارات الشارات الجديدة */
+            if (data.newBadges && data.newBadges.length > 0) {
+                data.newBadges.forEach(function(id) {
+                    badgesState.unlocked[id] = new Date().toISOString();
+                });
+                showBadgeUnlockToast(data.newBadges);
+                updateBadgesCounters();
+            }
+            
+            loadStats();
+        }
+    })
+    .catch(function(err) { console.error(err); });
+}
+/* مؤشر الحفظ الصغير (Dot) */
+var _saveIndicatorTimeout = null;
+function showSaveIndicator() {
+    var indicator = document.getElementById('saveIndicator');
+    if (!indicator) {
+        /* أنشئه إذا لم يكن موجودًا */
+        indicator = document.createElement('div');
+        indicator.id = 'saveIndicator';
+        indicator.className = 'fixed bottom-4 left-4 z-[200] flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500 text-white text-[10px] font-bold shadow-lg transition-all opacity-0 pointer-events-none';
+        indicator.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>جاري الحفظ...</span>';
+        document.body.appendChild(indicator);
+    }
+    
+    indicator.classList.remove('opacity-0');
+    indicator.classList.add('opacity-100');
+    
+    if (_saveIndicatorTimeout) clearTimeout(_saveIndicatorTimeout);
+    
+    _saveIndicatorTimeout = setTimeout(function() {
+        indicator.classList.add('opacity-0');
+        indicator.classList.remove('opacity-100');
+    }, 1500);
+}
+
+/* إشعار صغير */
+function showToast(msg) {
+    var toast = document.createElement('div');
+    toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 z-[200] bg-slate-900 dark:bg-slate-700 text-white px-4 py-2.5 rounded-xl shadow-2xl font-bold text-sm';
+    toast.style.animation = 'fadeIn 0.3s ease-out';
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(function() { toast.remove(); }, 300);
+    }, 2500);
+}
+
+/* ============================================================
+   ربط المهام بنظام النقاط
+   ============================================================ */
+
+/* عند إتمام ورقة في قائمة المراجعة */
+var _originalToggleItem = toggleItem;
+toggleItem = function(sid, sk, i) {
+    var arr = getItemsContainer(sid, sk);
+    if (!arr || !arr[i]) return;
+    var wasChecked = arr[i].checked;
+    
+    _originalToggleItem(sid, sk, i);
+    
+    /* إذا كان الآن محققاً (لم يكن سابقاً) */
+    if (!wasChecked && arr[i].checked) {
+        reportTaskCompleted(1);
+        /* افحص الشارات بعد 1.5 ثانية */
+        setTimeout(refreshBadgesAfterTask, 1500);
+    } else if (wasChecked && !arr[i].checked) {
+        /* ألغى التحقق - نخصم */
+        fetch('/api/stats/complete-task', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ delta: -1 })
+        }).then(function(r) { return r.json(); }).then(function(){ loadStats(); });
+    }
+};
+
+/* عند إتمام تمرين تدارك */
+var _originalToggleTutoringItem = toggleTutoringItem;
+toggleTutoringItem = function(itemId, newChecked) {
+    if (newChecked) {
+        reportTaskCompleted(1);
+    }
+    _originalToggleTutoringItem(itemId, newChecked);
+};
+
+/* عند إتمام واجب */
+var _originalToggleHw = toggleHw;
+toggleHw = function(id) {
+    var h = appState.homework.find(function(x){return x.id === id;});
+    var wasCompleted = h ? h.completed : false;
+    
+    _originalToggleHw(id);
+    
+    if (!wasCompleted && h && h.completed) {
+        reportTaskCompleted(1);
+    } else if (wasCompleted && h && !h.completed) {
+        fetch('/api/stats/complete-task', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ delta: -1 })
+        }).then(function(r) { return r.json(); }).then(function(){ loadStats(); });
+    }
+};
+
+/* عند الدخول للتطبيق - فحص الفوات */
+var _originalEnterUserApp2 = enterUserApp;
+enterUserApp = function() {
+    _originalEnterUserApp2();
+    loadStats();
+    /* إشعار الأيام الفائتة بعد 2 ثانية */
+    setTimeout(function() {
+        var missed = CURRENT_STATS.missedDays || [];
+        if (missed.length > 0) {
+            showToast('⚠ لديك ' + missed.length + ' يوم فائت. انقر التقدم لإصلاحه.');
+        }
+    }, 2000);
+};
+
+/* إضافة support to switchTab */
+var _originalSwitchTab2 = switchTab;
+switchTab = function(tab) {
+    _originalSwitchTab2(tab);
+    if (tab === 'progress') renderStats();
+};
+
+/* تحميل قائمة التدارك */
+function loadTutoring() {
+    fetch('/api/tutoring', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : { sessions: [] }; })
+    .then(function(data) {
+        CURRENT_TUTORING = data.sessions || [];
+        renderTutoringList();
+    })
+    .catch(function(err) { console.error(err); });
+}
+
+/* عرض قائمة التدارك */
+function renderTutoringList() {
+    var c = document.getElementById('tutoringList');
+    if (!c) return;
+    
+    /* إذا لم تكن محمّلة بعد، حمّلها */
+    if (CURRENT_TUTORING.length === 0) {
+        loadTutoring();
+    }
+    
+    if (CURRENT_TUTORING.length === 0) {
+        c.innerHTML = '<div class="text-center py-8 text-slate-500 dark:text-slate-400"><i class="fa-solid fa-chalkboard-user text-3xl mb-2 opacity-30"></i><p class="text-sm">لا توجد دروس خصوصية بعد</p><p class="text-xs mt-1">انقر "درس جديد" للبدء</p></div>';
+        return;
+    }
+    
+    c.innerHTML = '';
+    CURRENT_TUTORING.forEach(function(s) {
+        var subj = findSubjectById(s.subject_id);
+        var nm = subj ? displayName(subj) : '—';
+        var dates = computeTutoringDates(s);
+        var count = dates.length;
+        
+        var card = document.createElement('div');
+        card.className = 'border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow';
+        
+        var html = '';
+        html += '<div class="flex items-start justify-between gap-2 mb-2">';
+        html += '<div class="flex-1 min-w-0">';
+        html += '<h4 class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(s.name) + '</h4>';
+        html += '<div class="flex flex-wrap items-center gap-1.5 mt-1">';
+        html += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">' + escapeHtml(nm) + '</span>';
+        html += '<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">' + count + ' حصة</span>';
+        html += '<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">' + (s.schedule_type === 'weekly' ? 'أسبوعي' : 'كل ' + s.interval_days + ' أيام') + '</span>';
+        html += '</div>';
+        html += '<p class="text-[10px] text-slate-400 mt-1">' + s.start_date + ' → ' + s.end_date + '</p>';
+        html += '</div>';
+        html += '<div class="flex items-center gap-1 flex-shrink-0">';
+        html += '<button onclick="openEditTutoring(\'' + s.id + '\')" class="w-7 h-7 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs"><i class="fa-solid fa-pen"></i></button>';
+        html += '<button onclick="deleteTutoringSession(\'' + s.id + '\')" class="w-7 h-7 rounded-md text-slate-500 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 text-xs"><i class="fa-solid fa-trash-can"></i></button>';
+        html += '</div>';
+        html += '</div>';
+        
+        html += '<button onclick="openTutoringDetail(\'' + s.id + '\')" class="w-full mt-2 py-2 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs font-bold transition-colors">';
+        html += '<i class="fa-solid fa-list-check mr-1"></i> عرض الحصص والتمارين';
+        html += '</button>';
+        
+        card.innerHTML = html;
+        c.appendChild(card);
+    });
+}
+
+/* فتح نافذة إضافة تدارك */
+function openAddTutoringModal() {
+    editingTutoringId = null;
+    document.getElementById('tutoringModalTitle').textContent = 'درس خصوصي جديد';
+    document.getElementById('tutoringNameInput').value = '';
+    document.getElementById('tutoringScheduleType').value = 'weekly';
+    document.getElementById('tutoringWeekDay').value = 'saturday';
+    document.getElementById('tutoringIntervalDays').value = 7;
+    document.getElementById('tutoringStartDate').value = toDateString(new Date());
+    var endDate = new Date();
+    endDate.setMonth(endDate.getMonth() + 3);
+    document.getElementById('tutoringEndDate').value = toDateString(endDate);
+    document.getElementById('tutoringTimeStart').value = '';
+    document.getElementById('tutoringTimeEnd').value = '';
+    document.getElementById('tutoringRoom').value = '';
+    document.getElementById('tutoringAddToTimetable').checked = true;
+    document.getElementById('tutoringError').classList.add('hidden');
+    
+    /* ملء قائمة المواد */
+    var sel = document.getElementById('tutoringSubjectSelect');
+    sel.innerHTML = '';
+    appState.subjects.forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+    
+    toggleTutoringSchedule();
+    document.getElementById('tutoringModal').classList.remove('hidden');
+}
+
+/* فتح نافذة تعديل تدارك */
+function openEditTutoring(id) {
+    var s = CURRENT_TUTORING.find(function(x){ return String(x.id) === String(id); });
+    if (!s) return;
+    editingTutoringId = id;
+    document.getElementById('tutoringModalTitle').textContent = 'تعديل الدرس';
+    document.getElementById('tutoringNameInput').value = s.name || '';
+    document.getElementById('tutoringScheduleType').value = s.schedule_type || 'weekly';
+    document.getElementById('tutoringWeekDay').value = s.week_day || 'saturday';
+    document.getElementById('tutoringIntervalDays').value = s.interval_days || 7;
+    document.getElementById('tutoringStartDate').value = s.start_date || '';
+    document.getElementById('tutoringEndDate').value = s.end_date || '';
+    document.getElementById('tutoringTimeStart').value = s.time_start || '';
+    document.getElementById('tutoringTimeEnd').value = s.time_end || '';
+    document.getElementById('tutoringRoom').value = s.room || '';
+    document.getElementById('tutoringAddToTimetable').checked = !!s.add_to_timetable;
+    document.getElementById('tutoringError').classList.add('hidden');
+    
+    var sel = document.getElementById('tutoringSubjectSelect');
+    sel.innerHTML = '';
+    appState.subjects.forEach(function(sub) {
+        var o = document.createElement('option');
+        o.value = sub.id;
+        o.textContent = displayName(sub);
+        sel.appendChild(o);
+    });
+    sel.value = s.subject_id;
+    
+    toggleTutoringSchedule();
+    document.getElementById('tutoringModal').classList.remove('hidden');
+}
+
+function closeTutoringModal() {
+    document.getElementById('tutoringModal').classList.add('hidden');
+    editingTutoringId = null;
+    if (typeof checkTutorialCompletionAfterAdd === 'function') {
+        checkTutorialCompletionAfterAdd();
+    }
+}
+
+function toggleTutoringSchedule() {
+    var type = document.getElementById('tutoringScheduleType').value;
+    document.getElementById('weeklyOptions').classList.toggle('hidden', type !== 'weekly');
+    document.getElementById('intervalOptions').classList.toggle('hidden', type !== 'interval');
+}
+
+function saveTutoring(e) {
+    e.preventDefault();
+    var name = document.getElementById('tutoringNameInput').value.trim();
+    var subjectId = document.getElementById('tutoringSubjectSelect').value;
+    var scheduleType = document.getElementById('tutoringScheduleType').value;
+    var weekDay = document.getElementById('tutoringWeekDay').value;
+    var intervalDays = parseInt(document.getElementById('tutoringIntervalDays').value, 10) || 7;
+    var startDate = document.getElementById('tutoringStartDate').value;
+    var endDate = document.getElementById('tutoringEndDate').value;
+    var timeStart = document.getElementById('tutoringTimeStart').value;
+    var timeEnd = document.getElementById('tutoringTimeEnd').value;
+    var room = document.getElementById('tutoringRoom').value.trim();
+    var addToTimetable = document.getElementById('tutoringAddToTimetable').checked;
+    var err = document.getElementById('tutoringError');
+    var btn = document.getElementById('tutoringSubmitBtn');
+    
+    err.classList.add('hidden');
+    if (!name || !subjectId || !startDate || !endDate) {
+        err.textContent = 'املأ كل الحقول المطلوبة';
+        err.classList.remove('hidden');
+        return;
+    }
+    if (startDate > endDate) {
+        err.textContent = 'تاريخ النهاية يجب أن يكون بعد البداية';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    var body = {
+        subjectId: subjectId,
+        name: name,
+        scheduleType: scheduleType,
+        weekDay: weekDay,
+        intervalDays: intervalDays,
+        startDate: startDate,
+        endDate: endDate,
+        timeStart: timeStart,
+        timeEnd: timeEnd,
+        room: room,
+        addToTimetable: addToTimetable
+    };
+    
+    var url = editingTutoringId ? '/api/tutoring/' + editingTutoringId : '/api/tutoring';
+    var method = editingTutoringId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body)
+    })
+    .then(function(r) { return r.json().then(function(j){ return { ok: r.ok, data: j }; }); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.innerHTML = 'حفظ';
+        if (!res.ok) {
+            err.textContent = res.data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeTutoringModal();
+        loadTutoring();
+        
+        /* إذا كان يجب إضافتها للجدول */
+        if (addToTimetable) {
+            addTutoringToTimetable(subjectId, name, timeStart, timeEnd, room, weekDay, scheduleType, intervalDays);
+        }
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'حفظ';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* إضافة التدارك إلى الجدول الأسبوعي */
+function addTutoringToTimetable(subjectId, name, timeStart, timeEnd, room, weekDay, scheduleType, intervalDays) {
+    if (!timeStart || !timeEnd) return;
+    if (scheduleType !== 'weekly') return; /* فقط الأسبوعي يُضاف للجدول */
+    if (!weekDay) return;
+    
+    if (!appState.timetable[weekDay]) appState.timetable[weekDay] = [];
+    
+    /* تحقق أن الحصة غير موجودة */
+    var exists = appState.timetable[weekDay].some(function(s) {
+        return s.subjectId === subjectId && s.start === timeStart && s.end === timeEnd;
+    });
+    if (exists) return;
+    
+    appState.timetable[weekDay].push({
+        subjectId: subjectId,
+        room: room || '',
+        start: timeStart,
+        end: timeEnd,
+        week: 'AB'
+    });
+    appState.timetable[weekDay].sort(function(a,b){ return a.start.localeCompare(b.start); });
+    saveState();
+}
+
+function deleteTutoringSession(id) {
+    if (!confirm('حذف الدرس وكل حصصه وتمارينه؟')) return;
+    fetch('/api/tutoring/' + id, {
+        method: 'DELETE',
+        credentials: 'include'
+    })
+    .then(function(r) { return r.json(); })
+    .then(function() { loadTutoring(); })
+    .catch(function(err) { console.error(err); });
+}
+
+/* فتح نافذة التفاصيل */
+function openTutoringDetail(id) {
+    var s = CURRENT_TUTORING.find(function(x){ return String(x.id) === String(id); });
+    if (!s) return;
+    currentTutoringForDetail = s;
+    
+    var subj = findSubjectById(s.subject_id);
+    var nm = subj ? displayName(subj) : '—';
+    document.getElementById('tutoringDetailTitle').textContent = s.name;
+    document.getElementById('tutoringDetailSubtitle').textContent = nm + ' · ' + (s.schedule_type === 'weekly' ? 'أسبوعي' : 'كل ' + s.interval_days + ' أيام');
+    
+    document.getElementById('tutoringDetailModal').classList.remove('hidden');
+    renderTutoringDetail();
+}
+
+function closeTutoringDetailModal() {
+    document.getElementById('tutoringDetailModal').classList.add('hidden');
+    currentTutoringForDetail = null;
+}
+
+function renderTutoringDetail() {
+    var s = currentTutoringForDetail;
+    if (!s) return;
+    var c = document.getElementById('tutoringDetailContent');
+    c.innerHTML = '<p class="text-center text-slate-500 py-4"><i class="fa-solid fa-spinner loading"></i></p>';
+    
+    fetch('/api/tutoring/' + s.id + '/items', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : { items: [] }; })
+    .then(function(data) {
+        var items = data.items || [];
+        var dates = computeTutoringDates(s);
+        
+        if (dates.length === 0) {
+            c.innerHTML = '<p class="text-center text-slate-500 py-4">لا توجد حصص</p>';
+            return;
+        }
+        
+        var html = '';
+        dates.forEach(function(d) {
+            var dateStr = toDateString(d);
+            var dayItems = items.filter(function(it) {
+                var itDate = typeof it.session_date === 'string' ? it.session_date.slice(0,10) : '';
+                return itDate === dateStr;
+            });
+            
+            html += '<div class="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">';
+            html += '<div class="bg-slate-50 dark:bg-slate-700/40 px-3 py-2 flex items-center justify-between">';
+            html += '<div class="flex items-center gap-2">';
+            html += '<i class="fa-solid fa-calendar-day text-brand-500 text-xs"></i>';
+            html += '<span class="font-bold text-xs text-slate-900 dark:text-white">' + formatDateAr(d) + '</span>';
+            html += '</div>';
+            html += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">' + dayItems.length + ' تمرين</span>';
+            html += '</div>';
+            html += '<div class="p-2 space-y-1">';
+            
+            if (dayItems.length === 0) {
+                html += '<p class="text-xs text-slate-400 text-center py-2">لا توجد تمارين</p>';
+            } else {
+                dayItems.forEach(function(it) {
+                    html += '<div class="flex items-center gap-2 py-1.5 px-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group">';
+                    html += '<button onclick="toggleTutoringItem(' + it.id + ', ' + (it.checked ? 'false' : 'true') + ')" class="w-6 h-6 rounded-lg flex items-center justify-center text-xs flex-shrink-0 ' +
+                        (it.checked ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-400') + '">' +
+                        (it.checked ? '<i class="fa-solid fa-check"></i>' : '') + '</button>';
+                    html += '<span class="flex-1 text-xs font-semibold ' + (it.checked ? 'line-through opacity-60' : '') + ' text-slate-800 dark:text-slate-100">' + escapeHtml(it.label) + '</span>';
+                    if (it.note) {
+                        html += '<span class="text-[10px] text-slate-400">' + escapeHtml(it.note) + '</span>';
+                    }
+                    html += '<button onclick="deleteTutoringItem(' + it.id + ')" class="w-6 h-6 rounded-md text-slate-400 hover:text-red-500 text-xs opacity-0 group-hover:opacity-100 transition-opacity"><i class="fa-solid fa-trash-can"></i></button>';
+                    html += '</div>';
+                });
+            }
+            
+            html += '<button onclick="quickAddTutoringItem(\'' + dateStr + '\')" class="w-full py-1.5 mt-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-brand-500 hover:text-brand-600 text-[11px] font-semibold transition-colors">';
+            html += '<i class="fa-solid fa-plus mr-1"></i> إضافة تمرين في هذا التاريخ';
+            html += '</button>';
+            
+            html += '</div></div>';
+        });
+        
+        c.innerHTML = html;
+    })
+    .catch(function(err) {
+        console.error(err);
+        c.innerHTML = '<p class="text-center text-red-500 py-4">خطأ في التحميل</p>';
+    });
+}
+
+/* إضافة تمرين سريعًا */
+function quickAddTutoringItem(dateStr) {
+    var s = currentTutoringForDetail;
+    if (!s) return;
+    var label = prompt('اسم التمرين:', 'Exercice 1');
+    if (!label || !label.trim()) return;
+    
+    fetch('/api/tutoring/' + s.id + '/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+            sessionDate: dateStr,
+            label: label.trim(),
+            checked: false
+        })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.ok) renderTutoringDetail();
+    })
+    .catch(function(err) { console.error(err); });
+}
+
+function toggleTutoringItem(itemId, newChecked) {
+    fetch('/api/tutoring/items/' + itemId, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ checked: newChecked })
+    })
+    .then(function() { renderTutoringDetail(); })
+    .catch(function(err) { console.error(err); });
+}
+
+function deleteTutoringItem(itemId) {
+    if (!confirm('حذف التمرين؟')) return;
+    fetch('/api/tutoring/items/' + itemId, {
+        method: 'DELETE',
+        credentials: 'include'
+    })
+    .then(function() { renderTutoringDetail(); })
+    .catch(function(err) { console.error(err); });
+}
+
+/* ============================================================
+   تحميل التدارك عند الدخول
+   ============================================================ */
+var _originalEnterUserApp = enterUserApp;
+enterUserApp = function() {
+    _originalEnterUserApp();
+    loadTutoring();
+};
+/* ============================================================
+   الجزء 33: نظام تسجيل النتائج
+   ============================================================ */
+
+var CURRENT_RESULTS = [];
+var CURRENT_COEFFICIENTS = {};
+var editingResultId = null;
+
+/* تحميل النتائج من السيرفر */
+function loadResults() {
+    fetch('/api/results', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (!data || !data.ok) return;
+        CURRENT_RESULTS = data.results || [];
+        
+        /* تحويل المعاملات إلى قاموس */
+        CURRENT_COEFFICIENTS = {};
+        (data.coefficients || []).forEach(function(c) {
+            CURRENT_COEFFICIENTS[c.subject_id] = parseFloat(c.coefficient);
+        });
+        
+        renderResults();
+    })
+    .catch(function(err) { console.error('Load results error:', err); });
+}
+
+/* حساب المعدل الموزون */
+function calculateWeightedAverage(results) {
+    if (!results || results.length === 0) return null;
+    
+    var totalScore = 0;
+    var totalWeight = 0;
+    
+    results.forEach(function(r) {
+        var normalized = (parseFloat(r.score) / parseFloat(r.max_score)) * 20;
+        var coef = parseFloat(r.coefficient) || 1;
+        totalScore += normalized * coef;
+        totalWeight += coef;
+    });
+    
+    if (totalWeight === 0) return null;
+    return totalScore / totalWeight;
+}
+
+/* حساب المعدل لكل مادة */
+function calculateSubjectAverages(results) {
+    var bySubject = {};
+    
+    results.forEach(function(r) {
+        if (!bySubject[r.subject_id]) {
+            bySubject[r.subject_id] = {
+                name: r.subject_name,
+                results: []
+            };
+        }
+        bySubject[r.subject_id].results.push(r);
+    });
+    
+    /* حساب المعدل لكل مادة */
+    Object.keys(bySubject).forEach(function(sid) {
+        var subj = bySubject[sid];
+        var total = 0;
+        var count = 0;
+        subj.results.forEach(function(r) {
+            total += (parseFloat(r.score) / parseFloat(r.max_score)) * 20;
+            count++;
+        });
+        subj.average = count > 0 ? total / count : 0;
+    });
+    
+    return bySubject;
+}
+
+/* عرض النتائج */
+function renderResults() {
+    /* المعدل العام */
+    var avg = calculateWeightedAverage(CURRENT_RESULTS);
+    var avgEl = document.getElementById('resAverage');
+    if (avgEl) {
+        if (avg === null) {
+            avgEl.textContent = '—';
+        } else {
+            avgEl.textContent = avg.toFixed(2);
+            /* لون حسب النتيجة */
+            if (avg >= 14) avgEl.className = 'text-2xl font-black text-emerald-600 dark:text-emerald-400';
+            else if (avg >= 10) avgEl.className = 'text-2xl font-black text-amber-600 dark:text-amber-400';
+            else avgEl.className = 'text-2xl font-black text-red-600 dark:text-red-400';
+        }
+    }
+    
+    /* عدد الامتحانات */
+    var countEl = document.getElementById('resCount');
+    if (countEl) countEl.textContent = CURRENT_RESULTS.length;
+    
+    /* الأفضل والأضعف */
+    var subjectAvgs = calculateSubjectAverages(CURRENT_RESULTS);
+    var subjectsArr = Object.keys(subjectAvgs).map(function(sid) {
+        return {
+            id: sid,
+            name: subjectAvgs[sid].name,
+            average: subjectAvgs[sid].average
+        };
+    });
+    
+    if (subjectsArr.length > 0) {
+        subjectsArr.sort(function(a, b) { return b.average - a.average; });
+        var best = subjectsArr[0];
+        var worst = subjectsArr[subjectsArr.length - 1];
+        
+        var bestEl = document.getElementById('resBest');
+        var bestSubEl = document.getElementById('resBestSubject');
+        if (bestEl) bestEl.textContent = best.average.toFixed(2);
+        if (bestSubEl) bestSubEl.textContent = best.name;
+        
+        var worstEl = document.getElementById('resWorst');
+        var worstSubEl = document.getElementById('resWorstSubject');
+        if (worstEl) worstEl.textContent = worst.average.toFixed(2);
+        if (worstSubEl) worstSubEl.textContent = worst.name;
+    } else {
+        document.getElementById('resBest').textContent = '—';
+        document.getElementById('resBestSubject').textContent = '—';
+        document.getElementById('resWorst').textContent = '—';
+        document.getElementById('resWorstSubject').textContent = '—';
+    }
+    
+    /* معدلات المواد */
+    renderSubjectAverages(subjectAvgs);
+    
+    /* قائمة النتائج */
+    renderResultsList();
+}
+
+/* عرض معدلات المواد */
+function renderSubjectAverages(subjectAvgs) {
+    var c = document.getElementById('subjectAverages');
+    if (!c) return;
+    c.innerHTML = '';
+    
+    var subjects = Object.keys(subjectAvgs);
+    if (subjects.length === 0) {
+        c.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">لا توجد نتائج بعد</p>';
+        return;
+    }
+    
+    /* ترتيب حسب المعدل */
+    subjects.sort(function(a, b) {
+        return subjectAvgs[b].average - subjectAvgs[a].average;
+    });
+    
+    subjects.forEach(function(sid) {
+        var subj = subjectAvgs[sid];
+        var pct = Math.min(100, (subj.average / 20) * 100);
+        
+        var colorClass = 'bg-brand-500';
+        if (subj.average >= 14) colorClass = 'bg-emerald-500';
+        else if (subj.average >= 10) colorClass = 'bg-amber-500';
+        else colorClass = 'bg-red-500';
+        
+        var row = document.createElement('div');
+        row.innerHTML = '<div class="flex items-center justify-between text-xs font-bold mb-1.5">' +
+            '<span class="text-slate-700 dark:text-slate-300">' + escapeHtml(subj.name) + '</span>' +
+            '<span class="text-slate-900 dark:text-white">' + subj.average.toFixed(2) + '/20</span>' +
+            '</div>' +
+            '<div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2 overflow-hidden">' +
+            '<div class="' + colorClass + ' h-2 rounded-full transition-all duration-500" style="width: ' + pct + '%"></div>' +
+            '</div>';
+        c.appendChild(row);
+    });
+}
+
+/* عرض قائمة النتائج */
+function renderResultsList() {
+    var c = document.getElementById('resultsList');
+    if (!c) return;
+    c.innerHTML = '';
+    
+    if (CURRENT_RESULTS.length === 0) {
+        c.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">لا توجد نتائج مسجلة بعد. انقر "إضافة نتيجة" للبدء.</p>';
+        return;
+    }
+    
+    CURRENT_RESULTS.forEach(function(r) {
+        var normalized = (parseFloat(r.score) / parseFloat(r.max_score)) * 20;
+        var scoreColor = normalized >= 14 ? 'text-emerald-600 dark:text-emerald-400' 
+                       : normalized >= 10 ? 'text-amber-600 dark:text-amber-400' 
+                       : 'text-red-600 dark:text-red-400';
+        
+        var typeLabel = {
+            'control1': 'المراقبة 1',
+            'control2': 'المراقبة 2',
+            'synthesis': 'التأليفي',
+            'other': 'أخرى'
+        }[r.exam_type] || r.exam_type;
+        
+        var card = document.createElement('div');
+        card.className = 'border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow flex items-center gap-3';
+        card.innerHTML = 
+            '<div class="flex-1 min-w-0">' +
+                '<div class="flex items-center gap-2 flex-wrap mb-1">' +
+                    '<span class="text-xs font-bold text-slate-900 dark:text-white">' + escapeHtml(r.subject_name) + '</span>' +
+                    '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">' + typeLabel + '</span>' +
+                    '<span class="text-[10px] text-slate-400">' + r.exam_date + '</span>' +
+                    (parseFloat(r.coefficient) > 1 ? '<span class="text-[10px] text-slate-400">× ' + r.coefficient + '</span>' : '') +
+                '</div>' +
+                (r.note ? '<p class="text-[11px] text-slate-500 dark:text-slate-400">' + escapeHtml(r.note) + '</p>' : '') +
+            '</div>' +
+            '<div class="text-right flex-shrink-0">' +
+                '<p class="text-lg font-black ' + scoreColor + '">' + parseFloat(r.score).toFixed(2) + '</p>' +
+                '<p class="text-[10px] text-slate-400">من ' + parseFloat(r.max_score).toFixed(0) + '</p>' +
+            '</div>' +
+            '<button onclick="deleteResult(\'' + r.id + '\')" title="حذف" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 flex items-center justify-center flex-shrink-0 transition-colors">' +
+                '<i class="fa-solid fa-trash-can text-xs"></i>' +
+            '</button>';
+        c.appendChild(card);
+    });
+}
+
+/* فتح نافذة إضافة نتيجة */
+function openAddResultModal() {
+    editingResultId = null;
+    document.getElementById('resultModalTitle').textContent = 'إضافة نتيجة';
+    document.getElementById('resultSubjectSelect').value = appState.subjects.length > 0 ? appState.subjects[0].id : '';
+    document.getElementById('resultTypeSelect').value = 'control1';
+    document.getElementById('resultDateInput').value = toDateString(new Date());
+    document.getElementById('resultScoreInput').value = '';
+    document.getElementById('resultMaxInput').value = '20';
+    document.getElementById('resultCoefInput').value = '1';
+    document.getElementById('resultNoteInput').value = '';
+    document.getElementById('resultError').classList.add('hidden');
+    
+    populateResultSubjects();
+    document.getElementById('resultModal').classList.remove('hidden');
+}
+
+/* فتح نافذة تعديل */
+function openEditResult(id) {
+    var r = CURRENT_RESULTS.find(function(x){ return String(x.id) === String(id); });
+    if (!r) return;
+    editingResultId = id;
+    document.getElementById('resultModalTitle').textContent = 'تعديل النتيجة';
+    populateResultSubjects();
+    document.getElementById('resultSubjectSelect').value = r.subject_id;
+    document.getElementById('resultTypeSelect').value = r.exam_type;
+    document.getElementById('resultDateInput').value = r.exam_date;
+    document.getElementById('resultScoreInput').value = r.score;
+    document.getElementById('resultMaxInput').value = r.max_score;
+    document.getElementById('resultCoefInput').value = r.coefficient;
+    document.getElementById('resultNoteInput').value = r.note || '';
+    document.getElementById('resultError').classList.add('hidden');
+    document.getElementById('resultModal').classList.remove('hidden');
+}
+
+/* ملء قائمة المواد */
+function populateResultSubjects() {
+    var sel = document.getElementById('resultSubjectSelect');
+    sel.innerHTML = '';
+    appState.subjects.forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+}
+
+function closeResultModal() {
+    document.getElementById('resultModal').classList.add('hidden');
+    editingResultId = null;
+    if (typeof checkTutorialCompletionAfterAdd === 'function') {
+        checkTutorialCompletionAfterAdd();
+    }
+}
+/* حفظ النتيجة */
+function submitResult(e) {
+    e.preventDefault();
+    var subjectId = document.getElementById('resultSubjectSelect').value;
+    var subjectName = '';
+    for (var i = 0; i < appState.subjects.length; i++) {
+        if (appState.subjects[i].id === subjectId) {
+            subjectName = displayName(appState.subjects[i]);
+            break;
+        }
+    }
+    
+    var body = {
+        subjectId: subjectId,
+        subjectName: subjectName,
+        examType: document.getElementById('resultTypeSelect').value,
+        examDate: document.getElementById('resultDateInput').value,
+        score: parseFloat(document.getElementById('resultScoreInput').value),
+        maxScore: parseFloat(document.getElementById('resultMaxInput').value),
+        coefficient: parseFloat(document.getElementById('resultCoefInput').value) || 1,
+        note: document.getElementById('resultNoteInput').value.trim()
+    };
+    
+    var err = document.getElementById('resultError');
+    var btn = document.getElementById('resultSubmitBtn');
+    err.classList.add('hidden');
+    
+    if (!subjectId || !body.examDate || isNaN(body.score)) {
+        err.textContent = 'املأ كل الحقول المطلوبة';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    var url = editingResultId ? '/api/results/' + editingResultId : '/api/results';
+    var method = editingResultId ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = 'حفظ';
+        if (!data.ok) {
+            err.textContent = data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeResultModal();
+        loadResults();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'حفظ';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+function deleteResult(id) {
+    if (!confirm('حذف هذه النتيجة؟')) return;
+    fetch('/api/results/' + id, {
+        method: 'DELETE',
+        credentials: 'include'
+    })
+    .then(function(r) { return r.json(); })
+    .then(function() { loadResults(); })
+    .catch(function(err) { console.error(err); });
+}
+
+/* فتح نافذة المعاملات */
+function openCoefficientsModal() {
+    var c = document.getElementById('coefficientsList');
+    c.innerHTML = '';
+    
+    appState.subjects.forEach(function(s) {
+        var currentCoef = CURRENT_COEFFICIENTS[s.id] || 1;
+        var row = document.createElement('div');
+        row.className = 'flex items-center gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-700/40';
+        row.innerHTML = '<span class="flex-1 text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(displayName(s)) + '</span>' +
+            '<input type="number" data-subject-id="' + s.id + '" value="' + currentCoef + '" step="0.5" min="0.5" max="10" class="w-20 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-xs text-center font-bold">';
+        c.appendChild(row);
+    });
+    
+    document.getElementById('coefficientsModal').classList.remove('hidden');
+}
+
+function closeCoefficientsModal() {
+    document.getElementById('coefficientsModal').classList.add('hidden');
+}
+
+function saveCoefficients() {
+    var inputs = document.querySelectorAll('#coefficientsList input[data-subject-id]');
+    var promises = [];
+    
+    inputs.forEach(function(inp) {
+        var subjectId = inp.getAttribute('data-subject-id');
+        var coef = parseFloat(inp.value) || 1;
+        
+        promises.push(fetch('/api/results/coefficient', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ subjectId: subjectId, coefficient: coef })
+        }));
+    });
+    
+    Promise.all(promises).then(function() {
+        closeCoefficientsModal();
+        loadResults();
+    }).catch(function(err) {
+        console.error(err);
+        alert('خطأ في الحفظ');
+    });
+}
+
+/* عند الدخول للتطبيق - تحميل النتائج */
+var _originalEnterUserApp3 = enterUserApp;
+enterUserApp = function() {
+    _originalEnterUserApp3();
+    loadResults();
+};
+
+/* إضافة support to switchTab */
+var _originalSwitchTab3 = switchTab;
+switchTab = function(tab) {
+    _originalSwitchTab3(tab);
+    if (tab === 'results') renderResults();
+};
+/* ============================================================
+   الجزء 34: لوحة ولي الأمر
+   ============================================================ */
+
+var CURRENT_PARENT = null;
+var CURRENT_CHILDREN = [];
+var CURRENT_SELECTED_CHILD = null;
+
+/* فتح نافذة الدخول */
+function openParentAuth() {
+    document.getElementById('parentAuthModal').classList.remove('hidden');
+    showParentTab('login');
+}
+function closeParentAuth() {
+    document.getElementById('parentAuthModal').classList.add('hidden');
+}
+function showParentTab(tab) {
+    var loginBtn = document.getElementById('parentTabLoginBtn');
+    var registerBtn = document.getElementById('parentTabRegisterBtn');
+    var loginForm = document.getElementById('parentLoginForm');
+    var registerForm = document.getElementById('parentRegisterForm');
+    
+    if (tab === 'login') {
+        loginBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+        loginBtn.classList.remove('text-slate-600', 'dark:text-slate-300');
+        registerBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+        registerBtn.classList.add('text-slate-600', 'dark:text-slate-300');
+        loginForm.classList.remove('hidden');
+        registerForm.classList.add('hidden');
+    } else {
+        registerBtn.classList.add('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+        registerBtn.classList.remove('text-slate-600', 'dark:text-slate-300');
+        loginBtn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-slate-900', 'dark:text-white', 'shadow-sm');
+        loginBtn.classList.add('text-slate-600', 'dark:text-slate-300');
+        registerForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+    }
+}
+
+/* تسجيل الدخول */
+function submitParentLogin(e) {
+    e.preventDefault();
+    var email = document.getElementById('parentLoginEmail').value.trim();
+    var password = document.getElementById('parentLoginPassword').value;
+    var err = document.getElementById('parentLoginError');
+    var btn = document.getElementById('parentLoginBtn');
+    err.classList.add('hidden');
+    
+    if (!email || !password) {
+        err.textContent = 'املأ الحقول';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/parent/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email: email, password: password })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> دخول';
+        if (!data.ok) {
+            err.textContent = data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        CURRENT_PARENT = data.parent;
+        closeParentAuth();
+        enterParentDashboard();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> دخول';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* التسجيل */
+function submitParentRegister(e) {
+    e.preventDefault();
+    var name = document.getElementById('parentRegisterName').value.trim();
+    var email = document.getElementById('parentRegisterEmail').value.trim();
+    var phone = document.getElementById('parentRegisterPhone').value.trim();
+    var password = document.getElementById('parentRegisterPassword').value;
+    var err = document.getElementById('parentRegisterError');
+    var btn = document.getElementById('parentRegisterBtn');
+    err.classList.add('hidden');
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/parent/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ name: name, email: email, phone: phone, password: password })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-1"></i> إنشاء الحساب';
+        if (!data.ok) {
+            err.textContent = data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        CURRENT_PARENT = data.parent;
+        closeParentAuth();
+        enterParentDashboard();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-1"></i> إنشاء الحساب';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* دخول لوحة ولي الأمر */
+function enterParentDashboard() {
+    document.getElementById('accountScreen').classList.add('hidden');
+    document.getElementById('usersScreen').classList.add('hidden');
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('parentDashboard').classList.remove('hidden');
+    document.getElementById('parentNameDisplay').textContent = CURRENT_PARENT.name + ' · ' + CURRENT_PARENT.email;
+    loadParentChildren();
+}
+
+/* خروج ولي الأمر */
+function logoutParent() {
+    if (!confirm('تسجيل الخروج؟')) return;
+    fetch('/api/parent/logout', { method: 'POST', credentials: 'include' })
+    .then(function() {
+        CURRENT_PARENT = null;
+        location.reload();
+    })
+    .catch(function() { location.reload(); });
+}
+
+/* جلب الأبناء */
+function loadParentChildren() {
+    fetch('/api/parent/children', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : { children: [] }; })
+    .then(function(data) {
+        CURRENT_CHILDREN = data.children || [];
+        renderParentChildren();
+    })
+    .catch(function(err) { console.error('Load children error:', err); });
+}
+
+/* عرض الأبناء */
+function renderParentChildren() {
+    var c = document.getElementById('parentChildrenList');
+    if (!c) return;
+    c.innerHTML = '';
+    
+    if (CURRENT_CHILDREN.length === 0) {
+        c.innerHTML = '<div class="col-span-full text-center py-8 text-slate-500 dark:text-slate-400"><i class="fa-solid fa-user-plus text-3xl mb-2 opacity-30"></i><p class="text-sm">لم تربط أي ابن بعد</p><p class="text-xs mt-1">انقر "ربط ابن" واستخدم الكود الذي حصلت عليه</p></div>';
+        return;
+    }
+    
+    CURRENT_CHILDREN.forEach(function(child) {
+        var card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 hover:shadow-lg transition-shadow';
+        
+        var statusBadge = child.confirmed 
+            ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">مؤكد</span>'
+            : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">في الانتظار</span>';
+        
+        var html = '';
+        html += '<div class="flex items-start gap-3 mb-3">';
+        html += '<img class="w-12 h-12 rounded-xl object-cover border-2 border-emerald-500/30" src="' + escapeHtml(child.avatar || DEFAULT_AVATAR) + '" alt="">';
+        html += '<div class="flex-1 min-w-0">';
+        html += '<div class="flex items-center gap-2 flex-wrap">';
+        html += '<h4 class="font-bold text-sm text-slate-900 dark:text-white">' + escapeHtml(child.name) + '</h4>';
+        html += statusBadge;
+        html += '</div>';
+        html += '<p class="text-[11px] text-slate-500 dark:text-slate-400">' + escapeHtml(child.grade || '—') + '</p>';
+        html += '</div>';
+        html += '</div>';
+        
+        if (child.confirmed) {
+            html += '<button onclick="openChildDetail(' + child.id + ')" class="w-full py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition-colors">';
+            html += '<i class="fa-solid fa-chart-line mr-1"></i> عرض التفاصيل';
+            html += '</button>';
+        } else {
+            html += '<p class="text-[11px] text-slate-500 dark:text-slate-400 text-center py-2">في انتظار موافقة ' + escapeHtml(child.name) + '</p>';
+        }
+        
+        html += '<button onclick="unlinkChild(' + child.id + ', \'' + escapeHtml(child.name) + '\')" class="w-full mt-2 py-1.5 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-bold transition-colors">';
+        html += '<i class="fa-solid fa-link-slash mr-1"></i> إلغاء الربط';
+        html += '</button>';
+        
+        card.innerHTML = html;
+        c.appendChild(card);
+    });
+}
+
+/* إلغاء ربط */
+function unlinkChild(userId, name) {
+    if (!confirm('إلغاء ربط ' + name + '؟')) return;
+    fetch('/api/parent/children/' + userId, {
+        method: 'DELETE',
+        credentials: 'include'
+    })
+    .then(function() { loadParentChildren(); })
+    .catch(function(err) { console.error(err); });
+}
+
+/* فتح تفاصيل ابن */
+function openChildDetail(userId) {
+    CURRENT_SELECTED_CHILD = userId;
+    
+    fetch('/api/parent/children/' + userId + '/data', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (!data || !data.ok) {
+            alert('تعذر جلب البيانات');
+            return;
+        }
+        
+        var detail = document.getElementById('parentChildDetail');
+        detail.classList.remove('hidden');
+        
+        /* الإحصائيات */
+        var statsGrid = document.getElementById('childStatsGrid');
+        statsGrid.innerHTML = '';
+        
+        var stats = [
+            { label: 'التقدم', value: data.progress.percent + '%', icon: 'fa-chart-line', color: 'brand' },
+            { label: 'النقاط', value: data.stats.points, icon: 'fa-star', color: 'amber' },
+            { label: 'Streak', value: data.stats.currentStreak, icon: 'fa-fire', color: 'orange' },
+            { label: 'أطول Streak', value: data.stats.longestStreak, icon: 'fa-medal', color: 'yellow' }
+        ];
+        
+        stats.forEach(function(s) {
+            var box = document.createElement('div');
+            box.className = 'bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3';
+            box.innerHTML = '<div class="flex items-center gap-2 mb-1">' +
+                '<i class="fa-solid ' + s.icon + ' text-' + s.color + '-500 text-xs"></i>' +
+                '<p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">' + s.label + '</p>' +
+                '</div>' +
+                '<p class="text-2xl font-black text-slate-900 dark:text-white">' + s.value + '</p>';
+            statsGrid.appendChild(box);
+        });
+        
+        /* الواجبات */
+        var hwDiv = document.getElementById('childPendingHw');
+        hwDiv.innerHTML = '';
+        if (data.homework.pendingList.length === 0) {
+            hwDiv.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">لا واجبات معلقة ✓</p>';
+        } else {
+            data.homework.pendingList.forEach(function(hw) {
+                var item = document.createElement('div');
+                item.className = 'flex items-center gap-2 py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-700/40';
+                item.innerHTML = '<i class="fa-solid fa-circle text-[6px] text-amber-500"></i>' +
+                    '<span class="flex-1 text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(hw.title) + '</span>' +
+                    (hw.due ? '<span class="text-[10px] text-slate-400">' + hw.due + '</span>' : '');
+                hwDiv.appendChild(item);
+            });
+        }
+        
+        /* النتائج */
+        var resultsDiv = document.getElementById('childResultsList');
+        resultsDiv.innerHTML = '';
+        if (data.results.length === 0) {
+            resultsDiv.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">لا نتائج مسجلة</p>';
+        } else {
+            data.results.slice(0, 10).forEach(function(r) {
+                var norm = (parseFloat(r.score) / parseFloat(r.max_score)) * 20;
+                var color = norm >= 14 ? 'text-emerald-600 dark:text-emerald-400' 
+                          : norm >= 10 ? 'text-amber-600 dark:text-amber-400' 
+                          : 'text-red-600 dark:text-red-400';
+                var item = document.createElement('div');
+                item.className = 'flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-700/40';
+                item.innerHTML = '<div class="flex-1"><span class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(r.subject_name) + '</span>' +
+                    '<span class="text-[10px] text-slate-400 mr-2"> · ' + r.exam_date + '</span></div>' +
+                    '<span class="text-sm font-black ' + color + '">' + parseFloat(r.score).toFixed(2) + '/' + parseFloat(r.max_score).toFixed(0) + '</span>';
+                resultsDiv.appendChild(item);
+            });
+        }
+        
+        /* التمرير للتفاصيل */
+        detail.scrollIntoView({ behavior: 'smooth' });
+    })
+    .catch(function(err) {
+        console.error(err);
+        alert('خطأ في الاتصال');
+    });
+}
+
+function closeChildDetail() {
+    document.getElementById('parentChildDetail').classList.add('hidden');
+    CURRENT_SELECTED_CHILD = null;
+}
+
+
+/* فتح نافذة ربط ابن */
+function openAddChildModal() {
+    document.getElementById('linkCodeInput').value = '';
+    document.getElementById('linkCodeError').classList.add('hidden');
+    document.getElementById('addChildModal').classList.remove('hidden');
+    setTimeout(function() { document.getElementById('linkCodeInput').focus(); }, 100);
+}
+function closeAddChildModal() {
+    document.getElementById('addChildModal').classList.add('hidden');
+}
+function submitLinkChild(e) {
+    e.preventDefault();
+    var code = document.getElementById('linkCodeInput').value.trim();
+    var err = document.getElementById('linkCodeError');
+    var btn = document.getElementById('linkSubmitBtn');
+    err.classList.add('hidden');
+    
+    if (!/^\d{6}$/.test(code)) {
+        err.textContent = 'الكود يجب أن يكون 6 أرقام';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/parent/link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ code: code })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = 'ربط';
+        if (!data.ok) {
+            err.textContent = data.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeAddChildModal();
+        alert(data.message || 'تم إرسال الطلب!');
+        loadParentChildren();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'ربط';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* ============================================================
+   من جهة الابن - إدارة أولياء الأمور
+   ============================================================ */
+
+function openMyParentsModal() {
+    document.getElementById('myParentsModal').classList.remove('hidden');
+    document.getElementById('linkCodeDisplay').classList.add('hidden');
+    loadMyParents();
+}
+function closeMyParentsModal() {
+    document.getElementById('myParentsModal').classList.add('hidden');
+}
+
+function loadMyParents() {
+    /* طلبات معلقة */
+    fetch('/api/me/parent-requests', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : { requests: [] }; })
+    .then(function(data) {
+        var sec = document.getElementById('pendingRequestsSection');
+        var list = document.getElementById('pendingRequestsList');
+        list.innerHTML = '';
+        if (data.requests.length === 0) {
+            sec.classList.add('hidden');
+        } else {
+            sec.classList.remove('hidden');
+            data.requests.forEach(function(req) {
+                var item = document.createElement('div');
+                item.className = 'flex items-center gap-2 p-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50';
+                item.innerHTML = '<div class="flex-1"><p class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(req.name) + '</p>' +
+                    '<p class="text-[10px] text-slate-500">' + escapeHtml(req.email) + '</p></div>' +
+                    '<button onclick="acceptParentRequest(' + req.parent_id + ')" class="px-2 py-1 rounded-md bg-emerald-600 text-white text-[10px] font-bold">قبول</button>' +
+                    '<button onclick="rejectParentRequest(' + req.parent_id + ')" class="px-2 py-1 rounded-md bg-red-600 text-white text-[10px] font-bold">رفض</button>';
+                list.appendChild(item);
+            });
+        }
+    })
+    .catch(function(err) { console.error(err); });
+    
+    /* أولياء الأمر المؤكدون */
+    fetch('/api/me/parents', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : { parents: [] }; })
+    .then(function(data) {
+        var list = document.getElementById('myParentsList');
+        list.innerHTML = '';
+        var confirmed = data.parents.filter(function(p) { return p.confirmed; });
+        if (confirmed.length === 0) {
+            list.innerHTML = '<p class="text-xs text-slate-400 text-center py-3">لا أولياء أمور مرتبطون بعد</p>';
+        } else {
+            confirmed.forEach(function(p) {
+                var item = document.createElement('div');
+                item.className = 'flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-700/40';
+                item.innerHTML = '<i class="fa-solid fa-user-shield text-emerald-500"></i>' +
+                    '<div class="flex-1"><p class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(p.name) + '</p>' +
+                    '<p class="text-[10px] text-slate-500">' + escapeHtml(p.email) + '</p></div>';
+                list.appendChild(item);
+            });
+        }
+    })
+    .catch(function(err) { console.error(err); });
+}
+
+function generateLinkCode() {
+    var btn = document.getElementById('genCodeBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    
+    fetch('/api/me/generate-link-code', {
+        method: 'POST',
+        credentials: 'include'
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-key mr-1"></i> توليد كود 6 أرقام';
+        if (data.ok && data.code) {
+            document.getElementById('linkCodeValue').textContent = data.code;
+            document.getElementById('linkCodeDisplay').classList.remove('hidden');
+        }
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-key mr-1"></i> توليد كود 6 أرقام';
+    });
+}
+
+function acceptParentRequest(parentId) {
+    fetch('/api/me/parent-requests/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ parentId: parentId })
+    })
+    .then(function() { loadMyParents(); })
+    .catch(function(err) { console.error(err); });
+}
+
+function rejectParentRequest(parentId) {
+    fetch('/api/me/parent-requests/reject', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ parentId: parentId })
+    })
+    .then(function() { loadMyParents(); })
+    .catch(function(err) { console.error(err); });
+}
+
+/* إضافة زر أولياء الأمور في نافذة الإعدادات */
+var _originalOpenSettingsModal = openSettingsModal;
+openSettingsModal = function() {
+    _originalOpenSettingsModal();
+    /* إذا لم يكن الزر موجوداً، أضفه */
+    if (!document.getElementById('btnManageParents')) {
+        var form = document.querySelector('#settingsModal form');
+        if (form) {
+            var div = document.createElement('div');
+            div.className = 'pt-3 border-t border-slate-200 dark:border-slate-700';
+            div.innerHTML = '<button type="button" id="btnManageParents" onclick="openMyParentsModal()" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">' +
+                '<i class="fa-solid fa-user-shield"></i>' +
+                '<span>إدارة أولياء الأمور</span>' +
+                '</button>';
+            /* أضف قبل آخر div (أزرار الحفظ) */
+            var lastDiv = form.querySelector('.pt-4, .pt-3');
+            if (lastDiv) {
+                form.insertBefore(div, lastDiv);
+            } else {
+                form.appendChild(div);
+            }
+        }
+    }
+};
+
+/* تحميل أولياء الأمور عند فتح الإعدادات */
+var _originalOpenSettingsModal2 = openSettingsModal;
+openSettingsModal = function() {
+    _originalOpenSettingsModal2();
+};
+
+/* استرجاع جلسة ولي الأمر عند التحميل (فقط إذا كانت هناك جلسة محفوظة) */
+window.addEventListener('DOMContentLoaded', function() {
+    /* لا نطلب /api/parent/me إذا لم يكن هناك كوكي */
+    try {
+        if (document.cookie.indexOf('parent_token') === -1) {
+            return;
+        }
+    } catch(e) {
+        return;
+    }
+    
+    fetch('/api/parent/me', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (data && data.parent) {
+            CURRENT_PARENT = data.parent;
+        }
+    })
+    .catch(function() {});
+});
+/* ============================================================
+   الجزء 35: نظام جلسات التركيز (Pomodoro)
+   ============================================================ */
+
+var FOCUS = {
+    currentSession: null,
+    timerInterval: null,
+    secondsRemaining: 0,
+    totalSeconds: 0,
+    isPaused: false,
+    isMinimized: false,
+    sessionType: 'focus',   /* focus أو break */
+    selectedDuration: 25,
+    audioContext: null
+};
+
+var FOCUS_DURATIONS = {
+    focus: [15, 25, 30, 45, 60],
+    break: [5, 10, 15, 20]
+};
+
+/* فتح نافذة التركيز */
+function openFocusModal() {
+    /* تحقق من وجود جلسة نشطة */
+    fetch('/api/focus/active', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (data && data.session) {
+            /* استئناف الجلسة النشطة */
+            resumeActiveSession(data.session);
+        } else {
+            /* جلسة جديدة */
+            showFocusSetup();
+        }
+    })
+    .catch(function() { showFocusSetup(); });
+    
+    document.getElementById('focusModal').classList.remove('hidden');
+    document.getElementById('focusFloat').classList.add('hidden');
+}
+
+/* استئناف جلسة موجودة */
+function resumeActiveSession(session) {
+    FOCUS.currentSession = session;
+    FOCUS.sessionType = session.session_type;
+    
+    var startTime = new Date(session.started_at).getTime();
+    var now = Date.now();
+    var elapsedSeconds = Math.floor((now - startTime) / 1000);
+    var totalSeconds = session.planned_minutes * 60;
+    
+    FOCUS.totalSeconds = totalSeconds;
+    FOCUS.secondsRemaining = Math.max(0, totalSeconds - elapsedSeconds);
+    FOCUS.isPaused = false;
+    
+    showFocusRunning();
+    startFocusTimer();
+}
+
+/* عرض شاشة الإعداد */
+function showFocusSetup() {
+    document.getElementById('focusSetupStage').classList.remove('hidden');
+    document.getElementById('focusRunningStage').classList.add('hidden');
+    
+    /* ملء المواد */
+    var sel = document.getElementById('focusSubjectSelect');
+    sel.innerHTML = '<option value="">— بدون مادة —</option>';
+    appState.subjects.forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+    
+    /* أزرار المدد */
+    renderDurationButtons();
+    selectSessionType('focus');
+}
+
+/* عرض المدد حسب النوع */
+function renderDurationButtons() {
+    var durations = FOCUS_DURATIONS[FOCUS.sessionType];
+    var c = document.getElementById('durationButtons');
+    c.innerHTML = '';
+    
+    durations.forEach(function(min) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = min;
+        btn.className = 'py-2.5 rounded-lg text-sm font-bold transition-colors ' +
+            (min === FOCUS.selectedDuration 
+                ? 'bg-brand-600 text-white shadow-md' 
+                : 'bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600');
+        btn.onclick = function() {
+            FOCUS.selectedDuration = min;
+            document.getElementById('focusCustomDuration').value = '';
+            renderDurationButtons();
+        };
+        c.appendChild(btn);
+    });
+}
+
+/* اختيار النوع */
+function selectSessionType(type) {
+    FOCUS.sessionType = type;
+    FOCUS.selectedDuration = type === 'focus' ? 25 : 5;
+    
+    var fBtn = document.getElementById('typeFocusBtn');
+    var bBtn = document.getElementById('typeBreakBtn');
+    
+    if (type === 'focus') {
+        fBtn.className = 'py-3 rounded-lg text-sm font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition-colors';
+        bBtn.className = 'py-3 rounded-lg text-sm font-bold text-slate-600 dark:text-slate-300 transition-colors';
+    } else {
+        bBtn.className = 'py-3 rounded-lg text-sm font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition-colors';
+        fBtn.className = 'py-3 rounded-lg text-sm font-bold text-slate-600 dark:text-slate-300 transition-colors';
+    }
+    
+    renderDurationButtons();
+}
+
+/* بدء الجلسة */
+function startFocusSession() {
+    var custom = parseInt(document.getElementById('focusCustomDuration').value, 10);
+    var duration = custom > 0 ? custom : FOCUS.selectedDuration;
+    
+    if (duration < 1 || duration > 180) {
+        alert('المدة يجب أن تكون بين 1 و 180 دقيقة');
+        return;
+    }
+    
+    var subjectId = document.getElementById('focusSubjectSelect').value;
+    var subjectName = '';
+    if (subjectId) {
+        for (var i = 0; i < appState.subjects.length; i++) {
+            if (appState.subjects[i].id === subjectId) {
+                subjectName = displayName(appState.subjects[i]);
+                break;
+            }
+        }
+    }
+    
+    var goal = document.getElementById('focusGoalInput').value.trim();
+    
+    fetch('/api/focus/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+            subjectId: subjectId,
+            subjectName: subjectName,
+            goal: goal,
+            sessionType: FOCUS.sessionType,
+            plannedMinutes: duration
+        })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (!data.ok) {
+            alert(data.message || 'خطأ');
+            return;
+        }
+        
+        FOCUS.currentSession = data.session;
+        FOCUS.totalSeconds = duration * 60;
+        FOCUS.secondsRemaining = duration * 60;
+        FOCUS.isPaused = false;
+        
+        showFocusRunning();
+        startFocusTimer();
+    })
+    .catch(function() { alert('خطأ في الاتصال'); });
+}
+
+/* عرض شاشة التشغيل */
+function showFocusRunning() {
+    document.getElementById('focusSetupStage').classList.add('hidden');
+    document.getElementById('focusRunningStage').classList.remove('hidden');
+    
+    var label = FOCUS.sessionType === 'focus' ? 'جاري التركيز' : 'استراحة';
+    document.getElementById('focusTimerLabel').textContent = label;
+    document.getElementById('focusFloatLabel').textContent = label;
+    
+    /* معلومات إضافية */
+    var info = document.getElementById('focusSessionInfo');
+    if (FOCUS.currentSession) {
+        var parts = [];
+        if (FOCUS.currentSession.subject_name) parts.push('📚 ' + FOCUS.currentSession.subject_name);
+        if (FOCUS.currentSession.goal) parts.push('🎯 ' + FOCUS.currentSession.goal);
+        info.textContent = parts.join(' · ');
+    }
+    
+    updateFocusDisplay();
+}
+
+/* بدء المؤقت */
+function startFocusTimer() {
+    if (FOCUS.timerInterval) clearInterval(FOCUS.timerInterval);
+    
+    FOCUS.timerInterval = setInterval(function() {
+        if (FOCUS.isPaused) return;
+        
+        if (FOCUS.secondsRemaining > 0) {
+            FOCUS.secondsRemaining--;
+            updateFocusDisplay();
+        } else {
+            /* انتهى الوقت */
+            clearInterval(FOCUS.timerInterval);
+            FOCUS.timerInterval = null;
+            onFocusComplete();
+        }
+    }, 1000);
+}
+
+/* تحديث العرض */
+function updateFocusDisplay() {
+    var m = Math.floor(FOCUS.secondsRemaining / 60);
+    var s = FOCUS.secondsRemaining % 60;
+    var timeStr = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    
+    /* في النافذة الكبيرة */
+    var display = document.getElementById('focusTimerDisplay');
+    if (display) display.textContent = timeStr;
+    
+    /* في الشريط العائم */
+    var floatTimer = document.getElementById('focusFloatTimer');
+    if (floatTimer) floatTimer.textContent = timeStr;
+    
+    /* الدائرة */
+    var ring = document.getElementById('focusProgressRing');
+    if (ring && FOCUS.totalSeconds > 0) {
+        var circumference = 2 * Math.PI * 112; /* 703.7 */
+        var progress = FOCUS.secondsRemaining / FOCUS.totalSeconds;
+        var offset = circumference * (1 - progress);
+        ring.style.strokeDashoffset = offset;
+    }
+    
+    /* تحديث العنوان */
+    document.title = timeStr + ' - جلسة تركيز';
+}
+
+/* إيقاف مؤقت */
+function pauseFocusSession() {
+    FOCUS.isPaused = !FOCUS.isPaused;
+    var btn = document.getElementById('focusPauseBtn');
+    if (FOCUS.isPaused) {
+        btn.innerHTML = '<i class="fa-solid fa-play mr-1"></i> استئناف';
+        document.getElementById('focusTimerLabel').textContent = 'متوقف مؤقتاً';
+        document.getElementById('focusFloatLabel').textContent = 'متوقف';
+    } else {
+        btn.innerHTML = '<i class="fa-solid fa-pause mr-1"></i> إيقاف مؤقت';
+        var label = FOCUS.sessionType === 'focus' ? 'جاري التركيز' : 'استراحة';
+        document.getElementById('focusTimerLabel').textContent = label;
+        document.getElementById('focusFloatLabel').textContent = label;
+    }
+}
+
+/* انتهى الوقت */
+function onFocusComplete() {
+    /* احسب الوقت الفعلي */
+    var actualMinutes = Math.round(FOCUS.totalSeconds / 60);
+    
+    /* إشعار صوتي */
+    playBeep();
+    
+    /* أرسل للخادم */
+    if (FOCUS.currentSession) {
+        fetch('/api/focus/end', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+                sessionId: FOCUS.currentSession.id,
+                actualMinutes: actualMinutes,
+                completed: true
+            })
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.ok && data.pointsEarned > 0) {
+                showToast('🎉 أكملت الجلسة! +' + data.pointsEarned + ' نقطة');
+                loadStats();
+            } else {
+                showToast('🎉 أكملت الجلسة!');
+            }
+        });
+    }
+    
+    /* أعد ضبط */
+    FOCUS.currentSession = null;
+    FOCUS.timerInterval = null;
+    FOCUS.secondsRemaining = 0;
+    document.title = 'Study Portal - بوابة المساعد الدراسي';
+    
+    /* اقترح استراحة أو إغلاق */
+    if (FOCUS.sessionType === 'focus') {
+        setTimeout(function() {
+            if (confirm('أكملت جلسة التركيز! هل تريد بدء استراحة؟')) {
+                selectSessionType('break');
+                showFocusSetup();
+                document.getElementById('focusModal').classList.remove('hidden');
+                document.getElementById('focusFloat').classList.add('hidden');
+            } else {
+                closeFocusModal();
+            }
+        }, 500);
+    } else {
+        closeFocusModal();
+    }
+}
+
+/* إشعار صوتي باستخدام Web Audio API */
+function playBeep() {
+    try {
+        if (!FOCUS.audioContext) {
+            FOCUS.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        
+        var ctx = FOCUS.audioContext;
+        var notes = [523.25, 659.25, 783.99]; /* C, E, G */
+        
+        notes.forEach(function(freq, i) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            
+            osc.start(ctx.currentTime + i * 0.15);
+            osc.stop(ctx.currentTime + i * 0.15 + 0.4);
+        });
+    } catch (e) {
+        console.error('Audio error:', e);
+    }
+}
+
+/* إنهاء الجلسة يدوياً */
+function stopFocusSession() {
+    if (!FOCUS.currentSession) {
+        closeFocusModal();
+        return;
+    }
+    
+    if (!confirm('إنهاء الجلسة الآن؟ سيُحتسب الوقت المستغرق.')) return;
+    
+    /* احسب الوقت الفعلي */
+    var startTime = new Date(FOCUS.currentSession.started_at).getTime();
+    var elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+    var actualMinutes = Math.floor(elapsedSeconds / 60);
+    
+    /* إذا أقل من دقيقة، احسب 0 */
+    if (actualMinutes < 1) actualMinutes = 0;
+    
+    fetch('/api/focus/end', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+            sessionId: FOCUS.currentSession.id,
+            actualMinutes: actualMinutes,
+            completed: false
+        })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.ok && data.pointsEarned > 0) {
+            showToast('✓ أنهيت الجلسة · +' + data.pointsEarned + ' نقطة');
+            loadStats();
+        }
+        
+        FOCUS.currentSession = null;
+        FOCUS.timerInterval = null;
+        document.title = 'Study Portal - بوابة المساعد الدراسي';
+        closeFocusModal();
+        document.getElementById('focusFloat').classList.add('hidden');
+    })
+    .catch(function() {
+        alert('خطأ في الاتصال');
+    });
+}
+
+/* تصغير النافذة */
+function minimizeFocusModal() {
+    document.getElementById('focusModal').classList.add('hidden');
+    document.getElementById('focusFloat').classList.remove('hidden');
+    FOCUS.isMinimized = true;
+}
+
+/* تكبير النافذة */
+function maximizeFocusModal() {
+    document.getElementById('focusFloat').classList.add('hidden');
+    document.getElementById('focusModal').classList.remove('hidden');
+    FOCUS.isMinimized = false;
+}
+
+/* إغلاق النافذة */
+function closeFocusModal() {
+    document.getElementById('focusModal').classList.add('hidden');
+    document.getElementById('focusFloat').classList.add('hidden');
+}
+
+/* ============================================================
+   سحب الشريط العائم (Drag & Drop)
+   ============================================================ */
+(function initFocusFloatDrag() {
+    var isDragging = false;
+    var offsetX = 0;
+    var offsetY = 0;
+    
+    document.addEventListener('DOMContentLoaded', function() {
+        var float = document.getElementById('focusFloat');
+        if (!float) return;
+        
+        /* استرجاع الموضع المحفوظ */
+        try {
+            var saved = localStorage.getItem('focus_float_position');
+            if (saved) {
+                var pos = JSON.parse(saved);
+                float.style.top = pos.top;
+                float.style.left = pos.left;
+                float.style.right = 'auto';
+            }
+        } catch(e) {}
+        
+        /* بدء السحب */
+        float.addEventListener('mousedown', function(e) {
+            if (e.target.tagName === 'BUTTON' || e.target.tagName === 'I') return;
+            isDragging = true;
+            var rect = float.getBoundingClientRect();
+            offsetX = e.clientX - rect.left;
+            offsetY = e.clientY - rect.top;
+            e.preventDefault();
+        });
+        
+        /* للمس */
+        float.addEventListener('touchstart', function(e) {
+            if (e.target.tagName === 'BUTTON' || e.target.tagName === 'I') return;
+            isDragging = true;
+            var rect = float.getBoundingClientRect();
+            offsetX = e.touches[0].clientX - rect.left;
+            offsetY = e.touches[0].clientY - rect.top;
+        }, { passive: true });
+        
+        /* حركة الفأرة */
+        document.addEventListener('mousemove', function(e) {
+            if (!isDragging) return;
+            moveFloat(float, e.clientX, e.clientY, offsetX, offsetY);
+        });
+        
+        /* حركة اللمس */
+        document.addEventListener('touchmove', function(e) {
+            if (!isDragging) return;
+            moveFloat(float, e.touches[0].clientX, e.touches[0].clientY, offsetX, offsetY);
+        }, { passive: true });
+        
+        /* إنهاء السحب */
+        document.addEventListener('mouseup', function() {
+            if (isDragging) saveFloatPosition(float);
+            isDragging = false;
+        });
+        document.addEventListener('touchend', function() {
+            if (isDragging) saveFloatPosition(float);
+            isDragging = false;
+        });
+    });
+    
+    function moveFloat(el, clientX, clientY, offX, offY) {
+        var newLeft = clientX - offX;
+        var newTop = clientY - offY;
+        
+        /* حدود الشاشة */
+        var maxLeft = window.innerWidth - el.offsetWidth;
+        var maxTop = window.innerHeight - el.offsetHeight;
+        
+        newLeft = Math.max(0, Math.min(newLeft, maxLeft));
+        newTop = Math.max(0, Math.min(newTop, maxTop));
+        
+        el.style.left = newLeft + 'px';
+        el.style.top = newTop + 'px';
+        el.style.right = 'auto';
+    }
+    
+    function saveFloatPosition(el) {
+        try {
+            var rect = el.getBoundingClientRect();
+            localStorage.setItem('focus_float_position', JSON.stringify({
+                top: rect.top + 'px',
+                left: rect.left + 'px'
+            }));
+        } catch(e) {}
+    }
+})();
+
+/* ============================================================
+   استرجاع الجلسة عند إعادة تحميل الصفحة
+   ============================================================ */
+window.addEventListener('DOMContentLoaded', function() {
+    /* إذا كان المستخدم مسجلاً، تحقق من جلسة نشطة */
+    setTimeout(function() {
+        if (!CURRENT_USER) return;
+        
+        fetch('/api/focus/active', { credentials: 'include' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (data && data.session) {
+                /* استئناف الجلسة في الشريط العائم */
+                FOCUS.currentSession = data.session;
+                FOCUS.sessionType = data.session.session_type;
+                
+                var startTime = new Date(data.session.started_at).getTime();
+                var now = Date.now();
+                var elapsedSeconds = Math.floor((now - startTime) / 1000);
+                var totalSeconds = data.session.planned_minutes * 60;
+                
+                if (elapsedSeconds >= totalSeconds) {
+                    /* الجلسة انتهت أثناء الغياب */
+                    stopFocusSession();
+                } else {
+                    FOCUS.totalSeconds = totalSeconds;
+                    FOCUS.secondsRemaining = totalSeconds - elapsedSeconds;
+                    showFocusRunning();
+                    startFocusTimer();
+                    minimizeFocusModal();
+                }
+            }
+        })
+        .catch(function() {});
+    }, 2000);
+});
+
+/* تعديل زر التركيز في الهيدر */
+var _originalFocusBtnClick = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    /* ابحث عن زر التركيز الحالي */
+    var focusBtn = document.querySelector('button[onclick*="togglePomodoro"], #timerToggleBtn');
+    
+    /* العداد الأصلي سيبقى، لكن سنغير زر الرقم والنقر */
+    setTimeout(function() {
+        var pomoWidget = document.getElementById('pomodoroWidget');
+        if (pomoWidget) {
+            /* اجعل الشريط كله قابلاً للنقر */
+            pomoWidget.style.cursor = 'pointer';
+            pomoWidget.onclick = function(e) {
+                /* تجاهل النقر على الأزرار الداخلية */
+                if (e.target.tagName === 'BUTTON') return;
+                openFocusModal();
+            };
+        }
+    }, 500);
+});
+    /* ============================================================
+   الجزء 36-أ: نظام التحضير (Preparation)
+   ============================================================ */
+
+/* -------- دوال مساعدة -------- */
+
+/* تاريخ اليوم بصيغة YYYY-MM-DD */
+function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+}
+
+/* تاريخ غدًا بصيغة YYYY-MM-DD */
+function tomorrowStr() {
+    var d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+}
+
+/* مفتاح اليوم من التاريخ (monday, tuesday...) */
+function dayKeyFromDate(d) {
+    var days = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    return days[d.getDay()];
+}
+
+/* -------- التصفير اليومي -------- */
+
+function resetPrepIfNewDay() {
+    var today = todayStr();
+    if (!appState.prepChecked) {
+        appState.prepChecked = { date: null, checked: {} };
+    }
+    if (appState.prepChecked.date !== today) {
+        appState.prepChecked.date = today;
+        appState.prepChecked.checked = {};
+    }
+}
+/* -------- حساب مواد الغد -------- */
+
+function getTomorrowSubjects() {
+    var tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    var dayKey = dayKeyFromDate(tomorrow);
+    var week = currentWeekLetter();
+    
+    /* حصص الغد */
+    var slots = (appState.timetable[dayKey] || []).filter(function(s) {
+        return s.week === 'AB' || s.week === week;
+    });
+    
+    /* استخرج المواد الفريدة */
+    var seen = {};
+    var subjects = [];
+    slots.forEach(function(slot) {
+        if (seen[slot.subjectId]) return;
+        seen[slot.subjectId] = true;
+        var subj = findSubjectById(slot.subjectId);
+        if (subj) {
+            subjects.push({
+                subject: subj,
+                slots: slots.filter(function(x) { return x.subjectId === slot.subjectId; })
+            });
+        }
+    });
+    
+    /* رتّب حسب أول وقت */
+    subjects.sort(function(a, b) {
+        return (a.slots[0].start || '00:00').localeCompare(b.slots[0].start || '00:00');
+    });
+    
+    return subjects;
+}
+
+/* -------- عرض قائمة التحضير -------- */
+
+function renderPreparation() {
+    resetPrepIfNewDay();
+    
+    /* رأس الصفحة: التاريخ */
+    var dateEl = document.getElementById('prepTomorrowDate');
+    if (dateEl) {
+        var tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        dateEl.textContent = tomorrow.toLocaleDateString(localeTag(), {
+            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+        });
+    }
+    
+    var list = document.getElementById('prepSubjectsList');
+    if (!list) return;
+    list.innerHTML = '';
+    
+    var subjects = getTomorrowSubjects();
+    
+    /* إحصائيات */
+    var totalTools = 0;
+    var readyTools = 0;
+    var totalHw = 0;
+    
+    /* إذا لا حصص غدًا */
+    if (subjects.length === 0) {
+        list.innerHTML = '<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
+            '<i class="fa-solid fa-mug-hot text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
+            '<p class="font-bold text-slate-700 dark:text-slate-300">غدًا يوم راحة 🎉</p>' +
+            '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">لا حصص — لا تحضير مطلوب</p>' +
+            '</div>';
+        setText('prepSubjectsCount', '0');
+        setText('prepToolsReady', '0');
+        setText('prepToolsTotal', '0');
+        setText('prepHomeworkCount', '0');
+        return;
+    }
+    
+    /* لكل مادة */
+    subjects.forEach(function(item) {
+        var subj = item.subject;
+        var subjectId = subj.id;
+        var subjectName = displayName(subj);
+        
+        /* أدوات المادة */
+        var tools = appState.preparation[subjectId] || [];
+        
+        /* الواجبات المعلقة لهذه المادة */
+        var homeworks = (appState.homework || []).filter(function(h) {
+            return h.subjectId === subjectId && !h.completed;
+        });
+        
+        /* حسابات */
+        var toolsReady = 0;
+        tools.forEach(function(t) {
+            if (appState.prepChecked.checked[t.id]) toolsReady++;
+        });
+        totalTools += tools.length;
+        readyTools += toolsReady;
+        totalHw += homeworks.length;
+        
+        var allReady = tools.length > 0 && toolsReady === tools.length;
+        
+        /* بناء الكارد */
+        var card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
+        
+        var html = '';
+        
+        /* رأس الكارد */
+        html += '<div class="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-700 ' +
+            (allReady ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-700/40') + '">';
+        html += '<div class="flex items-center justify-between gap-2">';
+        html += '<div class="flex items-center gap-2 min-w-0 flex-1">';
+        html += '<div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center flex-shrink-0 shadow">';
+        html += '<i class="fa-solid fa-book text-sm"></i>';
+        html += '</div>';
+        html += '<div class="min-w-0 flex-1">';
+        html += '<h4 class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(subjectName) + '</h4>';
+        html += '<p class="text-[10px] text-slate-500 dark:text-slate-400">';
+        html += item.slots.length + ' حصة · ';
+        html += item.slots.map(function(s) { return s.start; }).join('، ');
+        html += '</p>';
+        html += '</div>';
+        html += '</div>';
+        
+        /* شارة "محضّر" */
+        if (tools.length > 0) {
+            if (allReady) {
+                html += '<span class="text-[10px] font-black px-2 py-1 rounded-full bg-emerald-500 text-white flex items-center gap-1 flex-shrink-0">';
+                html += '<i class="fa-solid fa-check"></i> جاهز';
+                html += '</span>';
+            } else {
+                html += '<span class="text-[10px] font-bold px-2 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex-shrink-0">';
+                html += toolsReady + '/' + tools.length;
+                html += '</span>';
+            }
+        }
+        html += '</div></div>';
+        
+        /* الأدوات */
+        html += '<div class="p-3 space-y-1.5">';
+        
+        if (tools.length === 0) {
+            html += '<p class="text-xs text-slate-400 text-center py-2">';
+            html += '<i class="fa-solid fa-circle-info mr-1"></i>';
+            html += 'لم تُضف أدوات لهذه المادة بعد';
+            html += '</p>';
+        } else {
+            tools.forEach(function(tool) {
+                var checked = !!appState.prepChecked.checked[tool.id];
+                html += '<button onclick="togglePrepTool(\'' + subjectId + '\', \'' + tool.id + '\')" class="w-full flex items-center gap-2.5 py-2 px-3 rounded-xl transition-colors ' +
+                    (checked ? 'bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40' : 'bg-slate-50 dark:bg-slate-700/40 hover:bg-slate-100 dark:hover:bg-slate-700') + '">';
+                
+                html += '<span class="w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ' +
+                    (checked ? 'bg-emerald-500 text-white' : 'bg-white dark:bg-slate-600 border-2 border-slate-300 dark:border-slate-500 text-transparent') + '">';
+                html += '<i class="fa-solid fa-check text-xs"></i>';
+                html += '</span>';
+                
+                html += '<span class="flex-1 text-right text-xs font-semibold ' +
+                    (checked ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-200') + '">';
+                html += escapeHtml(tool.label);
+                html += '</span>';
+                
+                if (checked) {
+                    html += '<i class="fa-solid fa-check-circle text-emerald-500 text-sm"></i>';
+                }
+                
+                html += '</button>';
+            });
+        }
+        html += '</div>';
+        
+        /* الواجبات */
+        if (homeworks.length > 0) {
+            html += '<div class="border-t border-slate-200 dark:border-slate-700 p-3 bg-amber-50/50 dark:bg-amber-950/20">';
+            html += '<p class="text-[10px] font-black uppercase text-amber-700 dark:text-amber-300 mb-2">';
+            html += '<i class="fa-solid fa-book-bookmark mr-1"></i> واجبات للمادة:';
+            html += '</p>';
+            html += '<div class="space-y-1.5">';
+            
+            homeworks.forEach(function(hw) {
+                var priorityColor = hw.priority === 'urgent' ? 'red' : hw.priority === 'medium' ? 'amber' : 'slate';
+                var priorityLabel = hw.priority === 'urgent' ? 'عاجل' : hw.priority === 'medium' ? 'متوسط' : '';
+                
+                html += '<div class="flex items-start gap-2 py-1.5 px-2 rounded-lg bg-white dark:bg-slate-800">';
+                html += '<i class="fa-solid fa-circle text-[' + (hw.priority === 'urgent' ? '8px' : '6px') + '] text-' + priorityColor + '-500 mt-1.5 flex-shrink-0"></i>';
+                html += '<div class="flex-1 min-w-0">';
+                html += '<p class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(hw.title) + '</p>';
+                if (hw.due) {
+                    html += '<p class="text-[10px] text-slate-500 dark:text-slate-400">';
+                    html += '<i class="fa-regular fa-clock mr-0.5"></i> ' + formatDue(hw.due);
+                    html += '</p>';
+                }
+                html += '</div>';
+                if (priorityLabel) {
+                    html += '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-' + priorityColor + '-100 dark:bg-' + priorityColor + '-950/60 text-' + priorityColor + '-700 dark:text-' + priorityColor + '-300 flex-shrink-0">' + priorityLabel + '</span>';
+                }
+                html += '</div>';
+            });
+            
+            html += '</div></div>';
+        }
+        
+        card.innerHTML = html;
+        list.appendChild(card);
+    });
+    
+    /* إحصائيات */
+    setText('prepSubjectsCount', subjects.length);
+    setText('prepToolsReady', readyTools);
+    setText('prepToolsTotal', totalTools);
+    setText('prepHomeworkCount', totalHw);
+}
+
+/* -------- تفعيل/تعطيل أداة -------- */
+
+function togglePrepTool(subjectId, toolId) {
+    resetPrepIfNewDay();
+    
+    if (!appState.prepChecked.checked) appState.prepChecked.checked = {};
+    
+    if (appState.prepChecked.checked[toolId]) {
+        delete appState.prepChecked.checked[toolId];
+    } else {
+        appState.prepChecked.checked[toolId] = true;
+    }
+    
+    /* إعادة عرض */
+    renderPreparation();
+    
+    /* حفظ على السيرفر */
+    saveState();
+}
+    /* -------- حفظ الأدوات مع تحقق من السيرفر -------- */
+/* مقارنة مستقلة عن ترتيب المفاتيح */
+function stableStringify(v) {
+    if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+    if (v && typeof v === 'object') {
+        return '{' + Object.keys(v).sort().map(function(k) {
+            return JSON.stringify(k) + ':' + stableStringify(v[k]);
+        }).join(',') + '}';
+    }
+    return JSON.stringify(v);
+}
+function savePrepVerified() {
+    if (!CURRENT_USER) { showToast('❌ سجّل الدخول أولاً'); return; }
+
+    var btn = document.getElementById('prepSaveBtn');
+    var orig = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>جارٍ الحفظ...</span>';
+    }
+
+    function finish(ok, msg) {
+        showToast(msg);
+        if (btn) {
+            btn.innerHTML = ok
+                ? '<i class="fa-solid fa-check"></i> <span>تم الحفظ</span>'
+                : '<i class="fa-solid fa-triangle-exclamation"></i> <span>فشل — أعد المحاولة</span>';
+            setTimeout(function() { btn.innerHTML = orig; btn.disabled = false; }, 2000);
+        }
+    }
+
+    var sent = stableStringify(appState.preparation || {});
+
+    /* 1) أرسل إلى السيرفر */
+    fetch('/api/me', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            name: CURRENT_USER.name,
+            avatar: CURRENT_USER.avatar,
+            grade: CURRENT_USER.grade,
+            term: CURRENT_USER.term,
+            examType: CURRENT_USER.examType,
+            schoolYear: CURRENT_USER.schoolYear,
+            subjects: appState.subjects,
+            timetable: appState.timetable,
+            homework: appState.homework,
+            preparation: appState.preparation,
+            prepChecked: appState.prepChecked,
+            lang: appState.lang,
+            darkMode: appState.darkMode
+        })
+    })
+    .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
+    .then(function(d) {
+        if (!d.ok) throw new Error('server_not_ok');
+        /* 2) اقرأ من السيرفر للتأكد */
+        return fetch('/api/me', { credentials: 'include', cache: 'no-store' });
+    })
+    .then(function(r) {
+        if (!r.ok) throw new Error('verify HTTP ' + r.status);
+        return r.json();
+    })
+    .then(function(d) {
+        var saved = stableStringify((d.user && d.user.preparation) || {});
+        /* 3) قارن */
+        if (saved === sent) {
+            finish(true, '✅ تم الحفظ والتأكد من السيرفر');
+        } else {
+            console.error('محليًا:', sent, '\nعلى السيرفر:', saved);
+            finish(false, '❌ السيرفر لم يحفظ الأدوات');
+        }
+    })
+    .catch(function(err) {
+        console.error('savePrepVerified error:', err);
+        finish(false, '❌ فشل الحفظ: ' + err.message);
+    });
+}
+/* -------- إدارة الأدوات (Modal) -------- */
+
+function openPrepManager() {
+    var modal = document.getElementById('prepManagerModal');
+    if (!modal) return;
+    
+    /* ملء قائمة المواد */
+    var sel = document.getElementById('prepManagerSubjectSelect');
+    sel.innerHTML = '<option value="">— اختر —</option>';
+    appState.subjects.forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+    
+    /* تفريغ القائمة + حقل الإدخال */
+    document.getElementById('prepManagerToolsList').innerHTML =
+        '<p class="text-xs text-slate-400 text-center py-6">اختر مادة لعرض أدواتها</p>';
+    document.getElementById('prepNewToolInput').value = '';
+    
+    modal.classList.remove('hidden');
+}
+
+function closePrepManager() {
+    saveState();
+    var modal = document.getElementById('prepManagerModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function renderPrepManagerList() {
+    var sel = document.getElementById('prepManagerSubjectSelect');
+    var list = document.getElementById('prepManagerToolsList');
+    if (!sel || !list) return;
+    
+    var subjectId = sel.value;
+    
+    if (!subjectId) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">اختر مادة لعرض أدواتها</p>';
+        return;
+    }
+    
+    var tools = appState.preparation[subjectId] || [];
+    
+    if (tools.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">' +
+            '<i class="fa-solid fa-inbox mr-1"></i>' +
+            'لا توجد أدوات لهذه المادة بعد' +
+            '</p>';
+        return;
+    }
+    
+    list.innerHTML = '';
+    tools.forEach(function(tool, idx) {
+        var item = document.createElement('div');
+        item.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600';
+        
+        item.innerHTML = 
+            '<div class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center flex-shrink-0">' +
+                '<i class="fa-solid fa-toolbox text-xs"></i>' +
+            '</div>' +
+            '<span class="flex-1 text-sm font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(tool.label) + '</span>' +
+            '<button onclick="deletePrepTool(\'' + subjectId + '\', ' + idx + ')" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 flex items-center justify-center transition-colors" title="حذف">' +
+                '<i class="fa-solid fa-trash-can text-xs"></i>' +
+            '</button>';
+        
+        list.appendChild(item);
+    });
+}
+
+function addPrepTool() {
+    var sel = document.getElementById('prepManagerSubjectSelect');
+    var input = document.getElementById('prepNewToolInput');
+    if (!sel || !input) return;
+    
+    var subjectId = sel.value;
+    var label = input.value.trim();
+    
+    if (!subjectId) {
+        alert('اختر مادة أولاً');
+        return;
+    }
+    if (!label) {
+        input.focus();
+        return;
+    }
+    
+    /* تأكد من وجود المصفوفة */
+    if (!appState.preparation[subjectId]) {
+        appState.preparation[subjectId] = [];
+    }
+    
+    /* تحقق من عدم التكرار */
+    var exists = appState.preparation[subjectId].some(function(t) {
+        return t.label.toLowerCase() === label.toLowerCase();
+    });
+    if (exists) {
+        alert('هذه الأداة موجودة بالفعل');
+        return;
+    }
+    
+    /* أضف الأداة */
+    var toolId = 'tool_' + subjectId + '_' + Date.now();
+    appState.preparation[subjectId].push({
+        id: toolId,
+        label: label
+    });
+    
+    /* فرّغ الحقل */
+    input.value = '';
+    input.focus();
+    
+    /* أعد العرض */
+    renderPrepManagerList();
+    
+    /* احفظ */
+    saveState();
+}
+
+function deletePrepTool(subjectId, toolIndex) {
+    var tools = appState.preparation[subjectId];
+    if (!tools || !tools[toolIndex]) return;
+    
+    var tool = tools[toolIndex];
+    if (!confirm('حذف الأداة: ' + tool.label + '؟')) return;
+    
+    /* احذف من الحالة */
+    tools.splice(toolIndex, 1);
+    
+    /* احذف من الحالة المُحضّرة (إن كانت موجودة) */
+    if (appState.prepChecked.checked && appState.prepChecked.checked[tool.id]) {
+        delete appState.prepChecked.checked[tool.id];
+    }
+    
+    /* إذا كانت المصفوفة فارغة، احذف المفتاح */
+    if (tools.length === 0) {
+        delete appState.preparation[subjectId];
+    }
+    
+    /* أعد العرض */
+    renderPrepManagerList();
+    
+    /* احفظ */
+    saveState();
+}
+/* -------- ربط مع switchTab -------- */
+
+var _originalSwitchTabPrep = switchTab;
+switchTab = function(tab) {
+    _originalSwitchTabPrep(tab);
+    if (tab === 'preparation') renderPreparation();
+};
+
+/* -------- ربط مع enterUserApp -------- */
+
+var _originalEnterUserAppPrep = enterUserApp;
+enterUserApp = function() {
+    _originalEnterUserAppPrep();
+    /* تصفير إن كان يومًا جديدًا */
+    setTimeout(resetPrepIfNewDay, 500);
+};
+/* -------- ربط زر Enter لحقل إضافة أداة -------- */
+
+document.addEventListener('DOMContentLoaded', function() {
+    var input = document.getElementById('prepNewToolInput');
+    if (input) {
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addPrepTool();
+            }
+        });
+    }
+});
+
+/* -------- إغلاق المودال بمفتاح Escape -------- */
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var modal = document.getElementById('prepManagerModal');
+        if (modal && !modal.classList.contains('hidden')) {
+            closePrepManager();
+        }
+    }
+});
+
+/* -------- إغلاق المودال عند النقر خارج المحتوى -------- */
+
+document.addEventListener('click', function(e) {
+    var modal = document.getElementById('prepManagerModal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    
+    /* إذا كان النقر على الخلفية المعتمة (ليس داخل المحتوى) */
+    if (e.target === modal) {
+        closePrepManager();
+    }
+});
+/* ============================================================
+   الجزء 36-ب: السلاسل + Notes + حذف الواجبات القديمة + لوحة المدير
+   ============================================================ */
+
+/* -------- أدوات مشتركة -------- */
+function fillSubjectSelect(selId, firstLabel, keepValue) {
+    var sel = document.getElementById(selId);
+    if (!sel) return;
+    var cur = keepValue ? sel.value : '';
+    sel.innerHTML = '';
+    var first = document.createElement('option');
+    first.value = '';
+    first.textContent = firstLabel;
+    sel.appendChild(first);
+    (appState.subjects || []).forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+    sel.value = cur;
+}
+
+function subjectNameById(id) {
+    var s = (appState.subjects || []).find(function(x) { return x.id === id; });
+    return s ? displayName(s) : 'عام';
+}
+
+/* -------- حذف الواجب بعد 3 أيام من إنجازه -------- */
+function purgeOldHomework() {
+    var LIMIT = 3 * 24 * 60 * 60 * 1000;
+    var now = Date.now();
+    var changed = false;
+    var kept = [];
+    (appState.homework || []).forEach(function(h) {
+        if (h.completed) {
+            if (!h.completedAt) {
+                h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
+                changed = true;
+            } else if (now - h.completedAt >= LIMIT) {
+                changed = true;
+                return;                   /* لا تحتفظ به */
+            }
+        }
+        kept.push(h);
+    });
+    if (changed) {
+        appState.homework = kept;
+        saveState();
+    }
+    return changed;
+}
+
+/* ================== سلاسل التمارين (Checklist) ================== */
+var editingSeriesId = null;
+
+/* Migration تلقائي: إنشاء items من total/done إن لم تكن موجودة */
+function migrateSeriesItems() {
+    if (!appState.series) return;
+    var changed = false;
+    appState.series.forEach(function(s) {
+        if (!s.items) {
+            s.items = [];
+            var total = s.total || 0;
+            var done = s.done || 0;
+            for (var i = 1; i <= total; i++) {
+                s.items.push({ n: i, checked: i <= done });
+            }
+            changed = true;
+        }
+        /* تحديث done و total من items */
+        s.done = s.items.filter(function(it) { return it.checked; }).length;
+        s.total = s.items.length;
+    });
+    if (changed) saveState();
+}
+
+function openSeriesModal(id) {
+    editingSeriesId = id || null;
+    var s = id ? (appState.series || []).find(function(x) { return x.id === id; }) : null;
+    fillSubjectSelect('serSubject', '— اختر المادة —', false);
+    document.getElementById('seriesModalTitle').textContent = s ? 'تعديل السلسلة' : 'سلسلة جديدة';
+    document.getElementById('serSubject').value = s ? s.subjectId : '';
+    document.getElementById('serTitle').value = s ? s.title : '';
+    document.getElementById('serRef').value = s ? (s.ref || '') : '';
+    document.getElementById('serTotal').value = s ? (s.items ? s.items.length : (s.total || 10)) : 10;
+    document.getElementById('seriesModal').classList.remove('hidden');
+}
+
+function closeSeriesModal() {
+    document.getElementById('seriesModal').classList.add('hidden');
+    if (typeof checkTutorialCompletionAfterAdd === 'function') {
+        checkTutorialCompletionAfterAdd();
+    }
+}
+
+function saveSeries() {
+    var subjectId = document.getElementById('serSubject').value;
+    var title = document.getElementById('serTitle').value.trim();
+    var ref = document.getElementById('serRef').value.trim();
+    var total = Math.max(1, Math.min(200, parseInt(document.getElementById('serTotal').value, 10) || 10));
+    
+    if (!subjectId) { alert('اختر مادة أولاً'); return; }
+    if (!title) { alert('اكتب عنوان السلسلة'); return; }
+
+    if (!appState.series) appState.series = [];
+    
+    if (editingSeriesId) {
+        var s = appState.series.find(function(x) { return x.id === editingSeriesId; });
+        if (s) {
+            s.subjectId = subjectId;
+            s.title = title;
+            s.ref = ref;
+            
+            /* أعِد بناء items إذا تغير العدد */
+            var oldItems = s.items || [];
+            var newItems = [];
+            for (var i = 1; i <= total; i++) {
+                if (oldItems[i - 1] && oldItems[i - 1].n === i) {
+                    newItems.push(oldItems[i - 1]);  /* احتفظ بحالة الـ checked */
+                } else {
+                    newItems.push({ n: i, checked: false });
+                }
+            }
+            s.items = newItems;
+            s.total = total;
+            s.done = s.items.filter(function(it) { return it.checked; }).length;
+        }
+    } else {
+        var items = [];
+        for (var j = 1; j <= total; j++) {
+            items.push({ n: j, checked: false });
+        }
+        appState.series.push({
+            id: 'ser_' + Date.now(),
+            subjectId: subjectId,
+            title: title,
+            ref: ref,
+            total: total,
+            done: 0,
+            items: items,
+            createdAt: Date.now()
+        });
+    }
+    closeSeriesModal();
+    renderSeries();
+    saveState();
+}
+
+/* تبديل حالة تمرين */
+function toggleSeriesItem(seriesId, itemIndex) {
+    var s = (appState.series || []).find(function(x) { return x.id === seriesId; });
+    if (!s || !s.items || !s.items[itemIndex]) return;
+    s.items[itemIndex].checked = !s.items[itemIndex].checked;
+    s.done = s.items.filter(function(it) { return it.checked; }).length;
+    renderSeries();
+    saveState();
+}
+
+/* إعادة ضبط كل التمارين */
+function resetSeriesItems(seriesId) {
+    var s = (appState.series || []).find(function(x) { return x.id === seriesId; });
+    if (!s || !s.items) return;
+    if (!confirm('إلغاء تحديد كل التمارين؟')) return;
+    s.items.forEach(function(it) { it.checked = false; });
+    s.done = 0;
+    renderSeries();
+    saveState();
+}
+
+/* تحديد الكل كمُنجز */
+function completeAllSeriesItems(seriesId) {
+    var s = (appState.series || []).find(function(x) { return x.id === seriesId; });
+    if (!s || !s.items) return;
+    s.items.forEach(function(it) { it.checked = true; });
+    s.done = s.items.length;
+    renderSeries();
+    saveState();
+}
+
+function deleteSeries(id) {
+    if (!confirm('حذف هذه السلسلة؟')) return;
+    appState.series = (appState.series || []).filter(function(x) { return x.id !== id; });
+    renderSeries();
+    saveState();
+}
+
+function renderSeries() {
+    fillSubjectSelect('seriesFilter', 'كل المواد', true);
+    
+    /* Migration تلقائي قبل العرض */
+    migrateSeriesItems();
+    
+    var list = document.getElementById('seriesList');
+    if (!list) return;
+    var filter = document.getElementById('seriesFilter').value;
+    var items = (appState.series || []).filter(function(s) { return !filter || s.subjectId === filter; });
+
+    if (items.length === 0) {
+        list.innerHTML = '<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
+            '<i class="fa-solid fa-pen-ruler text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
+            '<p class="font-bold text-slate-700 dark:text-slate-300">لا توجد سلاسل بعد</p>' +
+            '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">اضغط "+ سلسلة" للبدء</p></div>';
+        return;
+    }
+
+    /* جمع حسب المادة */
+    var groups = {};
+    var order = [];
+    items.forEach(function(s) {
+        if (!groups[s.subjectId]) { groups[s.subjectId] = []; order.push(s.subjectId); }
+        groups[s.subjectId].push(s);
+    });
+
+    var html = '';
+    order.forEach(function(sid) {
+        html += '<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden">';
+        html += '<div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-700/40 border-b border-slate-200 dark:border-slate-700 font-bold text-sm text-slate-900 dark:text-white">' +
+            '<i class="fa-solid fa-book text-emerald-500 mr-1.5"></i>' + escapeHtml(subjectNameById(sid)) + '</div>';
+        html += '<div class="p-3 space-y-3">';
+        
+        groups[sid].forEach(function(s) {
+            var itemsArr = s.items || [];
+            var doneCount = itemsArr.filter(function(it) { return it.checked; }).length;
+            var totalCount = itemsArr.length;
+            var pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+            var finished = totalCount > 0 && doneCount >= totalCount;
+            
+            var badge = finished
+                ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-white">مكتملة ✓</span>'
+                : (doneCount > 0
+                    ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">' + doneCount + '/' + totalCount + '</span>'
+                    : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300">لم تبدأ</span>');
+
+            html += '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600">';
+            
+            /* رأس السلسلة */
+            html += '<div class="flex items-start justify-between gap-2 mb-2">';
+            html += '<div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-900 dark:text-white">' + escapeHtml(s.title) + '</p>';
+            if (s.ref) html += '<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">' + escapeHtml(s.ref) + '</p>';
+            html += '</div>' + badge + '</div>';
+
+            /* شريط التقدم */
+            html += '<div class="h-2 rounded-full bg-slate-200 dark:bg-slate-600 overflow-hidden mb-3">' +
+                '<div class="h-full bg-emerald-500 transition-all duration-300" style="width:' + pct + '%"></div></div>';
+
+            /* شبكة الأرقام (Checklist) */
+            html += '<div class="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-1.5 mb-3">';
+            itemsArr.forEach(function(item, idx) {
+                var checkedClass = item.checked
+                    ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-600 hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30';
+                
+                html += '<button onclick="toggleSeriesItem(\'' + s.id + '\', ' + idx + ')" ' +
+                    'class="aspect-square rounded-lg border-2 font-bold text-xs flex items-center justify-center transition-all ' + checkedClass + '" ' +
+                    'title="تمرين ' + item.n + '">';
+                html += item.checked ? '<i class="fa-solid fa-check text-[10px]"></i>' : item.n;
+                html += '</button>';
+            });
+            html += '</div>';
+
+            /* أزرار التحكم */
+            html += '<div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-600">';
+            
+            html += '<div class="flex items-center gap-1">';
+            html += '<button onclick="completeAllSeriesItems(\'' + s.id + '\')" title="إنجاز الكل" ' +
+                'class="px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">' +
+                '<i class="fa-solid fa-check-double"></i> الكل</button>';
+            html += '<button onclick="resetSeriesItems(\'' + s.id + '\')" title="إلغاء الكل" ' +
+                'class="px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">' +
+                '<i class="fa-solid fa-rotate-left"></i> صفر</button>';
+            html += '</div>';
+
+            html += '<div class="flex items-center gap-1">';
+            html += '<button onclick="openSeriesModal(\'' + s.id + '\')" title="تعديل" ' +
+                'class="w-7 h-7 rounded-md text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-600 hover:text-slate-700 dark:hover:text-slate-200 flex items-center justify-center transition-colors">' +
+                '<i class="fa-solid fa-pen text-xs"></i></button>';
+            html += '<button onclick="deleteSeries(\'' + s.id + '\')" title="حذف" ' +
+                'class="w-7 h-7 rounded-md text-slate-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 flex items-center justify-center transition-colors">' +
+                '<i class="fa-solid fa-trash-can text-xs"></i></button>';
+            html += '</div>';
+
+            html += '</div>'; /* نهاية أزرار التحكم */
+            html += '</div>'; /* نهاية كارد السلسلة */
+        });
+        
+        html += '</div></div>';
+    });
+    list.innerHTML = html;
+}
+
+/* ================== Notes ================== */
+var editingNoteId = null;
+var NOTE_COLORS = {
+    amber: 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800',
+    sky: 'bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800',
+    emerald: 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800',
+    rose: 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'
+};
+
+function openNoteModal(id) {
+    editingNoteId = id || null;
+    var n = id ? (appState.notes || []).find(function(x) { return x.id === id; }) : null;
+    fillSubjectSelect('noteSubject', 'عام (بدون مادة)', false);
+    document.getElementById('noteModalTitle').textContent = n ? 'تعديل الملاحظة' : 'ملاحظة جديدة';
+    document.getElementById('noteSubject').value = n ? (n.subjectId || '') : '';
+    document.getElementById('noteTitle').value = n ? n.title : '';
+    document.getElementById('noteContent').value = n ? n.content : '';
+    document.getElementById('noteColor').value = n ? (n.color || 'amber') : 'amber';
+    document.getElementById('notePin').checked = n ? !!n.pinned : false;
+    document.getElementById('noteModal').classList.remove('hidden');
+}
+
+function closeNoteModal() {
+    document.getElementById('noteModal').classList.add('hidden');
+    if (typeof checkTutorialCompletionAfterAdd === 'function') {
+        checkTutorialCompletionAfterAdd();
+    }
+}
+
+function saveNote() {
+    var title = document.getElementById('noteTitle').value.trim();
+    var content = document.getElementById('noteContent').value.trim();
+    if (!title && !content) { alert('اكتب عنوانًا أو نصًا'); return; }
+    var data = {
+        subjectId: document.getElementById('noteSubject').value,
+        title: title,
+        content: content,
+        color: document.getElementById('noteColor').value,
+        pinned: document.getElementById('notePin').checked,
+        updatedAt: Date.now()
+    };
+    if (!appState.notes) appState.notes = [];
+    if (editingNoteId) {
+        var n = appState.notes.find(function(x) { return x.id === editingNoteId; });
+        if (n) { Object.keys(data).forEach(function(k) { n[k] = data[k]; }); }
+    } else {
+        data.id = 'note_' + Date.now();
+        appState.notes.push(data);
+    }
+    closeNoteModal();
+    renderNotes();
+    saveState();
+}
+
+function toggleNotePin(id) {
+    var n = (appState.notes || []).find(function(x) { return x.id === id; });
+    if (!n) return;
+    n.pinned = !n.pinned;
+    renderNotes();
+    saveState();
+}
+
+function deleteNote(id) {
+    if (!confirm('حذف هذه الملاحظة؟')) return;
+    appState.notes = (appState.notes || []).filter(function(x) { return x.id !== id; });
+    renderNotes();
+    saveState();
+}
+
+function renderNotes() {
+    fillSubjectSelect('notesFilter', 'كل المواد', true);
+    var list = document.getElementById('notesList');
+    if (!list) return;
+    var q = (document.getElementById('notesSearch').value || '').trim().toLowerCase();
+    var filter = document.getElementById('notesFilter').value;
+
+    var items = (appState.notes || []).filter(function(n) {
+        if (filter && n.subjectId !== filter) return false;
+        if (q && (n.title + ' ' + n.content).toLowerCase().indexOf(q) === -1) return false;
+        return true;
+    });
+    items.sort(function(a, b) {
+        if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+
+    if (items.length === 0) {
+        list.innerHTML = '<div class="sm:col-span-2 text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
+            '<i class="fa-solid fa-note-sticky text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
+            '<p class="font-bold text-slate-700 dark:text-slate-300">لا توجد ملاحظات</p></div>';
+        return;
+    }
+
+    var html = '';
+    items.forEach(function(n) {
+        var cls = NOTE_COLORS[n.color] || NOTE_COLORS.amber;
+        html += '<div class="rounded-2xl border p-3 shadow-sm ' + cls + '">';
+        html += '<div class="flex items-start justify-between gap-2 mb-1">';
+        html += '<p class="text-sm font-black text-slate-900 dark:text-white">' + (n.pinned ? '📌 ' : '') + escapeHtml(n.title || 'بدون عنوان') + '</p>';
+        html += '<div class="flex items-center gap-1 flex-shrink-0">' +
+            '<button onclick="toggleNotePin(\'' + n.id + '\')" class="w-7 h-7 rounded-lg text-slate-500 hover:bg-white/60 dark:hover:bg-slate-700"><i class="fa-solid fa-thumbtack text-xs"></i></button>' +
+            '<button onclick="openNoteModal(\'' + n.id + '\')" class="w-7 h-7 rounded-lg text-slate-500 hover:bg-white/60 dark:hover:bg-slate-700"><i class="fa-solid fa-pen text-xs"></i></button>' +
+            '<button onclick="deleteNote(\'' + n.id + '\')" class="w-7 h-7 rounded-lg text-slate-500 hover:bg-red-100 hover:text-red-600"><i class="fa-solid fa-trash-can text-xs"></i></button></div>';
+        html += '</div>';
+        html += '<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">' + escapeHtml(subjectNameById(n.subjectId)) + '</p>';
+        html += '<p class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">' + escapeHtml(n.content) + '</p>';
+        html += '</div>';
+    });
+    list.innerHTML = html;
+}
+
+/* -------- ربط التبويبات الجديدة -------- */
+var _origSwitchTabExtras = switchTab;
+switchTab = function(tab) {
+    _origSwitchTabExtras(tab);
+    if (tab === 'series') renderSeries();
+    if (tab === 'notes') renderNotes();
+    if (tab === 'homework' && purgeOldHomework()) renderHomework();
+};
+
+/* ================== لوحة المدير ================== */
+var ADMIN_USERNAME_CLIENT = 'ayoub_jawedi';
+var _adminUsers = [];
+
+/* إظهار زر المدير عند دخول شاشة الحساب (للمدير فقط) */
+var _origEnterAccountPanel = enterAccountPanel;
+enterAccountPanel = function() {
+    _origEnterAccountPanel();
+    var b = document.getElementById('adminBtn');
+    if (b) {
+        var isAdmin = !!CURRENT_ACCOUNT && CURRENT_ACCOUNT.role === 'admin';
+        b.classList.toggle('hidden', !isAdmin);
+    }
+};
+
+function loadAdminOverview() {
+    switchAdminTab(_currentAdminTab || 'overview');
+}
+/* ============================================================
+   فتح لوحة المدير
+   ============================================================ */
+function openAdminPanel() {
+    var modal = document.getElementById('adminModal');
+    if (!modal) {
+        console.error('❌ adminModal غير موجود');
+        return;
+    }
+    modal.classList.remove('hidden');
+    switchAdminTab('overview');
+}
+
+function closeAdminPanel() {
+    document.getElementById('adminModal').classList.add('hidden');
+}
+
+function adminAgo(v) {
+    if (!v) return '—';
+    var m = Math.floor((Date.now() - new Date(v).getTime()) / 60000);
+    if (m < 1) return 'الآن';
+    if (m < 60) return 'منذ ' + m + ' د';
+    var h = Math.floor(m / 60);
+    if (h < 24) return 'منذ ' + h + ' س';
+    return 'منذ ' + Math.floor(h / 24) + ' يوم';
+}
+
+function loadAdminOverview() {
+    var box = document.getElementById('adminContent');
+    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm">جارٍ التحميل...</p>';
+    fetch('/api/admin/overview', {
+        credentials: 'include',
+        cache: 'no-store',
+        headers: AUTH_TOKEN ? { 'Authorization': 'Bearer ' + AUTH_TOKEN } : {}
+    })
+    .then(function(r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+    })
+    .then(function(d) {
+        _adminUsers = d.users || [];
+    })
+    .catch(function(e) {
+        box.innerHTML = '<p class="text-center py-8 text-red-500 text-sm">تعذّر التحميل: ' + escapeHtml(e.message) + '</p>';
+    });
+}
+
+function renderAdmin(t) {
+    function card(label, val, color) {
+        return '<div class="rounded-xl p-3 bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600">' +
+            '<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400">' + label + '</p>' +
+            '<p class="text-2xl font-black text-' + color + '-600 dark:text-' + color + '-400">' + (val || 0) + '</p></div>';
+    }
+    var html = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">' +
+        card('الحسابات', t.accounts, 'indigo') +
+        card('المستخدمون', t.users, 'emerald') +
+        card('أولياء الأمور', t.parents, 'amber') +
+        card('جدد هذا الأسبوع', t.newWeek, 'sky') +
+        card('نشطون اليوم', t.activeDay, 'rose') +
+        card('نشطون هذا الأسبوع', t.activeWeek, 'teal') +
+        '</div>';
+    html += '<input id="adminSearch" oninput="renderAdminUsers()" type="text" placeholder="بحث باسم المستخدم أو الحساب..." class="w-full mb-3 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">';
+    html += '<div id="adminUsersList" class="space-y-2"></div>';
+    document.getElementById('adminContent').innerHTML = html;
+    
+}
+/* ============================================================
+   لوحة المدير — الجديدة (تبويبات + رسم بياني + محادثات + إعلان)
+   ============================================================ */
+
+var _currentAdminTab = 'overview';
+var _adminActivityChart = null;
+var _adminUsersCache = [];
+var _adminSortBy = 'active';  // active | points | oldest | inactive
+
+/* تبديل التبويبات داخل لوحة المدير */
+function switchAdminTab(tab) {
+    _currentAdminTab = tab;
+    document.querySelectorAll('.admin-tab-btn').forEach(function(b) {
+        var isActive = b.dataset.adminTab === tab;
+        b.classList.toggle('text-indigo-600', isActive);
+        b.classList.toggle('dark:text-indigo-400', isActive);
+        b.classList.toggle('border-indigo-600', isActive);
+        b.classList.toggle('text-slate-500', !isActive);
+        b.classList.toggle('dark:text-slate-400', !isActive);
+        b.classList.toggle('border-transparent', !isActive);
+    });
+    
+    var box = document.getElementById('adminContent');
+    
+    if (tab === 'overview') renderAdminOverviewTab(box);
+    else if (tab === 'users') renderAdminUsersTab(box);
+    else if (tab === 'messages') renderAdminMessagesTab(box);
+    else if (tab === 'announcement') renderAdminAnnouncementTab(box);
+}
+
+/* ---------- تبويب: نظرة عامة ---------- */
+function renderAdminOverviewTab(box) {
+    box.innerHTML = `
+        <div id="adminTotalsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-5">
+            <div class="rounded-xl p-3 bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 animate-pulse h-20"></div>
+            <div class="rounded-xl p-3 bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 animate-pulse h-20"></div>
+            <div class="rounded-xl p-3 bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600 animate-pulse h-20"></div>
+        </div>
+        <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
+            <h4 class="font-bold text-sm text-slate-900 dark:text-white mb-3">
+                <i class="fa-solid fa-chart-line text-indigo-500 mr-1"></i>
+                النشاط اليومي (آخر 30 يومًا)
+            </h4>
+            <div style="height: 220px;">
+                <canvas id="adminActivityChart"></canvas>
+            </div>
+        </div>
+    `;
+    
+    Promise.all([
+        fetch('/api/admin/overview', { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
+        fetch('/api/admin/activity?days=30', { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
+        fetch('/api/admin/conversations', { credentials: 'include', cache: 'no-store' }).then(r => r.json()).catch(() => ({ totalUnread: 0 }))
+    ]).then(function([overview, activity, conv]) {
+        /* بطاقات الإحصائيات */
+        var t = overview.totals || {};
+        var grid = document.getElementById('adminTotalsGrid');
+        function card(label, val, color, icon) {
+            return `<div class="rounded-xl p-3 bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600">
+                <div class="flex items-center gap-1.5 mb-1">
+                    <i class="fa-solid ${icon} text-${color}-500 text-[10px]"></i>
+                    <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400">${label}</p>
+                </div>
+                <p class="text-2xl font-black text-${color}-600 dark:text-${color}-400">${val || 0}</p>
+            </div>`;
+        }
+        grid.innerHTML =
+            card('الحسابات', t.accounts, 'indigo', 'fa-user-tie') +
+            card('المستخدمون', t.users, 'emerald', 'fa-users') +
+            card('أولياء الأمور', t.parents, 'amber', 'fa-user-shield') +
+            card('جدد هذا الأسبوع', t.newWeek, 'sky', 'fa-user-plus') +
+            card('نشطون اليوم', t.activeDay, 'rose', 'fa-fire') +
+            card('رسائل غير مقروءة', conv.totalUnread || 0, 'purple', 'fa-envelope');
+        
+        /* Badge للرسائل */
+        var badge = document.getElementById('adminMsgBadge');
+        if (badge) {
+            if (conv.totalUnread > 0) {
+                badge.textContent = conv.totalUnread;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+        
+        /* الرسم البياني */
+        var act = activity.activity || [];
+        if (_adminActivityChart) _adminActivityChart.destroy();
+        var ctx = document.getElementById('adminActivityChart');
+        if (ctx) {
+            _adminActivityChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: act.map(function(a) { return a.date.substring(5); }),
+                    datasets: [{
+                        label: 'مستخدمون نشطون',
+                        data: act.map(function(a) { return a.active_users; }),
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                        tension: 0.3,
+                        fill: true,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#6366f1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { precision: 0 } },
+                        x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } }
+                    }
+                }
+            });
+        }
+    }).catch(function(err) {
+        console.error('Admin overview error:', err);
+    });
+}
+
+/* ---------- تبويب: المستخدمون ---------- */
+function renderAdminUsersTab(box) {
+    box.innerHTML = `
+        <div class="flex flex-col sm:flex-row gap-2 mb-4">
+            <input id="adminUserSearch" oninput="filterAdminUsers()" type="text" placeholder="بحث بالاسم..." 
+                class="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+            <select id="adminUserSort" onchange="filterAdminUsers()" 
+                class="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold">
+                <option value="active">الأكثر نشاطًا</option>
+                <option value="points">الأكثر نقاطًا</option>
+                <option value="oldest">الأقدم</option>
+                <option value="inactive">الأقل نشاطًا</option>
+            </select>
+            <button onclick="exportAdminCSV()" class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-file-csv"></i>
+                <span>CSV</span>
+            </button>
+        </div>
+        <div id="adminUsersListFull" class="space-y-2"></div>
+    `;
+    
+    fetch('/api/admin/overview', { credentials: 'include', cache: 'no-store' })
+        .then(r => r.json())
+        .then(function(d) {
+            _adminUsersCache = d.users || [];
+            filterAdminUsers();
+        })
+        .catch(function(err) { console.error(err); });
+}
+
+function filterAdminUsers() {
+    var q = (document.getElementById('adminUserSearch')?.value || '').trim().toLowerCase();
+    var sort = document.getElementById('adminUserSort')?.value || 'active';
+    _adminSortBy = sort;
+    
+    var rows = _adminUsersCache.slice();
+    
+    if (q) {
+        rows = rows.filter(function(u) {
+            return ((u.name || '') + ' ' + (u.account || '')).toLowerCase().indexOf(q) !== -1;
+        });
+    }
+    
+    rows.sort(function(a, b) {
+        if (sort === 'points') return (b.points || 0) - (a.points || 0);
+        if (sort === 'oldest') return new Date(a.created_at || 0) - new Date(b.created_at || 0);
+        if (sort === 'inactive') return new Date(a.last_active || 0) - new Date(b.last_active || 0);
+        // active (default)
+        return new Date(b.last_active || 0) - new Date(a.last_active || 0);
+    });
+    
+    var box = document.getElementById('adminUsersListFull');
+    if (!box) return;
+    
+    if (rows.length === 0) {
+        box.innerHTML = '<p class="text-center py-6 text-slate-400 text-sm">لا نتائج</p>';
+        return;
+    }
+    
+    box.innerHTML = '';
+    rows.forEach(function(u) {
+        var disabledBadge = u.disabled 
+            ? '<span class="text-[9px] font-black px-1.5 py-0.5 rounded-md bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300">معطّل</span>' 
+            : '';
+        
+        var card = document.createElement('div');
+        card.className = 'flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600' + (u.disabled ? ' opacity-60' : '');
+        card.innerHTML = `
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap mb-0.5">
+                    <p class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(u.name || '—')}</p>
+                    ${disabledBadge}
+                </div>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400">
+                    ${escapeHtml(u.account || '—')}${u.grade ? ' · ' + escapeHtml(u.grade) : ''}
+                </p>
+            </div>
+            <div class="text-left flex-shrink-0 mr-2">
+                <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300">⭐ ${u.points || 0} · 🔥 ${u.streak || 0}</p>
+                <p class="text-[10px] text-slate-400">${adminAgo(u.last_active)}</p>
+            </div>
+            <div class="flex items-center gap-1 flex-shrink-0">
+                <button onclick="toggleUserDisabled(${u.id}, ${u.disabled ? 'true' : 'false'}, '${escapeHtml(u.name)}')" 
+                    title="${u.disabled ? 'تفعيل' : 'تعطيل'}"
+                    class="w-8 h-8 rounded-lg text-slate-400 hover:bg-${u.disabled ? 'emerald' : 'red'}-100 dark:hover:bg-${u.disabled ? 'emerald' : 'red'}-900/40 hover:text-${u.disabled ? 'emerald' : 'red'}-600 flex items-center justify-center transition-colors">
+                    <i class="fa-solid ${u.disabled ? 'fa-circle-check' : 'fa-ban'} text-xs"></i>
+                </button>
+                <button onclick="openResetPwd(${u.id}, '${escapeHtml(u.name)}')" 
+                    title="إعادة كلمة السر"
+                    class="w-8 h-8 rounded-lg text-slate-400 hover:bg-amber-100 dark:hover:bg-amber-900/40 hover:text-amber-600 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-key text-xs"></i>
+                </button>
+            </div>
+        `;
+        box.appendChild(card);
+    });
+}
+
+/* ---------- تبويب: المحادثات ---------- */
+function renderAdminMessagesTab(box) {
+    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> جارٍ التحميل...</p>';
+    
+    fetch('/api/admin/conversations', { credentials: 'include', cache: 'no-store' })
+        .then(r => r.json())
+        .then(function(d) {
+            var badge = document.getElementById('adminMsgBadge');
+            if (badge) {
+                if (d.totalUnread > 0) { badge.textContent = d.totalUnread; badge.classList.remove('hidden'); }
+                else badge.classList.add('hidden');
+            }
+            
+            var conv = d.conversations || [];
+            if (conv.length === 0) {
+                box.innerHTML = '<div class="text-center py-10"><i class="fa-solid fa-inbox text-4xl text-slate-300 dark:text-slate-600 mb-3"></i><p class="font-bold text-slate-700 dark:text-slate-300">لا محادثات بعد</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ستظهر هنا عندما يرسل مستخدم رسالة</p></div>';
+                return;
+            }
+            
+            var html = '<div class="space-y-2">';
+            conv.forEach(function(c) {
+                var isUnread = c.unread_count > 0;
+                var lastAt = c.last_at ? adminAgo(c.last_at) : '—';
+                html += `
+                    <button onclick="openAdminChat(${c.user_id}, '${escapeHtml(c.user_name)}')" 
+                        class="w-full text-right flex items-start gap-3 p-3 rounded-xl border transition-colors ${isUnread ? 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-900/50' : 'bg-slate-50 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700'}">
+                        <div class="w-10 h-10 rounded-xl bg-indigo-500 text-white flex items-center justify-center flex-shrink-0">
+                            <i class="fa-solid fa-user"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2 mb-0.5">
+                                <p class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(c.user_name)}</p>
+                                <span class="text-[10px] text-slate-400 flex-shrink-0">${lastAt}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 dark:text-slate-300 truncate">${escapeHtml(c.last_message || '—')}</p>
+                        </div>
+                        ${isUnread ? '<span class="text-[10px] font-black px-2 py-1 rounded-full bg-red-500 text-white flex-shrink-0">' + c.unread_count + '</span>' : ''}
+                    </button>
+                `;
+            });
+            html += '</div>';
+            box.innerHTML = html;
+        })
+        .catch(function(err) {
+            box.innerHTML = '<p class="text-center py-6 text-red-500 text-sm">خطأ في التحميل</p>';
+            console.error(err);
+        });
+}
+
+/* ---------- تبويب: الإعلان ---------- */
+function renderAdminAnnouncementTab(box) {
+    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> جارٍ التحميل...</p>';
+    
+    fetch('/api/announcement', { credentials: 'include', cache: 'no-store' })
+        .then(r => r.json())
+        .then(function(d) {
+            var ann = d.announcement || { text: '', id: null };
+            var hasAnn = !!ann.text;
+            
+            box.innerHTML = `
+                <div class="mb-4 p-3 rounded-xl ${hasAnn ? 'bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50' : 'bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600'}">
+                    <p class="text-xs font-bold ${hasAnn ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}">
+                        <i class="fa-solid fa-info-circle mr-1"></i>
+                        ${hasAnn ? 'يوجد إعلان نشط حاليًا' : 'لا يوجد إعلان حاليا'}
+                    </p>
+                    ${hasAnn ? '<p class="text-xs text-amber-800 dark:text-amber-200 mt-2 whitespace-pre-wrap">' + escapeHtml(ann.text) + '</p>' : ''}
+                </div>
+                <form onsubmit="submitAnnouncement(event)">
+                    <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-2">نص الإعلان</label>
+                    <textarea id="announcementInput" rows="4" maxlength="500" placeholder="اكتب الإعلان الذي سيظهر لكل المستخدمين..." 
+                        class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">${hasAnn ? escapeHtml(ann.text) : ''}</textarea>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">
+                        <i class="fa-solid fa-lightbulb mr-0.5"></i>
+                        سيظهر كبانر أعلى الشاشة لكل المستخدمين. 500 حرف كحد أقصى.
+                    </p>
+                    <p id="announcementError" class="text-xs font-semibold text-red-500 mt-2 hidden"></p>
+                    <div class="flex gap-2 justify-end pt-3 mt-3 border-t border-slate-200 dark:border-slate-700">
+                        ${hasAnn ? '<button type="button" onclick="deleteAnnouncement()" class="px-4 py-2 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold">حذف الإعلان</button>' : ''}
+                        <button type="submit" id="announcementBtn" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+                            <i class="fa-solid fa-bullhorn mr-1"></i>
+                            ${hasAnn ? 'تحديث' : 'نشر'} الإعلان
+                        </button>
+                    </div>
+                </form>
+            `;
+        })
+        .catch(function(err) { console.error(err); });
+}
+
+/* ---------- إجراءات ---------- */
+
+function toggleUserDisabled(userId, isDisabled, userName) {
+    var action = isDisabled ? 'تفعيل' : 'تعطيل';
+    if (!confirm(action + ' المستخدم "' + userName + '"؟')) return;
+    
+    var url = '/api/admin/users/' + userId + (isDisabled ? '/enable' : '/disable');
+    
+    fetch(url, { method: 'POST', credentials: 'include' })
+        .then(r => r.json())
+        .then(function(d) {
+            if (d.ok) {
+                showToast('✓ تم ' + action + ' المستخدم');
+                renderAdminUsersTab(document.getElementById('adminContent'));
+            } else {
+                showToast('❌ ' + (d.message || 'خطأ'));
+            }
+        })
+        .catch(function() { showToast('❌ خطأ في الاتصال'); });
+}
+
+var _resetPwdUserId = null;
+function openResetPwd(userId, userName) {
+    _resetPwdUserId = userId;
+    document.getElementById('resetPwdUserName').textContent = userName;
+    document.getElementById('resetPwdInput').value = '';
+    document.getElementById('resetPwdError').classList.add('hidden');
+    document.getElementById('resetPwdModal').classList.remove('hidden');
+    setTimeout(function() { document.getElementById('resetPwdInput').focus(); }, 100);
+}
+function closeResetPwd() {
+    document.getElementById('resetPwdModal').classList.add('hidden');
+    _resetPwdUserId = null;
+}
+function submitResetPwd(e) {
+    e.preventDefault();
+    var newPwd = document.getElementById('resetPwdInput').value.trim();
+    var err = document.getElementById('resetPwdError');
+    var btn = document.getElementById('resetPwdBtn');
+    
+    err.classList.add('hidden');
+    if (newPwd.length < 4) {
+        err.textContent = 'كلمة السر قصيرة (4 أحرف على الأقل)';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    
+    fetch('/api/admin/users/' + _resetPwdUserId + '/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ newPassword: newPwd })
+    })
+    .then(r => r.json())
+    .then(function(d) {
+        btn.disabled = false;
+        btn.innerHTML = 'تعيين';
+        if (!d.ok) {
+            err.textContent = d.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeResetPwd();
+        alert('✅ تم إعادة تعيين كلمة السر إلى:\n\n' + newPwd + '\n\nأعطها للمستخدم.');
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'تعيين';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+/* محادثة المدير */
+var _adminChatUserId = null;
+function openAdminChat(userId, userName) {
+    _adminChatUserId = userId;
+    document.getElementById('adminChatName').textContent = userName;
+    document.getElementById('adminChatSubtitle').textContent = 'جارٍ التحميل...';
+    document.getElementById('adminChatMessages').innerHTML = '<p class="text-center text-slate-400 text-sm py-6"><i class="fa-solid fa-spinner fa-spin"></i></p>';
+    document.getElementById('adminChatModal').classList.remove('hidden');
+    loadAdminChat(userId);
+}
+function closeAdminChat() {
+    document.getElementById('adminChatModal').classList.add('hidden');
+    _adminChatUserId = null;
+    if (_currentAdminTab === 'messages') {
+        renderAdminMessagesTab(document.getElementById('adminContent'));
+    }
+}
+function loadAdminChat(userId) {
+    fetch('/api/admin/conversations/' + userId, { credentials: 'include', cache: 'no-store' })
+        .then(r => r.json())
+        .then(function(d) {
+            if (!d.ok) return;
+            document.getElementById('adminChatSubtitle').textContent = (d.messages || []).length + ' رسالة';
+            var container = document.getElementById('adminChatMessages');
+            container.innerHTML = '';
+            
+            if (!d.messages || d.messages.length === 0) {
+                container.innerHTML = '<p class="text-center text-slate-400 text-sm py-6">لا رسائل بعد</p>';
+                return;
+            }
+            
+            d.messages.forEach(function(m) {
+                var isAdmin = m.sender === 'admin';
+                var bubble = document.createElement('div');
+                bubble.className = 'flex ' + (isAdmin ? 'justify-start' : 'justify-end');
+                bubble.innerHTML = `
+                    <div class="max-w-[80%] rounded-2xl px-3 py-2 ${isAdmin ? 'bg-indigo-100 dark:bg-indigo-950/60 text-slate-900 dark:text-slate-100' : 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-100'}">
+                        <p class="text-sm whitespace-pre-wrap break-words">${escapeHtml(m.body)}</p>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">${adminAgo(m.created_at)}</p>
+                    </div>
+                `;
+                container.appendChild(bubble);
+            });
+            container.scrollTop = container.scrollHeight;
+        })
+        .catch(function(err) { console.error(err); });
+}
+function submitAdminReply(e) {
+    e.preventDefault();
+    var input = document.getElementById('adminReplyInput');
+    var body = input.value.trim();
+    if (!body || !_adminChatUserId) return;
+    
+    input.disabled = true;
+    fetch('/api/admin/conversations/' + _adminChatUserId + '/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ body: body })
+    })
+    .then(r => r.json())
+    .then(function(d) {
+        input.disabled = false;
+        if (d.ok) {
+            input.value = '';
+            loadAdminChat(_adminChatUserId);
+        } else {
+            showToast('❌ ' + (d.message || 'خطأ'));
+        }
+    })
+    .catch(function() {
+        input.disabled = false;
+        showToast('❌ خطأ في الاتصال');
+    });
+}
+
+/* الإعلان */
+function submitAnnouncement(e) {
+    e.preventDefault();
+    var text = document.getElementById('announcementInput').value.trim();
+    var err = document.getElementById('announcementError');
+    var btn = document.getElementById('announcementBtn');
+    
+    err.classList.add('hidden');
+    if (!text) {
+        err.textContent = 'النص فارغ';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    
+    fetch('/api/admin/announcement', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ text: text })
+    })
+    .then(r => r.json())
+    .then(function(d) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-bullhorn mr-1"></i> نشر الإعلان';
+        if (!d.ok) {
+            err.textContent = d.message || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        showToast('✓ تم نشر الإعلان');
+        renderAdminAnnouncementTab(document.getElementById('adminContent'));
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-bullhorn mr-1"></i> نشر الإعلان';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+function deleteAnnouncement() {
+    if (!confirm('حذف الإعلان العام؟')) return;
+    
+    fetch('/api/admin/announcement', { method: 'DELETE', credentials: 'include' })
+        .then(r => r.json())
+        .then(function(d) {
+            if (d.ok) {
+                showToast('✓ تم حذف الإعلان');
+                renderAdminAnnouncementTab(document.getElementById('adminContent'));
+            }
+        })
+        .catch(function(err) { console.error(err); });
+}
+
+/* تصدير CSV */
+function exportAdminCSV() {
+    if (_adminUsersCache.length === 0) {
+        showToast('لا توجد بيانات للتصدير');
+        return;
+    }
+    
+    var headers = ['الاسم', 'الحساب', 'المستوى', 'النقاط', 'Streak', 'آخر نشاط', 'معطّل', 'أُنشئ في'];
+    var lines = [headers.join(',')];
+    
+    _adminUsersCache.forEach(function(u) {
+        var row = [
+            '"' + (u.name || '').replace(/"/g, '""') + '"',
+            '"' + (u.account || '').replace(/"/g, '""') + '"',
+            '"' + (u.grade || '').replace(/"/g, '""') + '"',
+            u.points || 0,
+            u.streak || 0,
+            u.last_active || '',
+            u.disabled ? 'نعم' : 'لا',
+            u.created_at || ''
+        ];
+        lines.push(row.join(','));
+    });
+    
+    var csvContent = '\uFEFF' + lines.join('\n');  // BOM للعربية
+    var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'users_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('✓ تم تصدير الملف');
+}
+function renderAdminUsers() {
+    var q = ((document.getElementById('adminSearch') || {}).value || '').trim().toLowerCase();
+    var box = document.getElementById('adminUsersList');
+    if (!box) return;
+    var rows = _adminUsers.filter(function(u) {
+        return !q || ((u.name || '') + ' ' + (u.account || '')).toLowerCase().indexOf(q) !== -1;
+    });
+    if (rows.length === 0) {
+        box.innerHTML = '<p class="text-center py-6 text-slate-400 text-sm">لا نتائج</p>';
+        return;
+    }
+    var html = '';
+    rows.forEach(function(u) {
+        html += '<div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600">' +
+            '<div class="min-w-0 flex-1">' +
+            '<p class="text-sm font-bold text-slate-900 dark:text-white truncate">' + escapeHtml(u.name || '—') + '</p>' +
+            '<p class="text-[10px] text-slate-500 dark:text-slate-400">الحساب: ' + escapeHtml(u.account || '—') +
+            (u.grade ? ' · ' + escapeHtml(u.grade) : '') + '</p></div>' +
+            '<div class="text-left flex-shrink-0">' +
+            '<p class="text-[10px] font-bold text-slate-600 dark:text-slate-300">⭐ ' + (u.points || 0) + ' · 🔥 ' + (u.streak || 0) + '</p>' +
+            '<p class="text-[10px] text-slate-400">' + adminAgo(u.last_active) + '</p></div></div>';
+    });
+    box.innerHTML = html;
+}
+/* ============================================================
+   محادثة المستخدم مع المدير
+   ============================================================ */
+
+var _userChatInterval = null;
+
+/* فتح نافذة المحادثة */
+function openUserChat() {
+    var modal = document.getElementById('userChatModal');
+    if (!modal) return;
+    
+    modal.classList.remove('hidden');
+    document.getElementById('userChatInput').value = '';
+    document.getElementById('userChatInput').focus();
+    
+    /* حمّل الرسائل */
+    loadUserMessages();
+    
+    /* حدّد كمقروءة */
+    markUserMessagesRead();
+    
+    /* تحديث كل 10 ثوان */
+    if (_userChatInterval) clearInterval(_userChatInterval);
+    _userChatInterval = setInterval(loadUserMessages, 10000);
+}
+
+/* إغلاق نافذة المحادثة */
+function closeUserChat() {
+    var modal = document.getElementById('userChatModal');
+    if (modal) modal.classList.add('hidden');
+    
+    if (_userChatInterval) {
+        clearInterval(_userChatInterval);
+        _userChatInterval = null;
+    }
+}
+
+/* جلب رسائل المستخدم */
+function loadUserMessages() {
+    fetch('/api/messages', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (!data || !data.ok) return;
+            renderUserMessages(data.messages || []);
+            updateUserChatBadge(data.unreadCount || 0);
+        })
+        .catch(function(err) { console.error('Load messages error:', err); });
+}
+
+/* عرض الرسائل */
+/* عرض الرسائل */
+function renderUserMessages(messages) {
+    var container = document.getElementById('userChatMessages');
+    if (!container) return;
+    
+    if (messages.length === 0) {
+        container.innerHTML = `
+            <div class="text-center py-10">
+                <i class="fa-solid fa-comments text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+                <p class="font-bold text-slate-700 dark:text-slate-300">لا رسائل بعد</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">اكتب رسالتك للمدير في الأسفل 👇</p>
+            </div>
+        `;
+        return;
+    }
+    
+    container.innerHTML = '';
+    messages.forEach(function(m) {
+        var isAdmin = m.sender === 'admin';
+        var bubble = document.createElement('div');
+        bubble.className = 'flex ' + (isAdmin ? 'justify-start' : 'justify-end');
+        bubble.innerHTML = `
+            <div class="max-w-[80%] rounded-2xl px-3 py-2 ${isAdmin ? 'bg-indigo-100 dark:bg-indigo-950/60' : 'bg-slate-100 dark:bg-slate-700'}">
+                ${isAdmin ? '<p class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mb-1"><i class="fa-solid fa-user-shield mr-1"></i> المدير</p>' : ''}
+                <p class="text-sm text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">${escapeHtml(m.body)}</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">${formatChatTime(m.created_at)}</p>
+            </div>
+        `;
+        container.appendChild(bubble);
+    });
+    
+    container.scrollTop = container.scrollHeight;
+}
+
+/* تنسيق الوقت للرسالة */
+function formatChatTime(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    var now = new Date();
+    var diffMs = now - d;
+    var diffMins = Math.floor(diffMs / 60000);
+    
+    if (diffMins < 1) return 'الآن';
+    if (diffMins < 60) return 'منذ ' + diffMins + ' دقيقة';
+    if (diffMins < 1440) return 'منذ ' + Math.floor(diffMins / 60) + ' ساعة';
+    
+    return d.toLocaleDateString(localeTag(), { day: 'numeric', month: 'short' }) + ' ' +
+           d.toLocaleTimeString(localeTag(), { hour: '2-digit', minute: '2-digit' });
+}
+
+/* إرسال رسالة */
+function submitUserMessage(e) {
+    e.preventDefault();
+    var input = document.getElementById('userChatInput');
+    var btn = document.getElementById('userChatSendBtn');
+    var body = input.value.trim();
+    
+    if (!body) return;
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    
+    fetch('/api/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ body: body })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span class="hidden sm:inline">إرسال</span>';
+        
+        if (!data.ok) {
+            showToast('❌ ' + (data.message || 'فشل الإرسال'));
+            return;
+        }
+        
+        input.value = '';
+        loadUserMessages();
+    })
+    .catch(function(err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span class="hidden sm:inline">إرسال</span>';
+        showToast('❌ خطأ في الاتصال');
+        console.error(err);
+    });
+}
+
+/* تحديد الرسائل كمقروءة */
+function markUserMessagesRead() {
+    fetch('/api/messages/read', {
+        method: 'POST',
+        credentials: 'include'
+    })
+    .then(function() {
+        updateUserChatBadge(0);
+    })
+    .catch(function(err) { console.error(err); });
+}
+
+/* تحديث Badge */
+function updateUserChatBadge(count) {
+    var badge = document.getElementById('userChatBadge');
+    var badgeMobile = document.getElementById('userChatBadgeMobile');
+    
+    if (count > 0) {
+        if (badge) {
+            badge.textContent = count > 99 ? '99+' : count;
+            badge.classList.remove('hidden');
+        }
+        if (badgeMobile) {
+            badgeMobile.textContent = count;
+            badgeMobile.classList.remove('hidden');
+        }
+    } else {
+        if (badge) badge.classList.add('hidden');
+        if (badgeMobile) badgeMobile.classList.add('hidden');
+    }
+}
+
+/* تحديث Badge دوريًا */
+var _chatBadgeFailures = 0;
+function refreshUserChatBadge() {
+    if (!CURRENT_USER) return;
+    fetch('/api/messages', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (data && data.ok) {
+                _chatBadgeFailures = 0;  /* إعادة التصفير عند النجاح */
+                updateUserChatBadge(data.unreadCount || 0);
+            }
+        })
+        .catch(function(err) {
+            /* تجاهل الأخطاء المؤقتة (Render restart) */
+            _chatBadgeFailures++;
+            if (_chatBadgeFailures <= 3) {
+                console.warn('Chat badge: تعذر الاتصال (محاولة ' + _chatBadgeFailures + ')');
+            }
+            /* لا نطبع الخطأ بعد 3 محاولات */
+        });
+}
+/* تحميل الشارات عند الدخول */
+var _originalEnterUserAppForBadges = enterUserApp;
+enterUserApp = function() {
+    _originalEnterUserAppForBadges();
+    
+    /* حمّل الشارات بعد 2 ثانية */
+    setTimeout(function() {
+        fetch('/api/badges', { credentials: 'include', cache: 'no-store' })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(data) {
+                if (data && data.ok) {
+                    badgesState.unlocked = {};
+                    (data.badges || []).forEach(function(b) {
+                        badgesState.unlocked[b.badge_id] = b.unlocked_at;
+                    });
+                    badgesState.loaded = true;
+                    updateBadgesCounters();
+                    
+                    /* إذا فتحت شارات جديدة عند الدخول */
+                    if (data.newlyUnlocked && data.newlyUnlocked.length > 0) {
+                        showBadgeUnlockToast(data.newlyUnlocked);
+                    }
+                }
+            })
+            .catch(function() {});
+    }, 2000);
+};
+
+/* عند دخول المستخدم للتطبيق — فعّل التحديث الدوري */
+var _originalEnterUserAppForChat = enterUserApp;
+var _chatBadgeInterval = null;
+enterUserApp = function() {
+    _originalEnterUserAppForChat();
+    
+    /* انتظر 3 ثواني قبل أول طلب (بعد دخول المستخدم) */
+    setTimeout(refreshUserChatBadge, 3000);
+    
+    /* أوقف المؤقت القديم إن وجد */
+    if (_chatBadgeInterval) clearInterval(_chatBadgeInterval);
+    
+    /* كل 60 ثانية (بدل 30 لتقليل الحمل) */
+    _chatBadgeInterval = setInterval(refreshUserChatBadge, 60000);
+};
+
+/* إغلاق المحادثة بمفتاح Escape */
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var modal = document.getElementById('userChatModal');
+        if (modal && !modal.classList.contains('hidden')) {
+            closeUserChat();
+        }
+    }
+});
+
+/* ============================================================
+   البانر العلوي — الإعلان العام
+   ============================================================ */
+
+var _currentAnnouncementId = null;
+
+/* جلب الإعلان من السيرفر وإظهاره */
+function loadAnnouncement() {
+    fetch('/api/announcement', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (!data || !data.ok) return;
+            var ann = data.announcement || {};
+            if (!ann.text || !ann.id) {
+                /* لا يوجد إعلان — أخفِ البانر */
+                hideAnnouncementBanner();
+                return;
+            }
+            
+            /* تحقق: هل أُغلق هذا الإعلان مسبقًا؟ */
+            var dismissedId = null;
+            try { dismissedId = localStorage.getItem('dismissed_announcement'); } catch(e) {}
+            
+            if (dismissedId === ann.id) {
+                /* أُغلق من قبل — أخفِ */
+                hideAnnouncementBanner();
+                return;
+            }
+            
+            /* أظهر البانر */
+            _currentAnnouncementId = ann.id;
+            showAnnouncementBanner(ann.text);
+        })
+        .catch(function(err) { console.error('Load announcement error:', err); });
+}
+
+/* إظهار البانر */
+function showAnnouncementBanner(text) {
+    var banner = document.getElementById('announcementBanner');
+    var textEl = document.getElementById('announcementText');
+    if (!banner || !textEl) return;
+    
+    textEl.textContent = text;
+    banner.classList.remove('hidden');
+    
+    /* دفع باقي الصفحة للأسفل (لتجنب التغطية) */
+    document.body.style.paddingTop = banner.offsetHeight + 'px';
+}
+
+/* إخفاء البانر */
+function hideAnnouncementBanner() {
+    var banner = document.getElementById('announcementBanner');
+    if (banner) banner.classList.add('hidden');
+    document.body.style.paddingTop = '';
+}
+
+/* إغلاق الإعلان (يُخزَّن في localStorage) */
+function dismissAnnouncement() {
+    if (_currentAnnouncementId) {
+        try {
+            localStorage.setItem('dismissed_announcement', _currentAnnouncementId);
+        } catch(e) {}
+    }
+    hideAnnouncementBanner();
+}
+
+/* جلب الإعلان عند تحميل التطبيق */
+window.addEventListener('DOMContentLoaded', function() {
+    setTimeout(loadAnnouncement, 800);
+});
+
+/* جلب الإعلان كل دقيقتين (للتحديثات الجديدة) */
+setInterval(loadAnnouncement, 120000);
+/* ============================================================
+   الجزء 36: الجولة التعليمية (Tutorial)
+   ============================================================ */
+
+var TUTORIAL_STEPS = [
+    {
+        id: 'welcome',
+        icon: 'fa-hand-sparkles',
+        color: 'linear-gradient(135deg, #6366f1, #a855f7)',
+        title: 'مرحبًا بك',
+        subtitle: 'بوابة المساعد الدراسي',
+        content: function() {
+            var name = CURRENT_USER ? CURRENT_USER.name : '';
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #6366f1, #a855f7);">
+                    <i class="fa-solid fa-hand-sparkles"></i>
+                </div>
+                <h2 class="text-2xl font-black text-center text-slate-900 dark:text-white mb-3">أهلاً ${escapeHtml(name)}! 🎓</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
+                    هذه بوابتك الدراسية الشخصية — <strong>فارغة تمامًا</strong>، جاهزة لتبنيها كما تحب.
+                </p>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    سنأخذك في <strong>جولة سريعة</strong> (3 دقائق) لتتعلم كيف تستعمل التطبيق.
+                </p>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    يمكنك تخطي أي خطوة، والعودة للجولة من الإعدادات.
+                </div>
+                <p class="text-center font-bold text-slate-900 dark:text-white mt-5">هل أنت مستعد؟ 🚀</p>
+            `;
+        },
+        actions: 'welcome'
+    },
+    {
+        id: 'checklist',
+        icon: 'fa-list-check',
+        color: 'linear-gradient(135deg, #f97316, #ea580c)',
+        title: 'قائمة المراجعة',
+        subtitle: 'القسم الأساسي',
+        tab: 'checklist',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);">
+                    <i class="fa-solid fa-list-check"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">📋 قائمة المراجعة</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>هنا تضع الامتحانات القديمة التي تملكها.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-1"></i><span><strong>أضف مادة</strong> → اسم عربي + فرنسي + إنجليزي</span></li>
+                    <li><i class="fa-solid fa-2"></i><span><strong>أضف الامتحانات</strong> → سطر لكل امتحان (2024, 2023...)</span></li>
+                    <li><i class="fa-solid fa-3"></i><span><strong>علّم ✓</strong> عند إنجاز كل امتحان</span></li>
+                    <li><i class="fa-solid fa-4"></i><span><strong>أضف ملاحظات</strong> و<strong>روابط</strong> لكل امتحان</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    ابدأ بموادك الأساسية (رياضيات، فيزياء...).
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'لا أملك امتحانات قديمة',
+        completionCheck: function() {
+            return appState.subjects && appState.subjects.length > 0;
+        }
+    },
+    {
+        id: 'timetable',
+        icon: 'fa-table-cells',
+        color: 'linear-gradient(135deg, #3b82f6, #2563eb)',
+        title: 'جدول الأوقات',
+        subtitle: 'أسبوعك بصريًا',
+        tab: 'timetable',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #3b82f6, #2563eb);">
+                    <i class="fa-solid fa-table-cells"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">📅 جدول الأوقات الأسبوعي</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>جدولك الأسبوعي بشكل بصري</strong> — 6 أيام × 10 ساعات.
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-hand-pointer"></i><span><strong>انقر على أي خانة فارغة</strong> → لإضافة حصة</span></li>
+                    <li><i class="fa-solid fa-pen"></i><span><strong>انقر على أي حصة</strong> → لتعديلها أو حذفها</span></li>
+                    <li><i class="fa-solid fa-shuffle"></i><span><strong>بدّل بين A و B</strong> → للأسبوعين المتناوبين</span></li>
+                    <li><i class="fa-solid fa-wand-magic-sparkles"></i><span><strong>زر "تلقائي"</strong> → يحسب الأسبوع الحالي تلقائيًا</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    املأ الجدول أولًا، سيساعدك في التحضير اليومي.
+                </div>
+            `;
+        },
+        actions: 'default',
+        completionCheck: function() {
+            return appState.timetable && Object.keys(appState.timetable).length > 0;
+        }
+    },
+    {
+        id: 'homework',
+        icon: 'fa-book-bookmark',
+        color: 'linear-gradient(135deg, #10b981, #059669)',
+        title: 'الواجبات',
+        subtitle: 'لا تنسى شيئًا',
+        tab: 'homework',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+                    <i class="fa-solid fa-book-bookmark"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">📚 الواجبات المنزلية</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>تابع كل واجباتك في مكان واحد</strong> — لا تنسى شيئًا.
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-plus"></i><span><strong>أضف واجبًا</strong> → المادة، العنوان، الموعد، الأولوية</span></li>
+                    <li><i class="fa-solid fa-circle text-red-500"></i><span><strong>عاجل</strong> → للموعد القريب</span></li>
+                    <li><i class="fa-solid fa-circle text-amber-500"></i><span><strong>متوسط</strong> → خلال الأسبوع</span></li>
+                    <li><i class="fa-solid fa-circle text-emerald-500"></i><span><strong>عادي</strong> → لا يوجد ضغط</span></li>
+                    <li><i class="fa-solid fa-trash-can"></i><span>الواجبات المنجزة <strong>تُحذف تلقائيًا</strong> بعد 3 أيام</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    راجع واجباتك كل مساء قبل النوم.
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'لا أملك واجبات حاليًا',
+        completionCheck: function() {
+            return appState.homework && appState.homework.length > 0;
+        }
+    },
+    {
+        id: 'stats',
+        icon: 'fa-chart-line',
+        color: 'linear-gradient(135deg, #8b5cf6, #7c3aed)',
+        title: 'الإحصائيات',
+        subtitle: 'تقدمك بالأرقام',
+        tab: 'stats',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #8b5cf6, #7c3aed);">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">📊 الإحصائيات</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>شاهد تقدمك بالأرقام والنسب.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-list-check"></i><span><strong>إجمالي</strong> الأوراق التي راجعتها</span></li>
+                    <li><i class="fa-solid fa-chart-simple"></i><span><strong>نسبة الإنجاز</strong> لكل مادة</span></li>
+                    <li><i class="fa-solid fa-book-bookmark"></i><span><strong>الواجبات النشطة</strong> حاليًا</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    الإحصائيات تُحدَّث <strong>تلقائيًا</strong> عند إنجاز أي مهمة.
+                </div>
+            `;
+        },
+        actions: 'simple'
+    },
+    {
+        id: 'tutoring',
+        icon: 'fa-chalkboard-user',
+        color: 'linear-gradient(135deg, #ec4899, #db2777)',
+        title: 'دروس خصوصية',
+        subtitle: 'التدارك',
+        tab: 'tutoring',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #ec4899, #db2777);">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">🎓 دروس خصوصية (تدارك)</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>نظّم دروسك الخصوصية وحصص التدارك.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-plus"></i><span><strong>أضف درسًا</strong> → المادة، الاسم، تاريخ البداية والنهاية</span></li>
+                    <li><i class="fa-solid fa-calendar-week"></i><span><strong>أسبوعي</strong> → كل يوم محدد (كل سبت مثلاً)</span></li>
+                    <li><i class="fa-solid fa-clock"></i><span><strong>كل X أيام</strong> → كل 5 أيام، 10 أيام...</span></li>
+                    <li><i class="fa-solid fa-list-check"></i><span><strong>أضف تمارين</strong> لكل حصة</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    استعملها للدروس خارج المدرسة فقط.
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'لا أدرس دروسًا خصوصية',
+        completionCheck: function() {
+            return CURRENT_TUTORING && CURRENT_TUTORING.length > 0;
+        }
+    },
+    {
+        id: 'progress',
+        icon: 'fa-trophy',
+        color: 'linear-gradient(135deg, #f59e0b, #d97706)',
+        title: 'التقدم والنقاط',
+        subtitle: 'Streak',
+        tab: 'progress',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #f59e0b, #d97706);">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">🏆 التقدم والنقاط</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>اجعل الدراسة عادة يومية ممتعة!</strong> 🔥
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-bullseye"></i><span><strong>هدف يومي</strong> → حدده (5 أوراق، 10 مهام...)</span></li>
+                    <li><i class="fa-solid fa-plus"></i><span><strong>+15 نقطة</strong> → لكل ورقة/مهمة منجزة</span></li>
+                    <li><i class="fa-solid fa-gift"></i><span><strong>+20 نقطة</strong> → عند تحقيق الهدف اليومي</span></li>
+                    <li><i class="fa-solid fa-fire"></i><span><strong>+50 نقطة</strong> → لكل 7 أيام متتالية</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-fire"></i>
+                    حتى 5 دقائق يوميًا تحافظ على الـ Streak.
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'سأضع هدفًا لاحقًا',
+        completionCheck: function() {
+            return CURRENT_STATS && CURRENT_STATS.todayProgress != null;
+        }
+    },
+    {
+        id: 'results',
+        icon: 'fa-graduation-cap',
+        color: 'linear-gradient(135deg, #06b6d4, #0891b2)',
+        title: 'النتائج',
+        subtitle: 'المعدلات',
+        tab: 'results',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #06b6d4, #0891b2);">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">📝 النتائج والمعدلات</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>سجّل كل امتحان واحسب معدلك تلقائيًا.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-plus"></i><span><strong>أضف نتيجة</strong> → المادة، النوع، التاريخ، النقطة</span></li>
+                    <li><i class="fa-solid fa-list"></i><span><strong>الأنواع:</strong> المراقبة 1، المراقبة 2، التأليفي، أخرى</span></li>
+                    <li><i class="fa-solid fa-sliders"></i><span><strong>المعامل</strong> → يمثل أهمية المادة في المعدل</span></li>
+                    <li><i class="fa-solid fa-calculator"></i><span><strong>المعدل العام</strong> يُحسب موزونًا تلقائيًا</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    سجّل النتائج فورًا — لا تنتظر نهاية الثلاثي.
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'لم أحصل على نتائج بعد',
+        completionCheck: function() {
+            return CURRENT_RESULTS && CURRENT_RESULTS.length > 0;
+        }
+    },
+    {
+        id: 'preparation',
+        icon: 'fa-clipboard-check',
+        color: 'linear-gradient(135deg, #6366f1, #4f46e5)',
+        title: 'التحضير',
+        subtitle: 'لغدًا',
+        tab: 'preparation',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #6366f1, #4f46e5);">
+                    <i class="fa-solid fa-clipboard-check"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">🎒 التحضير لغدًا</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>لا تنسى أدواتك مرة أخرى!</strong> 🎒
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-toolbox"></i><span><strong>حدد الأدوات</strong> لكل مادة (كتاب، آلة حاسبة...)</span></li>
+                    <li><i class="fa-solid fa-calendar-day"></i><span><strong>كل مساء يعرض:</strong> المواد المقررة غدًا + الأدوات</span></li>
+                    <li><i class="fa-solid fa-list-check"></i><span><strong>علّم ✓</strong> على كل أداة جهزتها</span></li>
+                    <li><i class="fa-solid fa-rotate"></i><span><strong>يتصفّر تلقائيًا</strong> كل يوم</span></li>
+                </ul>
+            `;
+        },
+        actions: 'default'
+    },
+    {
+        id: 'series',
+        icon: 'fa-pen-ruler',
+        color: 'linear-gradient(135deg, #10b981, #14b8a6)',
+        title: 'السلاسل',
+        subtitle: 'تمارين',
+        tab: 'series',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #10b981, #14b8a6);">
+                    <i class="fa-solid fa-pen-ruler"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">✏️ سلاسل التمارين</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>تابع سلاسل تمارينك بسهولة.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-plus"></i><span><strong>أضف سلسلة</strong> → المادة، العنوان، عدد التمارين</span></li>
+                    <li><i class="fa-solid fa-table-cells"></i><span><strong>ستُنشأ شبكة أرقام</strong> تلقائيًا (1, 2, 3...)</span></li>
+                    <li><i class="fa-solid fa-check"></i><span><strong>انقر على رقم</strong> → يتحول إلى ✓ عند الإنجاز</span></li>
+                    <li><i class="fa-solid fa-check-double"></i><span><strong>أزرار سريعة:</strong> "الكل" و"صفر"</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    اعمل سلسلة كل أسبوع لتحسين مستواك.
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'لا أملك سلاسل حاليًا',
+        completionCheck: function() {
+            return appState.series && appState.series.length > 0;
+        }
+    },
+    {
+        id: 'notes',
+        icon: 'fa-note-sticky',
+        color: 'linear-gradient(135deg, #f59e0b, #ea580c)',
+        title: 'Notes',
+        subtitle: 'ملاحظاتك',
+        tab: 'notes',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #f59e0b, #ea580c);">
+                    <i class="fa-solid fa-note-sticky"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">📒 Notes — ملاحظاتك</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>ملاحظات سريعة لكل مادة أو عامة.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-plus"></i><span><strong>أضف ملاحظة</strong> → اختر المادة، اكتب العنوان والنص</span></li>
+                    <li><i class="fa-solid fa-palette"></i><span><strong>الألوان:</strong> 🟨 أصفر · 🟦 أزرق · 🟩 أخضر · 🟥 وردي</span></li>
+                    <li><i class="fa-solid fa-thumbtack"></i><span><strong>ثبّت المهمة</strong> → تظهر أولًا</span></li>
+                    <li><i class="fa-solid fa-search"></i><span><strong>ابحث</strong> في كل ملاحظاتك</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    استعملها لحفظ الصيغ، القواعد، أو الأسئلة.
+                </div>
+            `;
+        },
+        actions: 'default-with-na',
+        naText: 'لا أملك ملاحظات حاليًا',
+        completionCheck: function() {
+            return appState.notes && appState.notes.length > 0;
+        }
+    },
+    {
+        id: 'focus',
+        icon: 'fa-hourglass-half',
+        color: 'linear-gradient(135deg, #f97316, #ea580c)',
+        title: 'جلسات التركيز',
+        subtitle: 'Pomodoro',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #f97316, #ea580c);">
+                    <i class="fa-solid fa-hourglass-half"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">🕐 جلسات التركيز (Pomodoro)</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>تقنية Pomodoro للتركيز العميق.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-play"></i><span><strong>ابدأ جلسة</strong> → 25 دقيقة تركيز + 5 استراحة</span></li>
+                    <li><i class="fa-solid fa-clock"></i><span><strong>اختر المدة</strong> → 15، 25، 30، 45، 60 دقيقة أو مخصصة</span></li>
+                    <li><i class="fa-solid fa-book"></i><span><strong>حدد المادة والهدف</strong> → لتتبع جلساتك</span></li>
+                    <li><i class="fa-solid fa-window-minimize"></i><span><strong>صغّر النافذة</strong> → تصبح شريطًا عائمًا</span></li>
+                    <li><i class="fa-solid fa-plus"></i><span><strong>+15 نقطة</strong> → لكل جلسة 30+ دقيقة</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    أغلق كل التطبيقات أثناء الجلسة.
+                </div>
+            `;
+        },
+        actions: 'simple'
+    },
+    {
+        id: 'settings',
+        icon: 'fa-gear',
+        color: 'linear-gradient(135deg, #64748b, #475569)',
+        title: 'الإعدادات',
+        subtitle: 'خصّص التطبيق',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #64748b, #475569);">
+                    <i class="fa-solid fa-gear"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">⚙️ الإعدادات</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>خصّص تجربتك:</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-camera"></i><span><strong>الصورة الشخصية</strong> → ارفع صورتك</span></li>
+                    <li><i class="fa-solid fa-user"></i><span><strong>الاسم، المستوى، الثلاثي، السنة</strong></span></li>
+                    <li><i class="fa-solid fa-key"></i><span><strong>تغيير كلمة السر</strong></span></li>
+                    <li><i class="fa-solid fa-globe"></i><span><strong>اللغة</strong> → عربي / فرنسي / إنجليزي</span></li>
+                    <li><i class="fa-solid fa-moon"></i><span><strong>الوضع الليلي</strong> → مريح للعين ليلًا</span></li>
+                    <li><i class="fa-solid fa-download"></i><span><strong>تصدير/استيراد</strong> نسخة احتياطية</span></li>
+                </ul>
+            `;
+        },
+        actions: 'simple'
+    },
+    {
+        id: 'chat',
+        icon: 'fa-comments',
+        color: 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+        title: 'التواصل',
+        subtitle: 'مع المدير',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #6366f1, #8b5cf6);">
+                    <i class="fa-solid fa-comments"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">💬 التواصل مع المدير</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>عندك سؤال أو مشكلة؟ راسل المدير مباشرة.</strong>
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-comments"></i><span><strong>انقر زر "تواصل مع المدير"</strong> (في الأعلى)</span></li>
+                    <li><i class="fa-solid fa-paper-plane"></i><span><strong>اكتب رسالتك</strong> → ستصلك إشعارات عند الرد</span></li>
+                    <li><i class="fa-solid fa-bell"></i><span><strong>Badge أحمر</strong> → يظهر عند وجود رسائل جديدة</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    اقترح ميزات جديدة أو أبلغ عن مشاكل.
+                </div>
+            `;
+        },
+        actions: 'simple'
+    },
+    {
+        id: 'parent',
+        icon: 'fa-user-shield',
+        color: 'linear-gradient(135deg, #10b981, #059669)',
+        title: 'ولي الأمر',
+        subtitle: 'بوابة العائلة',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h2 class="text-xl font-black text-center text-slate-900 dark:text-white mb-3">👨‍👩‍👧 بوابة ولي الأمر</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-4">
+                    <strong>هل تريد أن يتابع والدك/والدتك تقدمك؟</strong> 👀
+                </p>
+                <ul class="tutorial-list">
+                    <li><i class="fa-solid fa-gear"></i><span><strong>افتح "إدارة أولياء الأمور"</strong> → من القائمة ⋮</span></li>
+                    <li><i class="fa-solid fa-key"></i><span><strong>ولّد كودًا من 6 أرقام</strong> → صالح لمدة 24 ساعة</span></li>
+                    <li><i class="fa-solid fa-share"></i><span><strong>أعط الكود لوالدك</strong> → يسجّل في "بوابة ولي الأمر"</span></li>
+                    <li><i class="fa-solid fa-bell"></i><span><strong>ستصلك طلبات</strong> للقبول أو الرفض</span></li>
+                </ul>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    هذا يزيد من دعم عائلتك لك.
+                </div>
+            `;
+        },
+        actions: 'simple'
+    },
+    {
+        id: 'final',
+        icon: 'fa-rocket',
+        color: 'linear-gradient(135deg, #10b981, #059669)',
+        title: 'مبروك!',
+        subtitle: 'أنت جاهز',
+        content: function() {
+            return `
+                <div class="tutorial-hero-icon" style="background: linear-gradient(135deg, #10b981, #059669);">
+                    <i class="fa-solid fa-rocket"></i>
+                </div>
+                <h2 class="text-2xl font-black text-center text-slate-900 dark:text-white mb-3">🎉 مبروك! أنت جاهز</h2>
+                <p class="text-center text-sm text-slate-600 dark:text-slate-300 mb-5">
+                    <strong>أنهيت الجولة بنجاح!</strong> 🎓
+                </p>
+                <div class="bg-slate-50 dark:bg-slate-700/40 rounded-2xl p-4 mb-4">
+                    <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-3 text-center">خلاصة سريعة</p>
+                    <ul class="tutorial-list">
+                        <li><i class="fa-solid fa-list-check text-orange-500"></i><span><strong>رتّب مراجعتك</strong> في قائمة المراجعة</span></li>
+                        <li><i class="fa-solid fa-book-bookmark text-emerald-500"></i><span><strong>تابع واجباتك</strong> بلا نسيان</span></li>
+                        <li><i class="fa-solid fa-graduation-cap text-cyan-500"></i><span><strong>سجّل نتائجك</strong> واعرف مستواك</span></li>
+                        <li><i class="fa-solid fa-fire text-amber-500"></i><span><strong>حافظ على Streak</strong> لتتحفّز يوميًا</span></li>
+                        <li><i class="fa-solid fa-clipboard-check text-indigo-500"></i><span><strong>جهّز أدواتك</strong> كل ليلة</span></li>
+                        <li><i class="fa-solid fa-trophy text-yellow-500"></i><span><strong>تابع تقدمك</strong> أسبوعيًا</span></li>
+                    </ul>
+                </div>
+                <div class="tutorial-tip">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    يمكنك <strong>إعادة الجولة</strong> من: الإعدادات → 🔄 إعادة الجولة التعليمية
+                </div>
+                <p class="text-center font-bold text-lg text-slate-900 dark:text-white mt-5">بالتوفيق! 💪</p>
+            `;
+        },
+        actions: 'final'
+    }
+];
+
+/* ═══════════════════════════════════════════════════════════
+   حالة الجولة
+   ═══════════════════════════════════════════════════════════ */
+
+var TUTORIAL_NA_STEPS = ['checklist', 'homework', 'tutoring', 'results', 'progress', 'series', 'notes'];
+
+var tutorialState = {
+    currentIndex: 0,
+    running: false
+};
+
+/* ═══════════════════════════════════════════════════════════
+   الحصول على الحالة الافتراضية
+   ═══════════════════════════════════════════════════════════ */
+
+function getDefaultTutorial() {
+    var steps = {};
+    TUTORIAL_STEPS.forEach(function(s) {
+        steps[s.id] = {
+            seen: false,
+            skipped: false,
+            na: false,
+            completed: false
+        };
+    });
+    return {
+        completed: false,
+        started: false,
+        currentStep: 0,
+        steps: steps,
+        lastUpdated: null
+    };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   هل يجب عرض الجولة؟
+   ═══════════════════════════════════════════════════════════ */
+
+function shouldShowTutorial() {
+    if (!CURRENT_USER) return false;
+    if (!appState.tutorial) return true;         /* لم تُشغَّل بعد */
+    if (appState.tutorial.completed) return false; /* أكملها */
+    
+    /* إذا بدأها ولم يُكملها → اعرضها من حيث توقف */
+    if (appState.tutorial.started) return true;
+    
+    return true;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   بدء الجولة
+   ═══════════════════════════════════════════════════════════ */
+
+function startTutorial(fromIndex) {
+    if (!appState.tutorial) {
+        appState.tutorial = getDefaultTutorial();
+    }
+    
+    /* إذا لم يُحدَّد index، ابدأ من آخر خطوة وصل إليها */
+    if (fromIndex == null) {
+        fromIndex = appState.tutorial.currentStep || 0;
+    }
+    
+    tutorialState.currentIndex = fromIndex;
+    tutorialState.running = true;
+    
+    appState.tutorial.started = true;
+    
+    document.getElementById('tutorialModal').classList.remove('hidden');
+    renderTutorialStep();
+    saveState();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   عرض خطوة
+   ═══════════════════════════════════════════════════════════ */
+
+function renderTutorialStep() {
+    var step = TUTORIAL_STEPS[tutorialState.currentIndex];
+    if (!step) return;
+    
+    /* انتقل للتبويب إذا كان محددًا */
+    if (step.tab) {
+        try {
+            switchTab(step.tab);
+        } catch (e) {
+            console.warn('switchTab error:', e);
+        }
+    }
+    
+    /* شريط علوي */
+    document.getElementById('tutorialHeaderIcon').className = 'fa-solid ' + step.icon;
+    document.getElementById('tutorialStepLabel').textContent = step.title;
+    
+    /* المحتوى */
+    document.getElementById('tutorialContent').innerHTML = step.content();
+    
+    /* الأزرار */
+    renderTutorialActions(step);
+    
+    /* علّم كـ "شوهدت" */
+    if (appState.tutorial && appState.tutorial.steps[step.id]) {
+        appState.tutorial.steps[step.id].seen = true;
+        appState.tutorial.currentStep = tutorialState.currentIndex;
+        saveState();
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   عرض الأزرار
+   ═══════════════════════════════════════════════════════════ */
+
+function renderTutorialActions(step) {
+    var container = document.getElementById('tutorialActions');
+    var isFirst = tutorialState.currentIndex === 0;
+    var isLast = tutorialState.currentIndex === TUTORIAL_STEPS.length - 1;
+    var actions = step.actions || 'default';
+    
+    var html = '';
+    
+    /* زر التخطي (في المنتصف) */
+    if (!isFirst && !isLast) {
+        html += '<button onclick="skipTutorialStep()" class="tutorial-btn-skip"><i class="fa-solid fa-forward"></i> تخطي</button>';
+    } else {
+        html += '<div></div>';
+    }
+    
+    /* الأزرار اليمنى */
+    html += '<div class="flex flex-wrap gap-2">';
+    
+    if (actions === 'welcome') {
+        html += '<button onclick="skipTutorialFull()" class="tutorial-btn-skip"><i class="fa-solid fa-xmark"></i> تخطي الجولة كاملة</button>';
+        html += '<button onclick="nextTutorialStep()" class="tutorial-btn-primary"><i class="fa-solid fa-play"></i> ابدأ الجولة</button>';
+    }
+    else if (actions === 'final') {
+        html += '<button onclick="openResetTutorialDialog()" class="tutorial-btn-skip"><i class="fa-solid fa-rotate"></i> إعادة الجولة</button>';
+        html += '<button onclick="finishTutorial()" class="tutorial-btn-primary"><i class="fa-solid fa-rocket"></i> ابدأ رحلتك</button>';
+    }
+            else if (actions === 'default-with-na') {
+            /* زر "لا أملك" */
+            var naText = step.naText || 'لا أملك';
+            /* زر "إضافة" يفتح النافذة الحقيقية */
+            var addFunction = getTutorialAddFunction(step.id);
+            if (addFunction) {
+                html += '<button onclick="openTutorialAdd(\'' + addFunction + '\')" class="tutorial-btn-primary"><i class="fa-solid fa-plus"></i> ' + (step.addText || 'إضافة') + '</button>';
+            }
+            html += '<button onclick="skipTutorialAsNA()" class="tutorial-btn-na"><i class="fa-solid fa-inbox"></i> ' + naText + '</button>';
+            html += '<button onclick="nextTutorialStep()" class="tutorial-btn-skip"><i class="fa-solid fa-forward"></i> تخطي</button>';
+        }
+    else if (actions === 'simple') {
+        html += '<button onclick="nextTutorialStep()" class="tutorial-btn-primary"><i class="fa-solid fa-check"></i> فهمت، التالي</button>';
+    }
+    else {
+        html += '<button onclick="nextTutorialStep()" class="tutorial-btn-primary"><i class="fa-solid fa-check"></i> فهمت، التالي</button>';
+    }
+    
+    html += '</div>';
+    
+    container.innerHTML = html;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   التنقل
+   ═══════════════════════════════════════════════════════════ */
+
+function nextTutorialStep() {
+    /* قبل الانتقال، تحقق إذا الخطوة الحالية اكتملت */
+    var currentStep = TUTORIAL_STEPS[tutorialState.currentIndex];
+    
+    if (currentStep && currentStep.completionCheck) {
+        var isCompleted = false;
+        try {
+            isCompleted = currentStep.completionCheck();
+        } catch (e) {
+            console.warn('completionCheck error:', e);
+        }
+        
+        if (isCompleted && appState.tutorial && appState.tutorial.steps[currentStep.id]) {
+            appState.tutorial.steps[currentStep.id].completed = true;
+            saveState();
+        }
+    }
+    
+    /* انتقل للخطوة التالية */
+    if (tutorialState.currentIndex < TUTORIAL_STEPS.length - 1) {
+        tutorialState.currentIndex++;
+        renderTutorialStep();
+    } else {
+        finishTutorial();
+    }
+}
+
+function skipTutorialStep() {
+    var step = TUTORIAL_STEPS[tutorialState.currentIndex];
+    if (appState.tutorial && appState.tutorial.steps[step.id]) {
+        appState.tutorial.steps[step.id].skipped = true;
+    }
+    nextTutorialStep();
+}
+
+function skipTutorialAsNA() {
+    var step = TUTORIAL_STEPS[tutorialState.currentIndex];
+    if (appState.tutorial && appState.tutorial.steps[step.id]) {
+        appState.tutorial.steps[step.id].na = true;
+        appState.tutorial.steps[step.id].completed = true;
+    }
+    saveState();
+    nextTutorialStep();
+}
+/* ═══════════════════════════════════════════════════════════
+   ربط أزرار "إضافة" في الجولة
+   ═══════════════════════════════════════════════════════════ */
+
+function getTutorialAddFunction(stepId) {
+    var map = {
+        'checklist': 'openAddSubjectModal',
+        'timetable': null, /* الجدول يُفتح بالنقر على خانة فارغة */
+        'homework': 'openAddHomeworkModal',
+        'tutoring': 'openAddTutoringModal',
+        'results': 'openAddResultModal',
+        'series': 'openSeriesModal',
+        'notes': 'openNoteModal'
+    };
+    return map[stepId] || null;
+}
+
+function openTutorialAdd(fnName) {
+    /* احفظ موقع الجولة */
+    tutorialState.savedIndex = tutorialState.currentIndex;
+    
+    /* أغلق الجولة مؤقتًا */
+    document.getElementById('tutorialModal').classList.add('hidden');
+    tutorialState.running = false;
+    
+    /* شغّل الدالة */
+    try {
+        if (typeof window[fnName] === 'function') {
+            window[fnName]();
+        } else {
+            console.error('دالة غير موجودة:', fnName);
+            showToast('⚠️ تعذر فتح النافذة');
+            /* أعد الجولة */
+            document.getElementById('tutorialModal').classList.remove('hidden');
+            tutorialState.running = true;
+        }
+    } catch (e) {
+        console.error('خطأ في فتح النافذة:', e);
+    }
+}
+
+/* يُستدعى بعد إضافة العنصر بنجاح */
+function checkTutorialCompletionAfterAdd() {
+    /* إذا الجولة لم تكن نشطة، لا تفعل شيئًا */
+    if (tutorialState.savedIndex == null) return;
+    
+    var step = TUTORIAL_STEPS[tutorialState.savedIndex];
+    if (!step) return;
+    
+    /* إذا كان للخطوة شرط اكتمال */
+    if (step.completionCheck && step.completionCheck()) {
+        /* علّم كمكتملة */
+        if (appState.tutorial && appState.tutorial.steps[step.id]) {
+            appState.tutorial.steps[step.id].completed = true;
+        }
+        saveState();
+    }
+    
+    /* أعد فتح الجولة في الخطوة التالية */
+    setTimeout(function() {
+        var saved = tutorialState.savedIndex;
+        tutorialState.savedIndex = null;
+        if (saved != null) {
+            tutorialState.currentIndex = saved;
+            startTutorial(saved);
+            /* انتقل للخطوة التالية تلقائيًا إذا اكتمل */
+            if (step.completionCheck && step.completionCheck()) {
+                setTimeout(function() {
+                    nextTutorialStep();
+                }, 800);
+            }
+        }
+    }, 400);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   إنهاء الجولة
+   ═══════════════════════════════════════════════════════════ */
+
+function finishTutorial() {
+    if (appState.tutorial) {
+        appState.tutorial.completed = true;
+        appState.tutorial.lastUpdated = new Date().toISOString();
+    }
+    closeTutorial();
+    showToast('🎉 مبروك! أنت جاهز لاستعمال التطبيق');
+    saveState();
+}
+
+function closeTutorial() {
+    document.getElementById('tutorialModal').classList.add('hidden');
+    tutorialState.running = false;
+    saveState();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   تأكيد التخطي الكامل
+   ═══════════════════════════════════════════════════════════ */
+
+function skipTutorialFull() {
+    document.getElementById('tutorialSkipConfirm').classList.remove('hidden');
+}
+
+function confirmSkipTutorial() {
+    document.getElementById('tutorialSkipConfirm').classList.add('hidden');
+    if (appState.tutorial) {
+        appState.tutorial.completed = true;
+        appState.tutorial.lastUpdated = new Date().toISOString();
+    }
+    closeTutorial();
+    showToast('⚠️ تم تخطي الجولة — يمكنك إعادتها من الإعدادات');
+    saveState();
+}
+
+function cancelSkipTutorial() {
+    document.getElementById('tutorialSkipConfirm').classList.add('hidden');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   إعادة الجولة
+   ═══════════════════════════════════════════════════════════ */
+
+function openResetTutorialDialog() {
+    document.getElementById('tutorialResetDialog').classList.remove('hidden');
+    /* حدّث حالة العرض */
+    setTimeout(function() {
+        /* اختر الزر المناسب حسب الحالة */
+        var incompleteBtn = document.querySelector('#tutorialResetDialog button[onclick*="incomplete"]');
+        if (incompleteBtn) {
+            var steps = (appState.tutorial && appState.tutorial.steps) || {};
+            var hasIncomplete = false;
+            TUTORIAL_STEPS.forEach(function(step) {
+                var s = steps[step.id] || {};
+                if (!s.completed && !s.na) {
+                    hasIncomplete = true;
+                }
+            });
+            
+            /* إذا لا يوجد غير مكتمل، اجعل الزر باهتًا */
+            if (!hasIncomplete) {
+                incompleteBtn.disabled = true;
+                incompleteBtn.style.opacity = '0.5';
+                incompleteBtn.style.cursor = 'not-allowed';
+            } else {
+                incompleteBtn.disabled = false;
+                incompleteBtn.style.opacity = '1';
+                incompleteBtn.style.cursor = 'pointer';
+            }
+        }
+    }, 100);
+}
+
+function closeResetTutorialDialog() {
+    document.getElementById('tutorialResetDialog').classList.add('hidden');
+}
+
+function resetTutorial(mode) {
+    closeResetTutorialDialog();
+    
+    if (!appState.tutorial) {
+        appState.tutorial = getDefaultTutorial();
+    }
+    
+    if (mode === 'full') {
+        /* إعادة كاملة */
+        appState.tutorial = getDefaultTutorial();
+        startTutorial(0);
+    } else if (mode === 'incomplete') {
+        /* 
+           ابحث عن أول خطوة لم تُعمَّر (ليس لها completed أو na)
+           تخطّى الخطوات:
+           - التي اكتملت (completed: true)
+           - التي قال "لا أملك" فيها (na: true)
+           - التي شرحتها فقط (simple / بدون completionCheck) إذا شوهدت
+        */
+        var steps = appState.tutorial.steps || {};
+        var firstIncomplete = -1;
+        
+        for (var i = 0; i < TUTORIAL_STEPS.length; i++) {
+            var stepId = TUTORIAL_STEPS[i].id;
+            var stepDef = TUTORIAL_STEPS[i];
+            var s = steps[stepId] || {};
+            
+            /* تخطّى إذا: لا أملك أو اكتمل */
+            if (s.na || s.completed) continue;
+            
+            /* تخطّى الخطوات البسيطة إذا شوهدت */
+            if (!stepDef.completionCheck && s.seen) continue;
+            
+            /* وجدنا أول خطوة غير مكتملة */
+            firstIncomplete = i;
+            break;
+        }
+        
+        /* إذا لم يجد شيئًا، ابدأ من الأول */
+        if (firstIncomplete === -1) {
+            firstIncomplete = 0;
+        }
+        
+        startTutorial(firstIncomplete);
+    }
+    
+    saveState();
+}
+/* ═══════════════════════════════════════════════════════════
+   دمج: عرض الجولة عند الدخول
+   ═══════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════
+   فحص شامل: هل كل شيء مُعمَّر؟
+   ═══════════════════════════════════════════════════════════ */
+
+function checkAllTutorialCompletions() {
+    if (!appState.tutorial) return;
+    
+    var updated = false;
+    TUTORIAL_STEPS.forEach(function(step) {
+        if (!step.completionCheck) return;
+        var state = appState.tutorial.steps[step.id];
+        if (!state) return;
+        
+        /* إذا كانت الخطوة لم تكتمل بعد */
+        if (!state.completed && !state.na) {
+            var isNowComplete = false;
+            try {
+                isNowComplete = step.completionCheck();
+            } catch (e) {}
+            
+            if (isNowComplete) {
+                state.completed = true;
+                updated = true;
+            }
+        }
+    });
+    
+    if (updated) {
+        saveState();
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   دمج: عرض الجولة عند الدخول
+   ═══════════════════════════════════════════════════════════ */
+
+var _origEnterUserAppForTutorial = enterUserApp;
+enterUserApp = function() {
+    _origEnterUserAppForTutorial();
+    
+    /* انتظر قليلًا حتى تُحمَّل البيانات */
+    setTimeout(function() {
+        /* 1. حدّث حالة التعمير */
+        checkAllTutorialCompletions();
+        
+        /* 2. اعرض الجولة إذا لزم */
+        if (shouldShowTutorial()) {
+            /* استئناف من آخر خطوة (إن كانت بدأت) */
+            var startFrom = 0;
+            if (appState.tutorial && appState.tutorial.started && appState.tutorial.currentStep) {
+                startFrom = appState.tutorial.currentStep;
+            }
+            startTutorial(startFrom);
+        }
+    }, 1500);
+};
+    /* ============================================================
+   المساعد الذكي (AI Assistant)
+   ============================================================ */
+
+var aiState = {
+    messages: [],
+    isSending: false,
+    expiresAt: 0,
+    timerInterval: null
+};
+
+/* -- فتح/إغلاق -- */
+function openAIModal() {
+    var modal = document.getElementById('aiModal');
+    if (!modal) return;
+    
+    modal.classList.remove('hidden');
+    
+    /* جلب المحادثة السابقة */
+    loadAIChat();
+    
+    /* ركّز على الحقل (مع حماية) */
+    setTimeout(function() {
+        var input = document.getElementById('aiInput');
+        if (input) input.focus();
+    }, 200);
+}
+
+function closeAIModal() {
+    document.getElementById('aiModal').classList.add('hidden');
+    if (aiState.timerInterval) {
+        clearInterval(aiState.timerInterval);
+        aiState.timerInterval = null;
+    }
+}
+
+/* -- تحميل المحادثة -- */
+function loadAIChat() {
+    fetch('/api/ai/chat', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (!data || !data.ok) return;
+            
+            aiState.messages = data.messages || [];
+            aiState.expiresAt = Date.now() + (data.remainingMs || 0);
+            
+            renderAIMessages();
+            
+            if (aiState.expiresAt > 0 && data.remainingMs > 0) {
+                startAITimer();
+            } else {
+                document.getElementById('aiTimerBar').classList.add('hidden');
+            }
+        })
+        .catch(function(err) { console.error('Load AI chat error:', err); });
+}
+
+/* -- عرض الرسائل -- */
+function renderAIMessages() {
+    var container = document.getElementById('aiMessages');
+    if (!container) return;
+    
+    if (aiState.messages.length === 0) {
+        /* لا رسائل → شاشة الترحيب */
+                        container.innerHTML = `
+            <div class="text-center py-8">
+                <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-500 mx-auto flex items-center justify-center mb-3">
+                    <i class="fa-solid fa-wand-magic-sparkles text-white text-2xl"></i>
+                </div>
+                <h4 class="font-black text-sm text-slate-900 dark:text-white mb-1">مرحبًا! 👋</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400">اكتب سؤالك في الأسفل وسأجيبك</p>
+                <p class="text-[10px] text-slate-400 mt-3">💡 يمكنك أن تسأل عن أي شيء دراسي</p>
+            </div>
+        `;
+        return;
+    }
+    container.innerHTML = '';
+    aiState.messages.forEach(function(m) {
+        var isUser = m.role === 'user';
+        var bubble = document.createElement('div');
+        bubble.className = 'flex ' + (isUser ? 'justify-end' : 'justify-start');
+        
+        var content = escapeHtml(m.content)
+            .replace(/\n/g, '<br>')
+            .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+            .replace(/`([^`]+)`/g, '<code class="bg-slate-200 dark:bg-slate-700 px-1 rounded text-xs">$1</code>');
+        
+        bubble.innerHTML = 
+            '<div class="max-w-[85%] rounded-2xl px-4 py-2.5 ' + 
+                (isUser 
+                    ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white' 
+                    : 'bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-slate-100') + 
+            '">' +
+                (isUser ? '' : '<div class="flex items-center gap-2 mb-1.5"><i class="fa-solid fa-wand-magic-sparkles text-purple-500 text-xs"></i><span class="text-[10px] font-bold text-purple-600 dark:text-purple-400">المساعد</span></div>') +
+                '<p class="text-sm whitespace-pre-wrap break-words leading-relaxed">' + content + '</p>' +
+            '</div>';
+        container.appendChild(bubble);
+    });
+    
+    container.scrollTop = container.scrollHeight;
+}
+
+/* -- إرسال سؤال -- */
+function submitAIQuestion(e) {
+    e.preventDefault();
+    
+    var input = document.getElementById('aiInput');
+    var btn = document.getElementById('aiSendBtn');
+    var message = input.value.trim();
+    
+    if (!message || aiState.isSending) return;
+    
+    /* أضف رسالة المستخدم فورًا */
+    aiState.messages.push({ role: 'user', content: message, timestamp: Date.now() });
+    renderAIMessages();
+    
+    input.value = '';
+    aiState.isSending = true;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+    
+    /* أضف مؤشر الكتابة */
+    var container = document.getElementById('aiMessages');
+    var typingIndicator = document.createElement('div');
+    typingIndicator.id = 'aiTyping';
+    typingIndicator.className = 'flex justify-start';
+    typingIndicator.innerHTML = 
+        '<div class="bg-slate-100 dark:bg-slate-700 rounded-2xl px-4 py-3">' +
+            '<div class="flex items-center gap-2">' +
+                '<i class="fa-solid fa-wand-magic-sparkles text-purple-500 text-xs"></i>' +
+                '<div class="flex gap-1">' +
+                    '<div class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-bounce"></div>' +
+                    '<div class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-bounce" style="animation-delay: 0.1s"></div>' +
+                    '<div class="w-1.5 h-1.5 rounded-full bg-purple-500 animate-bounce" style="animation-delay: 0.2s"></div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    container.appendChild(typingIndicator);
+    container.scrollTop = container.scrollHeight;
+    
+    /* أرسل */
+    fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ message: message })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        aiState.isSending = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span class="hidden sm:inline">إرسال</span>';
+        
+        /* أزل مؤشر الكتابة */
+        var typing = document.getElementById('aiTyping');
+        if (typing) typing.remove();
+        
+       if (!data.ok) {
+    var errMsg = data.message || 'خطأ';
+    if (data.error === 'ai_unavailable' || data.error === 'ai_not_configured') {
+        errMsg = '⏳ المساعد مشغول، حاول بعد دقيقة';
+    }
+    showToast('❌ ' + errMsg);
+    aiState.messages.pop();
+    renderAIMessages();
+    return;
+}
+        
+        /* أضف الرد */
+        aiState.messages.push({ role: 'model', content: data.reply, timestamp: Date.now() });
+        aiState.expiresAt = data.expiresAt || Date.now() + 30*60*1000;
+        renderAIMessages();
+        startAITimer();
+    })
+    .catch(function(err) {
+        aiState.isSending = false;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i><span class="hidden sm:inline">إرسال</span>';
+        
+        var typing = document.getElementById('aiTyping');
+        if (typing) typing.remove();
+        
+        showToast('❌ خطأ في الاتصال');
+        console.error(err);
+    });
+}
+
+
+
+/* -- مسح المحادثة -- */
+function clearAIChat() {
+    if (!confirm('مسح المحادثة والبدء من جديد؟')) return;
+    
+    fetch('/api/ai/chat', {
+        method: 'DELETE',
+        credentials: 'include'
+    })
+    .then(function(r) { return r.json(); })
+    .then(function() {
+        aiState.messages = [];
+        aiState.expiresAt = 0;
+        renderAIMessages();
+        document.getElementById('aiTimerBar').classList.add('hidden');
+        showToast('✓ محادثة جديدة');
+    })
+    .catch(function(err) { console.error(err); });
+}
+
+/* -- مؤقت الحذف -- */
+function startAITimer() {
+    if (aiState.timerInterval) {
+        clearInterval(aiState.timerInterval);
+    }
+    
+    var timerBar = document.getElementById('aiTimerBar');
+    var timerText = document.getElementById('aiTimerText');
+    
+    if (!timerBar || !timerText) return;
+    
+    timerBar.classList.remove('hidden');
+    
+    function update() {
+        var remaining = Math.max(0, aiState.expiresAt - Date.now());
+        
+        if (remaining <= 0) {
+            clearInterval(aiState.timerInterval);
+            aiState.timerInterval = null;
+            timerBar.classList.add('hidden');
+            aiState.messages = [];
+            renderAIMessages();
+            return;
+        }
+        
+        var mins = Math.floor(remaining / 60000);
+        var secs = Math.floor((remaining % 60000) / 1000);
+        timerText.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+    
+    update();
+    aiState.timerInterval = setInterval(update, 1000);
+}
+
+/* -- إغلاق بـ Escape -- */
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var modal = document.getElementById('aiModal');
+        if (modal && !modal.classList.contains('hidden')) {
+            closeAIModal();
+        }
+    }
+});
+    /* ============================================================
+   جدول الامتحانات (Exams Calendar)
+   ============================================================ */
+
+var examsState = {
+    view: 'calendar',
+    currentMonth: new Date(),
+    editingId: null
+};
+
+/* -- ضبط العرض -- */
+function setExamsView(view) {
+    examsState.view = view || 'calendar';
+    
+    document.querySelectorAll('.exams-view-btn').forEach(function(b) {
+        var isActive = b.getAttribute('data-exam-view') === view;
+        b.classList.toggle('bg-cyan-500', isActive);
+        b.classList.toggle('text-white', isActive);
+        b.classList.toggle('text-slate-600', !isActive);
+        b.classList.toggle('dark:text-slate-300', !isActive);
+    });
+    
+    var calView = document.getElementById('examsCalendarView');
+    var listView = document.getElementById('examsListView');
+    
+    if (calView) calView.classList.toggle('hidden', view !== 'calendar');
+    if (listView) listView.classList.toggle('hidden', view !== 'list');
+    
+    if (view === 'calendar') {
+        renderExamsCalendar();
+    } else {
+        renderExamsList();
+    }
+    
+    updateExamsBadge();
+}
+
+/* -- جلب كل الامتحانات -- */
+function getAllExams() {
+    var exams = [];
+    
+    /* من المواد */
+    (appState.subjects || []).forEach(function(s) {
+        if (!s.examDate) return;
+        exams.push({
+            id: 'subj_' + s.id,
+            title: displayName(s),
+            subjectId: s.id,
+            date: s.examDate,
+            type: 'subject',
+            fromSubject: true
+        });
+    });
+    
+    /* من الامتحانات المخصصة */
+    var custom = (appState.exams || []);
+    custom.forEach(function(e) {
+        exams.push(e);
+    });
+    
+    /* رتب حسب التاريخ */
+    exams.sort(function(a, b) {
+        return (a.date || '').localeCompare(b.date || '');
+    });
+    
+    return exams;
+}
+
+/* -- عرض كل الامتحانات -- */
+function renderExams() {
+    if (examsState.view === 'calendar') {
+        renderExamsCalendar();
+    } else {
+        renderExamsList();
+    }
+    
+    updateExamsBadge();
+}
+
+/* -- عرض التقويم -- */
+function renderExamsCalendar() {
+    var grid = document.getElementById('calendarGrid');
+    var label = document.getElementById('calendarMonthLabel');
+    if (!grid || !label) return;
+    
+    var year = examsState.currentMonth.getFullYear();
+    var month = examsState.currentMonth.getMonth();
+    
+    var monthNames = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    label.textContent = monthNames[month] + ' ' + year;
+    
+    var firstDay = new Date(year, month, 1);
+    var lastDay = new Date(year, month + 1, 0);
+    var startWeekday = firstDay.getDay();
+    var daysInMonth = lastDay.getDate();
+    
+    var exams = getAllExams();
+    var examsByDay = {};
+    exams.forEach(function(e) {
+        var d = new Date(e.date);
+        if (d.getFullYear() === year && d.getMonth() === month) {
+            var day = d.getDate();
+            if (!examsByDay[day]) examsByDay[day] = [];
+            examsByDay[day].push(e);
+        }
+    });
+    
+    grid.innerHTML = '';
+    
+    /* أيام فارغة قبل الشهر */
+    for (var i = 0; i < startWeekday; i++) {
+        var empty = document.createElement('div');
+        empty.className = 'aspect-square';
+        grid.appendChild(empty);
+    }
+    
+    /* أيام الشهر */
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    for (var day = 1; day <= daysInMonth; day++) {
+        var d = new Date(year, month, day);
+        var cell = document.createElement('button');
+        cell.className = 'aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-bold transition-all hover:scale-105 relative';
+        
+        var isToday = d.getTime() === today.getTime();
+        var hasExams = examsByDay[day];
+        
+        if (hasExams) {
+            cell.className += ' bg-cyan-500 text-white shadow-md';
+            cell.innerHTML = '<span>' + day + '</span>' +
+                '<span class="absolute bottom-1 text-[8px] font-black">' + hasExams.length + ' 📝</span>';
+            cell.onclick = (function(exams) {
+                return function() { showExamsDayDetails(exams); };
+            })(hasExams);
+        } else if (isToday) {
+            cell.className += ' bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-2 border-amber-400';
+            cell.textContent = day;
+        } else {
+            cell.className += ' bg-slate-50 dark:bg-slate-700/40 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700';
+            cell.textContent = day;
+        }
+        
+        grid.appendChild(cell);
+    }
+}
+
+/* -- عرض تفاصيل يوم -- */
+function showExamsDayDetails(exams) {
+    var text = exams.map(function(e) {
+        return '📝 ' + e.title + (e.time ? ' - ' + e.time : '');
+    }).join('\n');
+    alert(text);
+}
+
+/* -- التنقل بين الشهور -- */
+function prevMonth() {
+    examsState.currentMonth.setMonth(examsState.currentMonth.getMonth() - 1);
+    renderExamsCalendar();
+}
+
+function nextMonth() {
+    examsState.currentMonth.setMonth(examsState.currentMonth.getMonth() + 1);
+    renderExamsCalendar();
+}
+
+/* -- عرض القائمة -- */
+function renderExamsList() {
+    var container = document.getElementById('examsListView');
+    if (!container) return;
+    
+    var exams = getAllExams();
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    /* فلتر القادمة فقط */
+    var upcoming = exams.filter(function(e) {
+        var d = new Date(e.date);
+        d.setHours(0, 0, 0, 0);
+        return d >= today;
+    });
+    
+    if (upcoming.length === 0) {
+        container.innerHTML = 
+    
+
+            '<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
+                '<i class="fa-solid fa-calendar-check text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
+                '<p class="font-bold text-slate-700 dark:text-slate-300">لا امتحانات قادمة</p>' +
+                '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">أضف امتحانًا جديدًا للبدء</p>' +
+            '</div>';
+        return;
+    }
+    
+    container.innerHTML = '';
+    upcoming.forEach(function(e) {
+        var d = new Date(e.date);
+        d.setHours(0, 0, 0, 0);
+        var diff = Math.ceil((d - today) / 86400000);
+        
+        var urgency = diff === 0 ? 'red' : diff <= 3 ? 'amber' : 'cyan';
+        var urgencyText = diff === 0 ? 'اليوم!' : diff === 1 ? 'غدًا' : 'بعد ' + diff + ' يوم';
+        
+        var card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3';
+        card.innerHTML = 
+            '<div class="flex items-start gap-3">' +
+                '<div class="w-12 h-12 rounded-xl bg-' + urgency + '-100 dark:bg-' + urgency + '-950/60 text-' + urgency + '-600 dark:text-' + urgency + '-400 flex items-center justify-center flex-shrink-0">' +
+                    '<i class="fa-solid fa-graduation-cap text-lg"></i>' +
+                '</div>' +
+                '<div class="flex-1 min-w-0">' +
+                    '<div class="flex items-center gap-2 mb-1 flex-wrap">' +
+                        '<h4 class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(e.title) + '</h4>' +
+                        '<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-' + urgency + '-100 dark:bg-' + urgency + '-950/60 text-' + urgency + '-700 dark:text-' + urgency + '-300">' + urgencyText + '</span>' +
+                    '</div>' +
+                    '<p class="text-[11px] text-slate-500 dark:text-slate-400">' +
+                        '<i class="fa-regular fa-calendar mr-1"></i>' + e.date +
+                        (e.time ? ' - ' + e.time : '') +
+                    '</p>' +
+                '</div>' +
+                '<div class="flex items-center gap-1 flex-shrink-0">' +
+                    '<button onclick="startExamPrep(\'' + e.id + '\')" title="بدء التحضير" ' +
+                        'class="w-9 h-9 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 flex items-center justify-center transition-colors">' +
+                        '<i class="fa-solid fa-play text-xs"></i>' +
+                    '</button>' +
+                    (!e.fromSubject ? 
+                        '<button onclick="deleteExam(\'' + e.id + '\')" title="حذف" ' +
+                            'class="w-9 h-9 rounded-lg text-slate-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 flex items-center justify-center transition-colors">' +
+                            '<i class="fa-solid fa-trash-can text-xs"></i>' +
+                        '</button>' : '') +
+                '</div>' +
+            '</div>';
+        container.appendChild(card);
+    });
+}
+
+/* -- بدء التحضير -- */
+function startExamPrep(examId) {
+    var exam = getAllExams().find(function(e) { return e.id === examId; });
+    if (!exam) return;
+    
+    /* عرض تأكيد */
+    if (confirm('هل تريد بدء جلسة تحضير لهذا الامتحان؟\n\nسيُفعّل وضع الامتحان.\n\n' + exam.title)) {
+        /* ادخل وضع الامتحان */
+        if (typeof enterExamMode === 'function') {
+            enterExamMode();
+        } else {
+            showToast('⚠️ وضع الامتحان غير متاح');
+        }
+    }
+}
+
+/* -- Badge -- */
+function updateExamsBadge() {
+    var badge = document.getElementById('examsBadge');
+    var countText = document.getElementById('examsCountText');
+    if (!badge) return;
+    
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    var upcoming = getAllExams().filter(function(e) {
+        var d = new Date(e.date);
+        d.setHours(0, 0, 0, 0);
+        var diff = Math.ceil((d - today) / 86400000);
+        return diff >= 0 && diff <= 7;
+    });
+    
+    if (upcoming.length > 0) {
+        badge.textContent = upcoming.length;
+        badge.classList.remove('hidden');
+    } else {
+        badge.classList.add('hidden');
+    }
+    
+    var total = getAllExams().filter(function(e) {
+        var d = new Date(e.date);
+        d.setHours(0, 0, 0, 0);
+        return d >= today;
+    }).length;
+    
+    if (countText) countText.textContent = total + ' امتحان قادم';
+}
+
+/* -- فتح نافذة إضافة -- */
+function openAddExamModal() {
+    examsState.editingId = null;
+    document.getElementById('addExamModalTitle').innerHTML = 
+        '<i class="fa-solid fa-calendar-plus text-cyan-500 mr-2"></i><span>امتحان جديد</span>';
+    document.getElementById('examTitleInput').value = '';
+    document.getElementById('examDateInput').value = '';
+    document.getElementById('examTimeInput').value = '';
+    document.getElementById('examTypeInput').value = 'control1';
+    document.getElementById('addExamError').classList.add('hidden');
+    
+    /* ملء قائمة المواد */
+    var sel = document.getElementById('examSubjectSelect');
+    sel.innerHTML = '<option value="">— بدون مادة —</option>';
+    (appState.subjects || []).forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+    
+    document.getElementById('addExamModal').classList.remove('hidden');
+}
+
+function closeAddExamModal() {
+    document.getElementById('addExamModal').classList.add('hidden');
+}
+
+/* -- حفظ امتحان -- */
+function saveExam(e) {
+    e.preventDefault();
+    
+    var title = document.getElementById('examTitleInput').value.trim();
+    var date = document.getElementById('examDateInput').value;
+    var time = document.getElementById('examTimeInput').value;
+    var type = document.getElementById('examTypeInput').value;
+    var subjectId = document.getElementById('examSubjectSelect').value;
+    
+    var err = document.getElementById('addExamError');
+    err.classList.add('hidden');
+    
+    if (!title || !date) {
+        err.textContent = 'املأ العنوان والتاريخ';
+        err.classList.remove('hidden');
+        return;
+    }
+    
+    if (!appState.exams) appState.exams = [];
+    
+    if (examsState.editingId) {
+        var ex = appState.exams.find(function(x) { return x.id === examsState.editingId; });
+        if (ex) {
+            ex.title = title;
+            ex.date = date;
+            ex.time = time;
+            ex.type = type;
+            ex.subjectId = subjectId;
+        }
+    } else {
+        appState.exams.push({
+            id: 'exam_' + Date.now(),
+            title: title,
+            date: date,
+            time: time,
+            type: type,
+            subjectId: subjectId,
+            fromSubject: false
+        });
+    }
+    
+    closeAddExamModal();
+    renderExams();
+    saveState();
+    showToast('✓ تم حفظ الامتحان');
+}
+
+/* -- حذف امتحان -- */
+function deleteExam(id) {
+    if (!confirm('حذف هذا الامتحان؟')) return;
+    appState.exams = (appState.exams || []).filter(function(x) { return x.id !== id; });
+    renderExams();
+    saveState();
+    showToast('🗑️ تم الحذف');
+}
+
+/* -- دمج مع switchTab -- */
+var _origSwitchTabForExams = switchTab;
+switchTab = function(tab) {
+    _origSwitchTabForExams(tab);
+    if (tab === 'exams') {
+        setTimeout(function() {
+            examsState.view = examsState.view || 'calendar';
+            setExamsView(examsState.view);
+        }, 200);
+    }
+};
+
+/* -- دمج مع loadUserData (تحميل الامتحانات) -- */
+var _origLoadUserDataForExams = loadUserData;
+loadUserData = function() {
+    _origLoadUserDataForExams();
+    setTimeout(function() {
+        if (appState.exams === undefined) appState.exams = [];
+        updateExamsBadge();
+    }, 500);
+};
+    /* ============================================================
+   الإحصائيات المتقدمة (Advanced Stats)
+   ============================================================ */
+
+var statsState = {
+    period: 30,
+    progressChart: null,
+    barChart: null
+};
+
+/* -- ضبط الفترة -- */
+function setStatsPeriod(days) {
+    statsState.period = days;
+    
+    document.querySelectorAll('.stats-period-btn').forEach(function(b) {
+        var isActive = b.getAttribute('data-period') == days;
+        b.classList.toggle('bg-brand-500', isActive);
+        b.classList.toggle('text-white', isActive);
+        b.classList.toggle('border-brand-500', isActive);
+    });
+    
+    renderAdvancedStats();
+}
+
+/* -- عرض كل الإحصائيات -- */
+
+function renderAdvancedStats() {
+    renderProgressLineChart();
+    renderSubjectsBarChart();
+    renderActivityHeatmap();
+    renderStatsKPIs();
+}
+
+/* -- الرسم البياني الخطي -- */
+
+function renderProgressLineChart() {
+    var ctx = document.getElementById('progressLineChart');
+    if (!ctx) return;
+    
+    /* اجمع النشاط اليومي من CURRENT_STATS.recent */
+    var recent = (CURRENT_STATS && CURRENT_STATS.recent) || [];
+    
+    /* رتب تصاعديًا */
+    recent.sort(function(a, b) {
+        return (a.day || '').localeCompare(b.day || '');
+    });
+    
+    /* فلتر بالفترة */
+    var days = statsState.period === 'all' ? 365 : statsState.period;
+    var cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - days);
+    var cutoffStr = cutoff.toISOString().slice(0, 10);
+    
+    var filtered = recent.filter(function(r) {
+        var day = typeof r.day === 'string' ? r.day.slice(0, 10) : '';
+        return day >= cutoffStr;
+    });
+    
+    var noData = document.getElementById('noProgressData');
+    
+    if (filtered.length === 0) {
+        if (statsState.progressChart) {
+            statsState.progressChart.destroy();
+            statsState.progressChart = null;
+        }
+        if (noData) noData.classList.remove('hidden');
+        return;
+    }
+    
+    if (noData) noData.classList.add('hidden');
+    
+    var labels = filtered.map(function(r) {
+        var d = typeof r.day === 'string' ? r.day.slice(0, 10) : '';
+        return d.substring(5); /* MM-DD */
+    });
+    
+    var data = filtered.map(function(r) {
+        return r.current_value || 0;
+    });
+    
+    if (statsState.progressChart) {
+        statsState.progressChart.destroy();
+    }
+    
+    statsState.progressChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'المهام المنجزة',
+                data: data,
+                borderColor: '#f97316',
+                backgroundColor: 'rgba(249, 115, 22, 0.1)',
+                tension: 0.3,
+                fill: true,
+                pointRadius: 3,
+                pointBackgroundColor: '#f97316'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { precision: 0 } },
+                x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } }
+            }
+        }
+    });
+}
+
+/* -- رسم أعمدة المواد -- */
+
+function renderSubjectsBarChart() {
+    var ctx = document.getElementById('subjectsBarChart');
+    if (!ctx) return;
+    
+    var subjects = appState.subjects || [];
+    var labels = [];
+    var data = [];
+    var colors = [];
+    
+    subjects.forEach(function(s) {
+        var total = 0, done = 0;
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+                sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+            });
+        } else if (s.items) {
+            s.items.forEach(function(it) { total++; if (it.checked) done++; });
+        }
+        if (total === 0) return;
+        
+        labels.push(displayName(s));
+        data.push(Math.round((done / total) * 100));
+        
+        var pct = (done / total) * 100;
+        if (pct >= 70) colors.push('#10b981');
+        else if (pct >= 40) colors.push('#f59e0b');
+        else colors.push('#ef4444');
+    });
+    
+    if (statsState.barChart) statsState.barChart.destroy();
+    
+    statsState.barChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'نسبة الإنجاز %',
+                data: data,
+                backgroundColor: colors,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, max: 100, ticks: { callback: function(v) { return v + '%'; } } },
+                x: { ticks: { maxRotation: 45, minRotation: 45, autoSkip: false } }
+            }
+        }
+    });
+}
+
+/* -- Heatmap -- */
+
+function renderActivityHeatmap() {
+    var container = document.getElementById('activityHeatmap');
+    if (!container) return;
+    
+    container.innerHTML = '';
+    
+    var recent = (CURRENT_STATS && CURRENT_STATS.recent) || [];
+    var map = {};
+    recent.forEach(function(r) {
+        var day = typeof r.day === 'string' ? r.day.slice(0, 10) : '';
+        map[day] = r;
+    });
+    
+    /* آخر 30 يوم */
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    for (var i = 29; i >= 0; i--) {
+        var d = new Date(today);
+        d.setDate(d.getDate() - i);
+        var dayStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        
+        var cell = document.createElement('div');
+        cell.className = 'aspect-square rounded-md flex items-center justify-center text-[9px] font-bold cursor-pointer transition-all hover:scale-110';
+        cell.title = dayStr;
+        
+        var r = map[dayStr];
+        var value = r ? (r.current_value || 0) : 0;
+        var goalMet = r && r.goal_met;
+        
+        if (goalMet) {
+            cell.className += ' bg-emerald-600 text-white';
+            cell.innerHTML = '<i class="fa-solid fa-check"></i>';
+        } else if (value >= 10) {
+            cell.className += ' bg-emerald-800 text-white';
+            cell.textContent = value;
+        } else if (value >= 5) {
+            cell.className += ' bg-emerald-600 text-white';
+            cell.textContent = value;
+        } else if (value >= 1) {
+            cell.className += ' bg-emerald-400 text-white';
+            cell.textContent = value;
+        } else {
+            cell.className += ' bg-slate-100 dark:bg-slate-700 text-slate-400';
+            cell.textContent = d.getDate();
+        }
+        
+        container.appendChild(cell);
+    }
+}
+
+/* -- KPIs -- */
+
+function renderStatsKPIs() {
+    var container = document.getElementById('statsKPIs');
+    if (!container) return;
+    
+    /* احسب متوسط الإنجاز اليومي */
+    var recent = (CURRENT_STATS && CURRENT_STATS.recent) || [];
+    var daysWithActivity = recent.filter(function(r) { return (r.current_value || 0) > 0; }).length;
+    var totalTasks = recent.reduce(function(sum, r) { return sum + (r.current_value || 0); }, 0);
+    var avgDaily = daysWithActivity > 0 ? Math.round(totalTasks / daysWithActivity) : 0;
+    
+    /* نسبة الأهداف المحققة */
+    var goalsMet = recent.filter(function(r) { return r.goal_met; }).length;
+    var goalRate = recent.length > 0 ? Math.round((goalsMet / recent.length) * 100) : 0;
+    
+    var kpis = [
+        { label: 'معدل يومي', value: avgDaily, icon: 'fa-chart-line', color: 'brand' },
+        { label: 'أطول Streak', value: (CURRENT_STATS && CURRENT_STATS.longestStreak) || 0, icon: 'fa-medal', color: 'yellow' },
+        { label: 'نقاطك', value: (CURRENT_STATS && CURRENT_STATS.points) || 0, icon: 'fa-star', color: 'amber' },
+        { label: 'أهداف محققة', value: goalRate + '%', icon: 'fa-bullseye', color: 'emerald' }
+    ];
+    
+    container.innerHTML = '';
+    kpis.forEach(function(kpi) {
+        var div = document.createElement('div');
+        div.className = 'bg-slate-50 dark:bg-slate-700/40 rounded-xl p-3 border border-slate-200 dark:border-slate-600';
+        div.innerHTML = 
+            '<div class="flex items-center gap-2 mb-1">' +
+                '<i class="fa-solid ' + kpi.icon + ' text-' + kpi.color + '-500 text-xs"></i>' +
+                '<p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">' + kpi.label + '</p>' +
+            '</div>' +
+            '<p class="text-xl font-black text-slate-900 dark:text-white">' + kpi.value + '</p>';
+        container.appendChild(div);
+    });
+}
+
+/* -- دمج مع switchTab -- */
+
+var _origSwitchTabForStats = switchTab;
+switchTab = function(tab) {
+    _origSwitchTabForStats(tab);
+    if (tab === 'stats') {
+        setTimeout(renderAdvancedStats, 100);
+    }
+};
+    /* ============================================================
+   وضع الامتحان (Exam Mode)
+   ============================================================ */
+
+var examModeState = {
+    active: false,
+    startTime: null,
+    timerInterval: null,
+    clockInterval: null,
+    statsInterval: null
+};
+
+var EXAM_MODE_MOTIVATIONS = [
+    "التركيز العميق هو مفتاح النجاح 🔑",
+    "أنت أقوى من المشتتات 💪",
+    "25 دقيقة تركيز = ساعة من العمل العادي ⚡",
+    "عقلك قادر على أكثر مما تتصور 🧠",
+    "النجاح يبدأ من هنا 🚀",
+    "لا تفكر في النتيجة — فكّر في الخطوة القادمة 👣",
+    "الاستمرارية أهم من الكمال ✨",
+    "كل دقيقة تركيز تقربك من هدفك 🎯"
+];
+
+function enterExamMode() {
+    /* اطلب الوضع الكامل */
+    try {
+        var el = document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+        else if (el.msRequestFullscreen) el.msRequestFullscreen();
+    } catch (e) {}
+    
+    examModeState.active = true;
+    examModeState.startTime = Date.now();
+    
+    document.getElementById('examModeScreen').classList.remove('hidden');
+    document.getElementById('examModeScreen').classList.add('flex');
+    
+    /* ابدأ المؤقتات */
+    updateExamModeClock();
+    updateExamModeStats();
+    updateExamModeMotivation();
+    
+    examModeState.timerInterval = setInterval(updateExamModeTimer, 1000);
+    examModeState.clockInterval = setInterval(updateExamModeClock, 1000);
+    examModeState.statsInterval = setInterval(updateExamModeStats, 30000);
+    
+    /* منع الإغلاق */
+    window.addEventListener('beforeunload', examModeBeforeUnload);
+    
+    showToast('🎯 وضع الامتحان مُفعّل');
+}
+
+function tryExitExamMode() {
+    /* عرض الوقت المنقضي */
+    var elapsed = Math.floor((Date.now() - examModeState.startTime) / 1000);
+    var h = Math.floor(elapsed / 3600);
+    var m = Math.floor((elapsed % 3600) / 60);
+    var s = elapsed % 60;
+    var timeStr = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    
+    document.getElementById('examModeElapsed').textContent = timeStr;
+    document.getElementById('examModeExitConfirm').classList.remove('hidden');
+}
+
+function exitExamMode() {
+    examModeState.active = false;
+    
+    /* أوقف المؤقتات */
+    clearInterval(examModeState.timerInterval);
+    clearInterval(examModeState.clockInterval);
+    clearInterval(examModeState.statsInterval);
+    
+    document.getElementById('examModeExitConfirm').classList.add('hidden');
+    document.getElementById('examModeScreen').classList.add('hidden');
+    document.getElementById('examModeScreen').classList.remove('flex');
+    
+    /* اخرج من Fullscreen */
+    try {
+        if (document.fullscreenElement) document.exitFullscreen();
+    } catch (e) {}
+    
+    /* أزل منع الإغلاق */
+    window.removeEventListener('beforeunload', examModeBeforeUnload);
+    
+    var elapsed = Math.floor((Date.now() - examModeState.startTime) / 1000);
+    var mins = Math.floor(elapsed / 60);
+    showToast('👋 خرجت من وضع الامتحان بعد ' + mins + ' دقيقة');
+}
+
+function cancelExitExamMode() {
+    document.getElementById('examModeExitConfirm').classList.add('hidden');
+    showToast('✓ استمر في التركيز!');
+}
+
+function examModeBeforeUnload(e) {
+    e.preventDefault();
+    e.returnValue = 'هل تريد الخروج من وضع الامتحان؟';
+    return e.returnValue;
+}
+
+function updateExamModeTimer() {
+    var elapsed = Math.floor((Date.now() - examModeState.startTime) / 1000);
+    var h = Math.floor(elapsed / 3600);
+    var m = Math.floor((elapsed % 3600) / 60);
+    var s = elapsed % 60;
+    document.getElementById('examModeTimer').textContent = 
+        String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function updateExamModeClock() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0');
+    var mm = String(now.getMinutes()).padStart(2, '0');
+    document.getElementById('examModeClock').textContent = hh + ':' + mm;
+}
+
+function updateExamModeStats() {
+    /* عدد المواد */
+    document.getElementById('examModeSubjects').textContent = appState.subjects ? appState.subjects.length : 0;
+   
+    /* الأوراق غير المكتملة */
+    var pending = 0;
+    (appState.subjects || []).forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+                sec.items.forEach(function(it) { if (!it.checked) pending++; });
+            });
+        } else if (s.items) {
+            s.items.forEach(function(it) { if (!it.checked) pending++; });
+        }
+    });
+    document.getElementById('examModePending').textContent = pending;
+    
+    /* النقاط */
+    document.getElementById('examModePoints').textContent = (CURRENT_STATS && CURRENT_STATS.points) || 0;
+}
+
+function updateExamModeMotivation() {
+    var idx = Math.floor(Math.random() * EXAM_MODE_MOTIVATIONS.length);
+    document.getElementById('examModeMotivation').textContent = '"' + EXAM_MODE_MOTIVATIONS[idx] + '"';
+    
+    /* تغيير الرسالة كل 5 دقائق */
+    setInterval(function() {
+        if (!examModeState.active) return;
+        var i = Math.floor(Math.random() * EXAM_MODE_MOTIVATIONS.length);
+        var el = document.getElementById('examModeMotivation');
+        if (el) el.textContent = '"' + EXAM_MODE_MOTIVATIONS[i] + '"';
+    }, 300000);
+}
+
+/* فتح من داخل التطبيق */
+function openFocusModalFromExamMode() {
+    tryExitExamMode();
+    setTimeout(function() {
+        if (typeof openFocusModal === 'function') openFocusModal();
+    }, 300);
+}
+    /* ============================================================
+   نظام الإشعارات (Notifications)
+   ============================================================ */
+
+var NOTIF_DEFAULTS = {
+    enabled: false,
+    dailyEnabled: true,
+    dailyTime: '18:00',
+    examEnabled: true,
+    goalEnabled: true,
+    lastDailySent: null,
+    lastExamSent: {},
+    lastGoalSent: null
+};
+
+var notifState = {
+    timers: {}
+};
+
+/* -- فتح/إغلاق النافذة -- */
+
+function openNotificationsModal() {
+    if (!appState.notifications) {
+        appState.notifications = { ...NOTIF_DEFAULTS };
+    }
+    
+    var n = appState.notifications;
+    
+    document.getElementById('notifEnabledToggle').checked = !!n.enabled;
+    document.getElementById('notifDailyToggle').checked = n.dailyEnabled !== false;
+    document.getElementById('notifDailyTime').value = n.dailyTime || '18:00';
+    document.getElementById('notifExamToggle').checked = n.examEnabled !== false;
+    document.getElementById('notifGoalToggle').checked = n.goalEnabled !== false;
+    
+    var options = document.getElementById('notifOptions');
+    if (n.enabled) options.classList.remove('hidden');
+    else options.classList.add('hidden');
+    
+    /* افحص حالة الإذن */
+    if ('Notification' in window && Notification.permission === 'denied') {
+        document.getElementById('notifDeniedNotice').classList.remove('hidden');
+    } else {
+        document.getElementById('notifDeniedNotice').classList.add('hidden');
+    }
+    
+    document.getElementById('notificationsModal').classList.remove('hidden');
+}
+
+function closeNotificationsModal() {
+    document.getElementById('notificationsModal').classList.add('hidden');
+    saveState();
+}
+
+/* -- تفعيل/تعطيل -- */
+
+function toggleNotificationsEnabled(enabled) {
+    if (!('Notification' in window)) {
+        showToast('❌ متصفحك لا يدعم الإشعارات');
+        document.getElementById('notifEnabledToggle').checked = false;
+        return;
+    }
+    
+    if (enabled) {
+        if (Notification.permission === 'granted') {
+            if (!appState.notifications) appState.notifications = { ...NOTIF_DEFAULTS };
+            appState.notifications.enabled = true;
+            document.getElementById('notifOptions').classList.remove('hidden');
+            scheduleNotifications();
+            saveState();
+            showToast('✓ تم تفعيل الإشعارات');
+        } else {
+            Notification.requestPermission().then(function(permission) {
+                if (permission === 'granted') {
+                    if (!appState.notifications) appState.notifications = { ...NOTIF_DEFAULTS };
+                    appState.notifications.enabled = true;
+                    document.getElementById('notifOptions').classList.remove('hidden');
+                    scheduleNotifications();
+                    saveState();
+                    showToast('✓ تم تفعيل الإشعارات');
+                } else {
+                    document.getElementById('notifEnabledToggle').checked = false;
+                    showToast('❌ لم تسمح بالإشعارات');
+                }
+            });
+        }
+    } else {
+        if (!appState.notifications) appState.notifications = { ...NOTIF_DEFAULTS };
+        appState.notifications.enabled = false;
+        document.getElementById('notifOptions').classList.add('hidden');
+        stopAllNotifTimers();
+        saveState();
+    }
+}
+
+function toggleNotifOption(option, value) {
+    if (!appState.notifications) appState.notifications = { ...NOTIF_DEFAULTS };
+    if (option === 'daily') appState.notifications.dailyEnabled = value;
+    if (option === 'exam') appState.notifications.examEnabled = value;
+    if (option === 'goal') appState.notifications.goalEnabled = value;
+    scheduleNotifications();
+    saveState();
+}
+
+function updateNotifTime(time) {
+    if (!appState.notifications) appState.notifications = { ...NOTIF_DEFAULTS };
+    appState.notifications.dailyTime = time;
+    scheduleNotifications();
+    saveState();
+}
+
+/* -- عرض الإشعار -- */
+
+function showNotification(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!appState.notifications || !appState.notifications.enabled) return;
+    
+    try {
+        var notif = new Notification(title, {
+            body: body,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag: tag || 'study-portal'
+        });
+        
+        notif.onclick = function() {
+            window.focus();
+            notif.close();
+        };
+        
+        setTimeout(function() { notif.close(); }, 10000);
+    } catch (e) {
+        console.error('Notification error:', e);
+    }
+}
+
+/* -- جدولة الإشعارات -- */
+
+function scheduleNotifications() {
+    stopAllNotifTimers();
+    
+    if (!appState.notifications || !appState.notifications.enabled) return;
+    
+    /* 1. تذكير يومي — يفحص كل دقيقة */
+    notifState.timers.daily = setInterval(checkDailyNotification, 60000);
+    checkDailyNotification();
+    
+    /* 2. تذكير امتحان — يفحص كل ساعة */
+    notifState.timers.exam = setInterval(checkExamNotifications, 3600000);
+    checkExamNotifications();
+    
+    /* 3. تحذير الهدف — يفحص كل 30 دقيقة */
+    notifState.timers.goal = setInterval(checkGoalNotification, 1800000);
+    checkGoalNotification();
+}
+
+function stopAllNotifTimers() {
+    Object.keys(notifState.timers).forEach(function(key) {
+        clearInterval(notifState.timers[key]);
+    });
+    notifState.timers = {};
+}
+
+/* -- فحوصات -- */
+
+function checkDailyNotification() {
+    var n = appState.notifications;
+    if (!n || !n.enabled || !n.dailyEnabled) return;
+    
+    var now = new Date();
+    var todayStr = now.toDateString();
+    
+    /* تجنّب التكرار */
+    if (n.lastDailySent === todayStr) return;
+    
+    var currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    var targetTime = n.dailyTime || '18:00';
+    
+    /* هل حان الوقت؟ */
+    if (currentTime >= targetTime) {
+        /* احسب عدد الأوراق */
+        var total = 0, done = 0;
+        appState.subjects.forEach(function(s) {
+            if (s.sections) {
+                s.sections.forEach(function(sec) {
+                    sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+                });
+            } else if (s.items) {
+                s.items.forEach(function(it) { total++; if (it.checked) done++; });
+            }
+        });
+        var remaining = total - done;
+        
+        if (remaining > 0) {
+            showNotification(
+                '📚 وقت المراجعة!',
+                'لديك ' + remaining + ' ورقة لم تراجعها. ابدأ الآن!',
+                'daily-reminder'
+            );
+        }
+        
+        n.lastDailySent = todayStr;
+        saveState();
+    }
+}
+
+function checkExamNotifications() {
+    var n = appState.notifications;
+    if (!n || !n.enabled || !n.examEnabled) return;
+    
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    if (!n.lastExamSent) n.lastExamSent = {};
+    
+    appState.subjects.forEach(function(sub) {
+        if (!sub.examDate) return;
+        
+        var examDate = new Date(sub.examDate);
+        examDate.setHours(0, 0, 0, 0);
+        var diff = Math.ceil((examDate - today) / 86400000);
+        
+        /* قبل 3 أيام بالضبط */
+        if (diff === 3) {
+            var examKey = sub.id + '_' + sub.examDate;
+            if (n.lastExamSent[examKey]) return;
+            
+            showNotification(
+                '⚠️ امتحان قريب',
+                'بقي 3 أيام على امتحان ' + displayName(sub) + '. هل راجعت كل الأوراق؟',
+                'exam-' + sub.id
+            );
+            
+            n.lastExamSent[examKey] = Date.now();
+        }
+    });
+    
+    saveState();
+}
+
+function checkGoalNotification() {
+    var n = appState.notifications;
+    if (!n || !n.enabled || !n.goalEnabled) return;
+    
+    var now = new Date();
+    var todayStr = now.toDateString();
+    
+    /* تجنّب التكرار */
+    if (n.lastGoalSent === todayStr) return;
+    
+    /* بعد 20:00 */
+    if (now.getHours() < 20) return;
+    
+    /* هل هناك هدف؟ */
+    var progress = CURRENT_STATS.todayProgress;
+    if (!progress) return;
+    
+    /* لم يتحقق؟ */
+    if (progress.goal_met) return;
+    
+    var remaining = (progress.goal_value || 0) - (progress.current_value || 0);
+    if (remaining <= 0) return;
+    
+    showNotification(
+        '🔥 هدفك اليومي لم يتحقق!',
+        'بقي ' + remaining + ' مهمة. لا تكسر الـ Streak!',
+        'goal-reminder'
+    );
+    
+    n.lastGoalSent = todayStr;
+    saveState();
+}
+
+/* -- زر الاختبار -- */
+
+function testNotification() {
+    if (!('Notification' in window)) {
+        showToast('❌ متصفحك لا يدعم الإشعارات');
+        return;
+    }
+    
+    if (Notification.permission === 'denied') {
+        showToast('❌ أنت رفضت الإشعارات — افتح إعدادات المتصفح');
+        return;
+    }
+    
+    if (Notification.permission === 'granted') {
+        showNotification(
+            '🔔 اختبار ناجح',
+            'الإشعارات تعمل بشكل صحيح! 🎉',
+            'test-' + Date.now()  /* tag فريد لتجنب الاستبدال */
+        );
+        showToast('✓ تم إرسال الإشعار');
+        return;
+    }
+    
+    /* طلب الإذن */
+    Notification.requestPermission().then(function(permission) {
+        if (permission === 'granted') {
+            setTimeout(function() {
+                showNotification(
+                    '🔔 اختبار ناجح',
+                    'الإشعارات تعمل بشكل صحيح! 🎉',
+                    'test-' + Date.now()
+                );
+                showToast('✓ تم تفعيل الإشعارات');
+            }, 500);
+        } else {
+            showToast('❌ لم تسمح بالإشعارات');
+        }
+    });
+}
+
+/* -- دمج مع enterUserApp -- */
+
+var _origEnterUserAppForNotif = enterUserApp;
+enterUserApp = function() {
+    _origEnterUserAppForNotif();
+    
+    setTimeout(function() {
+        if (appState.notifications && appState.notifications.enabled) {
+            scheduleNotifications();
+        }
+    }, 2000);
+};
+/* ============================================================
+   الجزء 36: القائمة المنسدلة للهاتف (نسخة موحدة ومصلحة)
+   ============================================================ */
+
+function toggleMobileMenu() {
+    var menu = document.getElementById('mobileMenu');
+    if (!menu) {
+        console.error('❌ mobileMenu غير موجود');
+        return;
+    }
+    
+    if (menu.classList.contains('hidden')) {
+        /* فتح القائمة */
+        menu.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        console.log('✓ فتح القائمة');
+    } else {
+        /* إغلاق القائمة */
+        menu.classList.add('hidden');
+        document.body.style.overflow = '';
+        console.log('✓ إغلاق القائمة');
+    }
+}
+
+function closeMobileMenu() {
+    var menu = document.getElementById('mobileMenu');
+    if (menu) menu.classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+/* إغلاق القائمة عند النقر خارجها */
+document.addEventListener('click', function(e) {
+    var menu = document.getElementById('mobileMenu');
+    var btn = document.getElementById('mobileMenuBtn');
+    
+    if (!menu || menu.classList.contains('hidden')) return;
+    if (menu.contains(e.target)) return;
+    if (btn && btn.contains(e.target)) return;
+    
+    closeMobileMenu();
+});
+
+/* إغلاق القائمة بمفتاح Escape */
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeMobileMenu();
+});
+/* إغلاق نوافذ الجولة بمفتاح Escape */
+document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Escape') return;
+    
+    /* أولوية 1: الإضافة السريعة */
+    if (typeof quickAddState !== 'undefined' && quickAddState.active) {
+        cancelQuickAdd();
+        return;
+    }
+    
+    /* أولوية 2: نوافذ الجولة */
+    var skipConfirm = document.getElementById('tutorialSkipConfirm');
+    var resetDialog = document.getElementById('tutorialResetDialog');
+    
+    if (skipConfirm && !skipConfirm.classList.contains('hidden')) {
+        cancelSkipTutorial();
+    } else if (resetDialog && !resetDialog.classList.contains('hidden')) {
+        closeResetTutorialDialog();
+    }
+});
+/* ============================================================
+   ربط زر القائمة (احتياطي)
+   ============================================================ */
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(function() {
+        var btn = document.getElementById('mobileMenuBtn');
+        if (btn) {
+            /* أزل onclick القديم وأضف مستمع جديد */
+            btn.onclick = null;
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('🖱️ تم النقر على زر القائمة');
+                toggleMobileMenu();
+            });
+            console.log('✓ تم ربط زر القائمة');
+        } else {
+            console.error('❌ لم يتم العثور على mobileMenuBtn');
+        }
+    }, 1500);
+});
+/* ============================================================
+   حفظ واسترجاع الوضع الليلي من السيرفر
+   ============================================================ */
+
+/* تعديل toggleDarkMode لحفظها على السيرفر */
+var _originalToggleDarkMode = toggleDarkMode;
+toggleDarkMode = function() {
+    _originalToggleDarkMode();
+    /* احفظ على السيرفر */
+    if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) {
+        saveState();
+    }
+    /* احفظ في localStorage كنسخة احتياطية */
+    try {
+        localStorage.setItem('darkMode', appState.darkMode ? '1' : '0');
+    } catch(e) {}
+};
+
+/* استرجاع الوضع الليلي عند التحميل */
+window.addEventListener('DOMContentLoaded', function() {
+    try {
+        var saved = localStorage.getItem('darkMode');
+        if (saved === '1' && !appState.darkMode) {
+            appState.darkMode = true;
+            applyTheme();
+        }
+    } catch(e) {}
+    
+    /* أغلق القائمة عند النقر خارجها */
+    document.addEventListener('click', function(e) {
+        var menu = document.getElementById('mobileMenu');
+        var toggle = document.getElementById('mobileMenuToggle');
+        if (!menu || menu.classList.contains('hidden')) return;
+        if (menu.contains(e.target)) return;
+        if (toggle && toggle.contains(e.target)) return;
+        closeMobileMenu();
+    });
+});
+
+/* ربط الأزرار داخل القائمة */
+var _originalEnterUserAppForMenu = enterUserApp;
+enterUserApp = function() {
+    _originalEnterUserAppForMenu();
+    /* أعد ملء القائمة */
+    setTimeout(refreshMobileMenu, 100);
+};
+
+function refreshMobileMenu() {
+    /* حدّث محتوى القائمة المنسدلة إذا كانت موجودة */
+    var menu = document.getElementById('mobileMenu');
+    if (!menu) return;
+    
+    /* يمكن إضافة محتوى ديناميكي هنا إذا لزم الأمر */
+}
+
+
+
+/* ============================================================
+   تسجيل Service Worker (PWA)
+   ============================================================ */
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register('/service-worker.js')
+            .then(function(registration) {
+                console.log('✓ Service Worker registered:', registration.scope);
+            })
+            .catch(function(err) {
+                console.log('✗ Service Worker registration failed:', err);
+            });
+    });
+}
+/* ============================================================
+   🏅 نظام الشارات (Badges) — النسخة الكاملة
+   ============================================================ */
+
+/* قائمة كل الشارات (44 شارة) */
+var BADGES_LIST = [
+    /* ════════ المهام الأساسية ════════ */
+    { id: 'first_task', name: 'البداية', desc: 'أنجز أول مهمة', icon: 'fa-seedling', color: 'linear-gradient(135deg, #22c55e, #16a34a)', metric: 'papers', target: 1 },
+    { id: 'first_paper', name: 'أول ورقة', desc: 'أنهِ ورقة واحدة', icon: 'fa-file-lines', color: 'linear-gradient(135deg, #06b6d4, #0891b2)', metric: 'papers', target: 1 },
+    
+    /* ════════ الأوراق ════════ */
+    { id: 'papers_10', name: 'عشرة', desc: 'أنجز 10 أوراق', icon: 'fa-layer-group', color: 'linear-gradient(135deg, #3b82f6, #2563eb)', metric: 'papers', target: 10 },
+    { id: 'papers_50', name: 'خمسون', desc: 'أنجز 50 ورقة', icon: 'fa-book', color: 'linear-gradient(135deg, #8b5cf6, #7c3aed)', metric: 'papers', target: 50 },
+    { id: 'papers_100', name: 'مئة', desc: 'أنجز 100 ورقة', icon: 'fa-book-open', color: 'linear-gradient(135deg, #ec4899, #db2777)', metric: 'papers', target: 100 },
+    { id: 'papers_500', name: 'خمسمئة', desc: 'أنجز 500 ورقة', icon: 'fa-crown', color: 'linear-gradient(135deg, #f59e0b, #d97706)', metric: 'papers', target: 500 },
+    { id: 'papers_1000', name: 'ألف ورقة', desc: 'أنجز 1000 ورقة', icon: 'fa-gem', color: 'linear-gradient(135deg, #facc15, #eab308)', metric: 'papers', target: 1000 },
+    
+    /* ════════ Streak ════════ */
+    { id: 'streak_3', name: '3 أيام', desc: 'حافظ على Streak لـ 3 أيام', icon: 'fa-fire', color: 'linear-gradient(135deg, #f97316, #ea580c)', metric: 'streak', target: 3 },
+    { id: 'streak_7', name: 'أسبوع', desc: 'حافظ على Streak لأسبوع', icon: 'fa-fire-flame-curved', color: 'linear-gradient(135deg, #ef4444, #dc2626)', metric: 'streak', target: 7 },
+    { id: 'streak_14', name: 'أسبوعان', desc: 'حافظ على Streak لأسبوعين', icon: 'fa-bolt', color: 'linear-gradient(135deg, #f43f5e, #e11d48)', metric: 'streak', target: 14 },
+    { id: 'streak_30', name: 'شهر', desc: 'حافظ على Streak لشهر', icon: 'fa-fire-flame-simple', color: 'linear-gradient(135deg, #dc2626, #991b1b)', metric: 'streak', target: 30 },
+    { id: 'streak_60', name: 'شهران', desc: 'حافظ على Streak لشهرين', icon: 'fa-meteor', color: 'linear-gradient(135deg, #b91c1c, #7f1d1d)', metric: 'streak', target: 60 },
+    { id: 'streak_100', name: 'مئة يوم', desc: 'حافظ على Streak 100 يوم', icon: 'fa-dragon', color: 'linear-gradient(135deg, #7c3aed, #4c1d95)', metric: 'streak', target: 100 },
+    { id: 'streak_365', name: 'سنة كاملة', desc: 'حافظ على Streak لسنة', icon: 'fa-infinity', color: 'linear-gradient(135deg, #1e293b, #0f172a)', metric: 'streak', target: 365 },
+    
+    /* ════════ النقاط ════════ */
+    { id: 'points_100', name: '100 نقطة', desc: 'اجمع 100 نقطة', icon: 'fa-star-half-stroke', color: 'linear-gradient(135deg, #fde047, #facc15)', metric: 'points', target: 100 },
+    { id: 'points_1000', name: '1000 نقطة', desc: 'اجمع 1000 نقطة', icon: 'fa-star', color: 'linear-gradient(135deg, #fbbf24, #f59e0b)', metric: 'points', target: 1000 },
+    { id: 'points_5000', name: '5000 نقطة', desc: 'اجمع 5000 نقطة', icon: 'fa-star-of-life', color: 'linear-gradient(135deg, #f59e0b, #d97706)', metric: 'points', target: 5000 },
+    { id: 'points_10000', name: '10000 نقطة', desc: 'اجمع 10000 نقطة', icon: 'fa-sun', color: 'linear-gradient(135deg, #ea580c, #c2410c)', metric: 'points', target: 10000 },
+    
+    /* ════════ جلسات التركيز ════════ */
+    { id: 'focus_first', name: 'أول جلسة', desc: 'أكمل أول جلسة تركيز', icon: 'fa-play-circle', color: 'linear-gradient(135deg, #14b8a6, #0d9488)', metric: 'focus', target: 1 },
+    { id: 'focus_10', name: '10 جلسات', desc: 'أكمل 10 جلسات تركيز', icon: 'fa-hourglass-half', color: 'linear-gradient(135deg, #14b8a6, #0d9488)', metric: 'focus', target: 10 },
+    { id: 'focus_50', name: '50 جلسة', desc: 'أكمل 50 جلسة تركيز', icon: 'fa-hourglass-end', color: 'linear-gradient(135deg, #0891b2, #155e75)', metric: 'focus', target: 50 },
+    { id: 'focus_100', name: '100 جلسة', desc: 'أكمل 100 جلسة تركيز', icon: 'fa-clock', color: 'linear-gradient(135deg, #0e7490, #164e63)', metric: 'focus', target: 100 },
+    
+    /* ════════ الأيام الكاملة ════════ */
+    { id: 'perfect_day', name: 'يوم كامل', desc: 'حقق هدف يوم كامل', icon: 'fa-bullseye', color: 'linear-gradient(135deg, #10b981, #059669)', metric: 'perfectDays', target: 1 },
+    { id: 'perfect_week', name: 'أسبوع كامل', desc: 'حقق هدف 7 أيام', icon: 'fa-calendar-check', color: 'linear-gradient(135deg, #059669, #065f46)', metric: 'perfectDays', target: 7 },
+    { id: 'perfect_month', name: 'شهر كامل', desc: 'حقق هدف 30 يوم', icon: 'fa-medal', color: 'linear-gradient(135deg, #6366f1, #4f46e5)', metric: 'perfectDays', target: 30 },
+    { id: 'perfect_100', name: '100 يوم كامل', desc: 'حقق هدف 100 يوم', icon: 'fa-shield-halved', color: 'linear-gradient(135deg, #4f46e5, #3730a3)', metric: 'perfectDays', target: 100 },
+    
+    /* ════════ الواجبات ════════ */
+    { id: 'hw_first', name: 'أول واجب', desc: 'أنجز أول واجب', icon: 'fa-check', color: 'linear-gradient(135deg, #84cc16, #65a30d)', metric: 'homework', target: 1 },
+    { id: 'hw_10', name: '10 واجبات', desc: 'أنجز 10 واجبات', icon: 'fa-clipboard-check', color: 'linear-gradient(135deg, #84cc16, #4d7c0f)', metric: 'homework', target: 10 },
+    { id: 'hw_50', name: '50 واجب', desc: 'أنجز 50 واجب', icon: 'fa-clipboard-list', color: 'linear-gradient(135deg, #65a30d, #3f6212)', metric: 'homework', target: 50 },
+    { id: 'hw_100', name: '100 واجب', desc: 'أنجز 100 واجب', icon: 'fa-award', color: 'linear-gradient(135deg, #4d7c0f, #365314)', metric: 'homework', target: 100 },
+    
+    /* ════════ السلاسل ════════ */
+    { id: 'series_first', name: 'أول سلسلة', desc: 'أكمل أول سلسلة', icon: 'fa-pen-ruler', color: 'linear-gradient(135deg, #10b981, #14b8a6)', metric: 'series', target: 1 },
+    { id: 'series_10', name: '10 سلاسل', desc: 'أكمل 10 سلاسل', icon: 'fa-list-ol', color: 'linear-gradient(135deg, #059669, #0d9488)', metric: 'series', target: 10 },
+    { id: 'series_50', name: '50 سلسلة', desc: 'أكمل 50 سلسلة', icon: 'fa-layer-group', color: 'linear-gradient(135deg, #047857, #115e59)', metric: 'series', target: 50 },
+    
+    /* ════════ الملاحظات ════════ */
+    { id: 'notes_10', name: '10 ملاحظات', desc: 'أضف 10 ملاحظات', icon: 'fa-note-sticky', color: 'linear-gradient(135deg, #f59e0b, #ea580c)', metric: 'notes', target: 10 },
+    { id: 'notes_50', name: '50 ملاحظة', desc: 'أضف 50 ملاحظة', icon: 'fa-pen-fancy', color: 'linear-gradient(135deg, #d97706, #c2410c)', metric: 'notes', target: 50 },
+    
+    /* ════════ النتائج ════════ */
+    { id: 'results_first', name: 'أول نتيجة', desc: 'سجّل أول نتيجة', icon: 'fa-pen-to-square', color: 'linear-gradient(135deg, #0891b2, #06b6d4)', metric: 'results', target: 1 },
+    { id: 'results_10', name: '10 نتائج', desc: 'سجّل 10 نتائج', icon: 'fa-list', color: 'linear-gradient(135deg, #0e7490, #0891b2)', metric: 'results', target: 10 },
+    { id: 'results_50', name: '50 نتيجة', desc: 'سجّل 50 نتيجة', icon: 'fa-graduation-cap', color: 'linear-gradient(135deg, #155e75, #0e7490)', metric: 'results', target: 50 },
+    { id: 'avg_14', name: 'معدل 14', desc: 'حقق معدل 14/20', icon: 'fa-arrow-trend-up', color: 'linear-gradient(135deg, #22c55e, #16a34a)', metric: 'average', target: 14 },
+    { id: 'avg_16', name: 'معدل 16', desc: 'حقق معدل 16/20', icon: 'fa-chart-line', color: 'linear-gradient(135deg, #10b981, #059669)', metric: 'average', target: 16 },
+    { id: 'avg_18', name: 'معدل 18', desc: 'حقق معدل 18/20 — امتياز!', icon: 'fa-crown', color: 'linear-gradient(135deg, #fbbf24, #f59e0b)', metric: 'average', target: 18 },
+    { id: 'perfect_score', name: 'علامة كاملة', desc: 'احصل على 20/20 في امتحان', icon: 'fa-trophy', color: 'linear-gradient(135deg, #f59e0b, #d97706)', metric: 'perfectScore', target: 1 },
+    { id: 'subjects_10_results', name: 'متعدد النجاحات', desc: 'سجّل نتائج في 10 مواد', icon: 'fa-book-atlas', color: 'linear-gradient(135deg, #6366f1, #4f46e5)', metric: 'resultSubjects', target: 10 },
+    
+    /* ════════ دروس خصوصية ════════ */
+    { id: 'tutoring_first', name: 'أول درس', desc: 'أضف أول درس خصوصي', icon: 'fa-chalkboard-user', color: 'linear-gradient(135deg, #ec4899, #db2777)', metric: 'tutoring', target: 1 },
+    { id: 'tutoring_10_items', name: '10 تمارين', desc: 'أنجز 10 تمارين تدارك', icon: 'fa-list-check', color: 'linear-gradient(135deg, #db2777, #be185d)', metric: 'tutoringItems', target: 10 }
+];
+
+/* حالة الشارات الحالية */
+var badgesState = {
+    unlocked: {},       /* badge_id → unlocked_at */
+    loaded: false
+};
+
+/* فتح / إغلاق النافذة */
+function openBadgesModal() {
+    document.getElementById('badgesModal').classList.remove('hidden');
+    loadBadges();
+}
+function closeBadgesModal() {
+    document.getElementById('badgesModal').classList.add('hidden');
+}
+
+/* تحميل الشارات من السيرفر */
+function loadBadges() {
+    fetch('/api/badges', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (!data || !data.ok) return;
+            badgesState.unlocked = {};
+            (data.badges || []).forEach(function(b) {
+                badgesState.unlocked[b.badge_id] = b.unlocked_at;
+            });
+            badgesState.loaded = true;
+            renderBadges();
+            updateBadgesCounters();
+            if (data.newlyUnlocked && data.newlyUnlocked.length > 0) {
+                showBadgeUnlockToast(data.newlyUnlocked);
+            }
+        })
+        .catch(function(err) { console.error('Load badges error:', err); });
+}
+
+/* عرض الشارات (مع Progress Ring) */
+function renderBadges() {
+    var grid = document.getElementById('badgesGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    
+    BADGES_LIST.forEach(function(badge) {
+        var isUnlocked = !!badgesState.unlocked[badge.id];
+        var card = document.createElement('div');
+        card.className = 'badge-card ' + (isUnlocked ? 'unlocked' : 'locked');
+        
+        /* احسب التقدم */
+        var current = getBadgeCurrentValue(badge.metric);
+        var target = badge.target || 1;
+        var progress = Math.min(100, Math.round((current / target) * 100));
+        if (isUnlocked) progress = 100;
+        
+        /* دائرة SVG */
+        var radius = 30;
+        var circumference = 2 * Math.PI * radius;
+        var offset = circumference * (1 - progress / 100);
+        
+        var html = '';
+        html += '<div class="badge-ring-wrapper">';
+        html += '<svg class="badge-ring-svg" viewBox="0 0 72 72">';
+        html += '<circle class="badge-ring-bg" cx="36" cy="36" r="' + radius + '"></circle>';
+        html += '<circle class="badge-ring-fill" cx="36" cy="36" r="' + radius + '" ';
+        html += 'stroke-dasharray="' + circumference.toFixed(2) + '" ';
+        html += 'stroke-dashoffset="' + offset.toFixed(2) + '" ';
+        if (isUnlocked) html += 'style="stroke: #22c55e;"';
+        html += '></circle>';
+        html += '</svg>';
+        html += '<div class="badge-ring-inner" style="' + (isUnlocked ? 'background:' + badge.color + ';' : '') + '">';
+        html += '<i class="fa-solid ' + badge.icon + '"></i>';
+        html += '</div>';
+        if (!isUnlocked && target > 1) {
+            html += '<div class="badge-progress-text">' + current + '/' + target + '</div>';
+        } else if (isUnlocked) {
+            html += '<div class="badge-progress-text" style="background: #22c55e;">✓</div>';
+        }
+        html += '</div>';
+        html += '<p class="badge-name">' + badge.name + '</p>';
+        html += '<p class="badge-desc">' + badge.desc + '</p>';
+        
+        card.innerHTML = html;
+        grid.appendChild(card);
+    });
+    
+    var unlockedCount = Object.keys(badgesState.unlocked).length;
+    var totalCount = BADGES_LIST.length;
+    var pct = totalCount > 0 ? Math.round((unlockedCount / totalCount) * 100) : 0;
+    var el;
+    el = document.getElementById('badgesUnlockedCount'); if (el) el.textContent = unlockedCount;
+    el = document.getElementById('badgesTotalCount'); if (el) el.textContent = totalCount;
+    el = document.getElementById('badgesProgressBar'); if (el) el.style.width = pct + '%';
+    var subtitle = document.getElementById('badgesSubtitle');
+    if (subtitle) {
+        subtitle.textContent = (unlockedCount === totalCount)
+            ? '🏆 ما شاء الله! جمعت كل الشارات!'
+            : 'جمعت ' + unlockedCount + ' من ' + totalCount + ' شارة';
+    }
+}
+
+/* تحديث العدادات */
+function updateBadgesCounters() {
+    var count = Object.keys(badgesState.unlocked).length;
+    var total = BADGES_LIST.length;
+    var el;
+    el = document.getElementById('badgesCountHeader'); if (el) el.textContent = count;
+    el = document.getElementById('mobileBadgesCount'); if (el) el.textContent = count;
+    el = document.getElementById('progressBadgesCount'); if (el) el.textContent = count + '/' + total;
+}
+
+/* إشعار فتح شارة جديدة */
+function showBadgeUnlockToast(badgeIds) {
+    badgeIds.forEach(function(badgeId, index) {
+        var badge = BADGES_LIST.find(function(b) { return b.id === badgeId; });
+        if (!badge) return;
+        setTimeout(function() {
+            var toast = document.createElement('div');
+            toast.className = 'badge-unlock-toast fixed top-4 left-1/2 -translate-x-1/2 z-[500] flex items-center gap-3 px-4 py-3 rounded-2xl shadow-2xl';
+            toast.style.background = badge.color;
+            toast.style.color = '#fff';
+            toast.style.minWidth = '280px';
+            toast.style.maxWidth = '90vw';
+            toast.innerHTML = 
+                '<div class="w-11 h-11 rounded-full bg-white/25 flex items-center justify-center flex-shrink-0">' +
+                    '<i class="fa-solid ' + badge.icon + ' text-white text-lg"></i>' +
+                '</div>' +
+                '<div class="flex-1 min-w-0">' +
+                    '<p class="text-[10px] font-bold uppercase tracking-wider opacity-90">🎉 شارة جديدة!</p>' +
+                    '<p class="text-sm font-black truncate">' + badge.name + '</p>' +
+                    '<p class="text-[10px] opacity-90 truncate">' + badge.desc + '</p>' +
+                '</div>';
+            document.body.appendChild(toast);
+            setTimeout(function() {
+                toast.style.transition = 'opacity 0.4s';
+                toast.style.opacity = '0';
+                setTimeout(function() { toast.remove(); }, 400);
+            }, 4000);
+        }, index * 800);
+    });
+    try { playBadgeSound(); } catch(e) {}
+}
+
+/* صوت احتفالي */
+function playBadgeSound() {
+    try {
+        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+        [523.25, 659.25, 783.99, 1046.50].forEach(function(freq, i) {
+            var osc = ctx.createOscillator(); var gain = ctx.createGain();
+            osc.type = 'sine'; osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+            osc.connect(gain); gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + i * 0.1);
+            osc.stop(ctx.currentTime + i * 0.1 + 0.3);
+        });
+    } catch (e) {}
+}
+
+/* فحص الشارات بعد أي مهمة */
+function refreshBadgesAfterTask() {
+    fetch('/api/badges/check', { method: 'POST', credentials: 'include' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+            if (data && data.ok && data.newlyUnlocked && data.newlyUnlocked.length > 0) {
+                data.newlyUnlocked.forEach(function(id) { badgesState.unlocked[id] = new Date().toISOString(); });
+                showBadgeUnlockToast(data.newlyUnlocked);
+                updateBadgesCounters();
+            }
+        })
+        .catch(function(err) { console.error('Refresh badges error:', err); });
+}
+
+/* ============================================================
+   حساب القيمة الحالية لكل مقياس
+   ============================================================ */
+function getBadgeCurrentValue(metric) {
+    try {
+        switch(metric) {
+            case 'papers': return getTotalCompletedPapers();
+            case 'streak': return CURRENT_STATS.longestStreak || 0;
+            case 'points': return CURRENT_STATS.points || 0;
+            case 'focus': return (CURRENT_STATS.focusSessions || 0);
+            case 'perfectDays': return getPerfectDaysCount();
+            case 'homework': return (appState.homework || []).filter(function(h) { return h.completed; }).length;
+            case 'series': return getCompletedSeriesCount();
+            case 'notes': return (appState.notes || []).length;
+            case 'results': return (CURRENT_RESULTS || []).length;
+            case 'average': return calculateWeightedAverage(CURRENT_RESULTS || []) || 0;
+            case 'perfectScore': return (CURRENT_RESULTS || []).filter(function(r) { return parseFloat(r.score) >= parseFloat(r.max_score); }).length > 0 ? 1 : 0;
+            case 'resultSubjects':
+                var s = {};
+                (CURRENT_RESULTS || []).forEach(function(r) { s[r.subject_id] = true; });
+                return Object.keys(s).length;
+            case 'tutoring': return (CURRENT_TUTORING || []).length;
+            case 'tutoringItems': return (CURRENT_TUTORING || []).reduce(function(sum, t) { return sum + ((t.items || []).filter(function(it) { return it.checked; }).length); }, 0);
+            default: return 0;
+        }
+    } catch(e) { return 0; }
+}
+
+function getTotalCompletedPapers() {
+    var total = 0;
+    (appState.subjects || []).forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) { (sec.items || []).forEach(function(it) { if (it.checked) total++; }); });
+        } else if (s.items) {
+            s.items.forEach(function(it) { if (it.checked) total++; });
+        }
+    });
+    return total;
+}
+
+function getPerfectDaysCount() {
+    if (!CURRENT_STATS.recent) return 0;
+    return CURRENT_STATS.recent.filter(function(r) { return r.goal_met; }).length;
+}
+
+function getCompletedSeriesCount() {
+    var count = 0;
+    (appState.series || []).forEach(function(s) {
+        var items = s.items || [];
+        if (items.length > 0 && items.every(function(it) { return it.checked; })) count++;
+    });
+    return count;
+}
+
+/* إغلاق بمفتاح Escape */
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        var modal = document.getElementById('badgesModal');
+        if (modal && !modal.classList.contains('hidden')) {
+            closeBadgesModal();
+        }
+    }
+});
+/* ============================================================
+   عجلة الحظ (Wheel of Fortune)
+   ============================================================ */
+
+var wheelState = {
+    subjectId: null,
+    sectionKey: null,
+    items: [],
+    colors: [],
+    isSpinning: false,
+    rotation: 0,
+    lastResult: null
+};
+
+function openWheelOfFortune(subjectId, sectionKey) {
+    var arr = getItemsContainer(subjectId, sectionKey);
+    if (!arr) {
+        showToast('⚠️ لم يُعثر على القسم');
+        return;
+    }
+    
+    var pending = arr
+        .map(function(item, idx) { return { item: item, idx: idx }; })
+        .filter(function(x) { return !x.item.checked; });
+    
+    var subj = findSubjectById(subjectId);
+    var subjName = subj ? displayName(subj) : '—';
+    var titleText = subjName;
+    if (sectionKey) {
+        titleText += ' — ' + (sectionKey === '1' ? 'المراقبة 1' : sectionKey === '2' ? 'المراقبة 2' : 'القسم ' + sectionKey);
+    }
+    document.getElementById('wheelTitle').textContent = titleText;
+    
+    if (pending.length === 0) {
+        document.getElementById('wheelEmpty').classList.remove('hidden');
+        document.getElementById('wheelResult').classList.add('hidden');
+        document.getElementById('wheelControls').classList.add('hidden');
+        document.getElementById('wheelModal').classList.remove('hidden');
+        return;
+    }
+    
+    wheelState.subjectId = subjectId;
+    wheelState.sectionKey = sectionKey;
+    wheelState.items = pending;
+    wheelState.isSpinning = false;
+    wheelState.rotation = 0;
+    wheelState.lastResult = null;
+    
+    var PALETTE = [
+        '#8b5cf6', '#ec4899', '#f97316', '#10b981', 
+        '#06b6d4', '#f59e0b', '#ef4444', '#3b82f6',
+        '#84cc16', '#14b8a6', '#a855f7', '#eab308',
+        '#f43f5e', '#6366f1', '#22c55e', '#0ea5e9'
+    ];
+    wheelState.colors = pending.map(function(_, i) { return PALETTE[i % PALETTE.length]; });
+    
+    document.getElementById('wheelEmpty').classList.add('hidden');
+    document.getElementById('wheelResult').classList.add('hidden');
+    document.getElementById('wheelControls').classList.remove('hidden');
+    
+    drawWheel();
+    document.getElementById('wheelModal').classList.remove('hidden');
+}
+
+function drawWheel() {
+    var svg = document.getElementById('wheelSVG');
+    if (!svg) return;
+    
+    var items = wheelState.items;
+    var colors = wheelState.colors;
+    var n = items.length;
+    
+    svg.innerHTML = '';
+    if (n === 0) return;
+    
+    var cx = 100, cy = 100, r = 95;
+    var anglePer = 360 / n;
+    
+    items.forEach(function(x, i) {
+        var startAngle = (i * anglePer - 90) * Math.PI / 180;
+        var endAngle = ((i + 1) * anglePer - 90) * Math.PI / 180;
+        
+        var x1 = cx + r * Math.cos(startAngle);
+        var y1 = cy + r * Math.sin(startAngle);
+        var x2 = cx + r * Math.cos(endAngle);
+        var y2 = cy + r * Math.sin(endAngle);
+        var largeArc = anglePer > 180 ? 1 : 0;
+        
+        var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 
+            'M ' + cx + ' ' + cy + 
+            ' L ' + x1 + ' ' + y1 + 
+            ' A ' + r + ' ' + r + ' 0 ' + largeArc + ' 1 ' + x2 + ' ' + y2 + 
+            ' Z'
+        );
+        path.setAttribute('fill', colors[i]);
+        path.setAttribute('stroke', 'white');
+        path.setAttribute('stroke-width', '0.8');
+        svg.appendChild(path);
+        
+        var midAngle = (startAngle + endAngle) / 2;
+        var textR = r * 0.65;
+        var tx = cx + textR * Math.cos(midAngle);
+        var ty = cy + textR * Math.sin(midAngle);
+        
+        var text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', tx);
+        text.setAttribute('y', ty);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('dominant-baseline', 'middle');
+        text.setAttribute('fill', 'white');
+        text.setAttribute('font-size', n > 20 ? '4' : n > 12 ? '6' : '8');
+        text.setAttribute('font-weight', '900');
+        text.setAttribute('transform', 'rotate(' + ((i * anglePer + anglePer / 2)) + ' ' + tx + ' ' + ty + ')');
+        text.textContent = x.item.code;
+        svg.appendChild(text);
+    });
+}
+
+function spinWheel() {
+    if (wheelState.isSpinning) return;
+    if (wheelState.items.length === 0) return;
+    
+    wheelState.isSpinning = true;
+    
+    var spinBtn = document.getElementById('spinBtn');
+    spinBtn.disabled = true;
+    spinBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> جاري الدوران...';
+    
+    var n = wheelState.items.length;
+    var resultIdx = Math.floor(Math.random() * n);
+    var anglePer = 360 / n;
+    
+    var targetAngle = 360 - (resultIdx * anglePer + anglePer / 2);
+    var fullSpins = 5 + Math.floor(Math.random() * 3);
+    var totalRotation = wheelState.rotation + (fullSpins * 360) + targetAngle - (wheelState.rotation % 360);
+    
+    wheelState.rotation = totalRotation;
+    
+    var svg = document.getElementById('wheelSVG');
+    svg.style.transform = 'rotate(' + totalRotation + 'deg)';
+    
+    setTimeout(function() {
+        wheelState.isSpinning = false;
+        wheelState.lastResult = wheelState.items[resultIdx];
+        
+        document.getElementById('wheelResult').classList.remove('hidden');
+        document.getElementById('wheelResultText').textContent = wheelState.lastResult.item.code;
+        document.getElementById('wheelResultSub').textContent = 
+            (wheelState.lastResult.item.note || 'ورقة رقم ' + (wheelState.lastResult.idx + 1)) + 
+            ' — من أصل ' + n + ' ورقة غير منجزة';
+        
+        spinBtn.disabled = false;
+        spinBtn.innerHTML = '<i class="fa-solid fa-rotate mr-2"></i> أدر مرة أخرى';
+        
+        if (navigator.vibrate) navigator.vibrate(50);
+        
+        showToast('🎉 ' + wheelState.lastResult.item.code);
+    }, 5100);
+}
+
+function openCalcApp() {
+    var packageName = 'advanced.scientific.calculator.calc991.plus';
+    var playStoreUrl = 'https://play.google.com/store/apps/details?id=' + packageName + '&pcampaignid=web_share';
+    var appStoreUrl = 'https://apps.apple.com/us/app/scientific-calculator-plus-991/id1449106995';
+    
+    var ua = navigator.userAgent || '';
+    var isAndroid = /Android/i.test(ua);
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    
+    if (isAndroid) {
+        var intentUrl = 'intent://#Intent;scheme=market;package=' + packageName + 
+                       ';S.browser_fallback_url=' + encodeURIComponent(playStoreUrl) + ';end';
+        try { window.location.href = intentUrl; }
+        catch (e) { window.location.href = playStoreUrl; }
+        setTimeout(function() {
+            if (!document.hidden) window.location.href = playStoreUrl;
+        }, 2500);
+    } else if (isIOS) {
+        var startTime = Date.now();
+        window.location.href = 'scientific-calculator-991://';
+        setTimeout(function() {
+            if (Date.now() - startTime < 2500 && !document.hidden) {
+                window.location.href = appStoreUrl;
+            }
+        }, 2000);
+    } else {
+        window.open(playStoreUrl, '_blank');
+    }
+}
+/* ============================================================
+   🎨 نظام المظهرات (Themes)
+   ============================================================ */
+
+function openThemeModal() {
+    document.getElementById('themeModal').classList.remove('hidden');
+    updateThemeModalUI();
+}
+
+function closeThemeModal() {
+    document.getElementById('themeModal').classList.add('hidden');
+}
+
+function setTheme(theme) {
+    appState.theme = theme || 'orange';
+    applyThemeColor();
+    updateThemeModalUI();
+    saveState();
+    showToast('✓ تم تغيير المظهر');
+    // إغلاق تلقائي بعد 600ms
+    setTimeout(closeThemeModal, 600);
+}
+
+function applyThemeColor() {
+    var theme = appState.theme || 'orange';
+    if (theme === 'orange') {
+        document.documentElement.removeAttribute('data-theme');
+    } else {
+        document.documentElement.setAttribute('data-theme', theme);
+    }
+}
+
+function updateThemeModalUI() {
+    var current = appState.theme || 'orange';
+    document.querySelectorAll('.theme-option').forEach(function(btn) {
+        var t = btn.getAttribute('data-theme');
+        var isActive = t === current;
+        btn.classList.toggle('border-brand-500', isActive);
+        btn.classList.toggle('bg-brand-50', isActive);
+        btn.classList.toggle('dark:bg-brand-950/30', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+    });
+}
+
+
+function closeWheelModal() {
+    document.getElementById('wheelModal').classList.add('hidden');
+    
+    var svg = document.getElementById('wheelSVG');
+    if (svg) {
+        svg.style.transition = 'none';
+        svg.style.transform = 'rotate(0deg)';
+        setTimeout(function() {
+            svg.style.transition = 'transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+        }, 50);
+    }
+    
+    wheelState.isSpinning = false;
+    wheelState.rotation = 0;
+    wheelState.lastResult = null;
+    
+    var spinBtn = document.getElementById('spinBtn');
+    if (spinBtn) {
+        spinBtn.disabled = false;
+        spinBtn.innerHTML = '<i class="fa-solid fa-rotate mr-2"></i> أدر العجلة';
+    }
+}
