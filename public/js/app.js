@@ -32,7 +32,7 @@ function submitAccLogin(e) {
     err.classList.add('hidden');
     if (!u || !p) { err.textContent = 'املأ الحقول'; err.classList.remove('hidden'); return; }
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner loading mr-2"></i> جار الدخول...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading me-2"></i> جار الدخول...';
     fetch('/api/account/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -42,7 +42,7 @@ function submitAccLogin(e) {
     .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
     .then(function(res) {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-2"></i> دخول';
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i> دخول';
         if (!res.ok) {
             err.textContent = res.data.message || 'خطأ';
             err.classList.remove('hidden');
@@ -55,7 +55,7 @@ function submitAccLogin(e) {
     })
     .catch(function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-2"></i> دخول';
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-2"></i> دخول';
         err.textContent = 'خطأ في الاتصال';
         err.classList.remove('hidden');
     });
@@ -71,7 +71,7 @@ function submitAccRegister(e) {
     err.classList.add('hidden');
     if (p !== p2) { err.textContent = 'كلمتا السر مختلفتان'; err.classList.remove('hidden'); return; }
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner loading mr-2"></i> جار الإنشاء...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading me-2"></i> جار الإنشاء...';
     fetch('/api/account/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -81,7 +81,7 @@ function submitAccRegister(e) {
     .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
     .then(function(res) {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i> إنشاء الحساب';
+        btn.innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> إنشاء الحساب';
         if (!res.ok) {
             err.textContent = res.data.message || 'خطأ';
             err.classList.remove('hidden');
@@ -94,7 +94,7 @@ function submitAccRegister(e) {
     })
     .catch(function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-2"></i> إنشاء الحساب';
+        btn.innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> إنشاء الحساب';
         err.textContent = 'خطأ في الاتصال';
         err.classList.remove('hidden');
     });
@@ -298,6 +298,7 @@ function loadUserData() {
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
         purgeOldHomework();
+        applyDirection();
         applyTheme();
         applyThemeColor();
         applyLanguage();
@@ -384,7 +385,7 @@ function renderSubjects() {
             if (diff < 0) { cls = 'bg-red-100 text-red-700'; txt = 'انتهى'; }
             else if (diff === 0) { cls = 'bg-amber-100 text-amber-800'; txt = t('dayToday'); }
             else if (diff <= 3) { cls = 'bg-amber-100 text-amber-800'; txt = 'بعد ' + diff + ' ' + t('dayCount'); }
-            examBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md ' + cls + '"><i class="fa-solid fa-calendar-check mr-1"></i>' + escapeHtml(txt) + '</span>';
+            examBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md ' + cls + '"><i class="fa-solid fa-calendar-check me-1"></i>' + escapeHtml(txt) + '</span>';
         }
 
                var itemsHtml = '';
@@ -392,7 +393,7 @@ function renderSubjects() {
     subj.sections.forEach(function(sec) {
         var badgeText = sec.key === '1' ? t('sectionControl1') : t('sectionControl2');
         /* رأس القسم + زر عجلة الحظ */
-        itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-l-2 border-brand-500">';
+        itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-e-2 border-brand-500">';
         itemsHtml += '<div class="flex items-center gap-2">';
         itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black">' + sec.key + '</span>';
         itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + badgeText + '</span>';
@@ -413,7 +414,7 @@ function renderSubjects() {
     });
 } else if (subj.items) {
     /* رأس المادة + زر عجلة الحظ */
-    itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-l-2 border-brand-500">';
+    itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-e-2 border-brand-500">';
     itemsHtml += '<div class="flex items-center gap-2">';
     itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black"><i class="fa-solid fa-book"></i></span>';
     itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + escapeHtml(nm) + '</span>';
@@ -1623,7 +1624,7 @@ function renderHomework() {
                 '<div class="flex flex-wrap items-center gap-1.5 mb-1">' +
                     '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ' + pc + '">' + pl + '</span>' +
                     '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">' + escapeHtml(nm) + '</span>' +
-                    '<span class="text-[10px] font-semibold text-slate-400"><i class="fa-regular fa-clock mr-0.5"></i>' + escapeHtml(dt) + '</span>' +
+                    '<span class="text-[10px] font-semibold text-slate-400"><i class="fa-regular fa-clock me-0.5"></i>' + escapeHtml(dt) + '</span>' +
                 '</div>' +
                 '<h4 class="font-bold text-sm text-slate-900 dark:text-white">' + escapeHtml(hwItem.title) + '</h4>' +
                 (hwItem.details ? '<p class="text-xs text-slate-500 mt-1 whitespace-pre-wrap">' + escapeHtml(hwItem.details) + '</p>' : '') +
@@ -2157,10 +2158,14 @@ function deleteCurrentUser() {
 /* ============================================================
    الجزء 21: تبديل اللغة والوضع
    ============================================================ */
-function changeLanguage(l) {
-    appState.lang = l;
+function applyDirection() {
+    var l = appState.lang || 'ar';
     document.documentElement.setAttribute('lang', l);
     document.documentElement.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
+}
+function changeLanguage(l) {
+    appState.lang = l;
+    applyDirection();
     var sel = document.getElementById('langSelect');
     if (sel) sel.value = l;
     applyLanguage();
@@ -2333,7 +2338,7 @@ function renderExportOptions() {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.onclick = function() { toggleExportOption(opt.id); };
-        btn.className = 'w-full flex items-center gap-3 p-3 rounded-xl border-2 transition-colors text-right ' + 
+        btn.className = 'w-full flex items-center gap-3 p-3 rounded-xl border-2 transition-colors text-start ' + 
             (isChecked 
                 ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800' 
                 : 'bg-slate-50 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600');
@@ -2431,7 +2436,7 @@ function confirmExport() {
             showToast('❌ فشل التصدير');
         }
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-download mr-1"></i> تصدير';
+        btn.innerHTML = '<i class="fa-solid fa-download me-1"></i> تصدير';
     }, 100);
 }   
 function importJSON() {
@@ -2531,6 +2536,7 @@ function importJSON() {
                 try { if (typeof migrateSeriesItems === 'function') migrateSeriesItems(); } catch (e) {}
                 
                 /* إعادة العرض */
+                applyDirection();
                 applyTheme();
                 applyThemeColor();
                 applyLanguage();
@@ -2722,6 +2728,8 @@ function resetPomodoro() {
    الجزء 28: بدء التطبيق
    ============================================================ */
 window.addEventListener('DOMContentLoaded', function(){
+    /* اتجاه الصفحة حسب اللغة المحفوظة */
+    applyDirection();
     /* استرجاع الحساب */
     try {
         var saved = localStorage.getItem('acc_token');
@@ -3305,7 +3313,7 @@ function renderRepairDaysList() {
         };
         
         var lbl = document.createElement('label');
-        lbl.className = 'flex-1 flex items-center gap-2 cursor-pointer mr-2';
+        lbl.className = 'flex-1 flex items-center gap-2 cursor-pointer me-2';
         lbl.appendChild(cb);
         var span = document.createElement('span');
         span.className = 'text-xs font-bold text-slate-800 dark:text-slate-100';
@@ -3643,7 +3651,7 @@ function renderTutoringList() {
         html += '</div>';
         
         html += '<button onclick="openTutoringDetail(\'' + s.id + '\')" class="w-full mt-2 py-2 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs font-bold transition-colors">';
-        html += '<i class="fa-solid fa-list-check mr-1"></i> عرض الحصص والتمارين';
+        html += '<i class="fa-solid fa-list-check me-1"></i> عرض الحصص والتمارين';
         html += '</button>';
         
         card.innerHTML = html;
@@ -3917,7 +3925,7 @@ function renderTutoringDetail() {
             }
             
             html += '<button onclick="quickAddTutoringItem(\'' + dateStr + '\')" class="w-full py-1.5 mt-1 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-brand-500 hover:text-brand-600 text-[11px] font-semibold transition-colors">';
-            html += '<i class="fa-solid fa-plus mr-1"></i> إضافة تمرين في هذا التاريخ';
+            html += '<i class="fa-solid fa-plus me-1"></i> إضافة تمرين في هذا التاريخ';
             html += '</button>';
             
             html += '</div></div>';
@@ -4191,7 +4199,7 @@ function renderResultsList() {
                 '</div>' +
                 (r.note ? '<p class="text-[11px] text-slate-500 dark:text-slate-400">' + escapeHtml(r.note) + '</p>' : '') +
             '</div>' +
-            '<div class="text-right flex-shrink-0">' +
+            '<div class="text-start flex-shrink-0">' +
                 '<p class="text-lg font-black ' + scoreColor + '">' + parseFloat(r.score).toFixed(2) + '</p>' +
                 '<p class="text-[10px] text-slate-400">من ' + parseFloat(r.max_score).toFixed(0) + '</p>' +
             '</div>' +
@@ -4457,7 +4465,7 @@ function submitParentLogin(e) {
     .then(function(r) { return r.json(); })
     .then(function(data) {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> دخول';
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-1"></i> دخول';
         if (!data.ok) {
             err.textContent = data.message || 'خطأ';
             err.classList.remove('hidden');
@@ -4469,7 +4477,7 @@ function submitParentLogin(e) {
     })
     .catch(function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket mr-1"></i> دخول';
+        btn.innerHTML = '<i class="fa-solid fa-right-to-bracket me-1"></i> دخول';
         err.textContent = 'خطأ في الاتصال';
         err.classList.remove('hidden');
     });
@@ -4498,7 +4506,7 @@ function submitParentRegister(e) {
     .then(function(r) { return r.json(); })
     .then(function(data) {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-1"></i> إنشاء الحساب';
+        btn.innerHTML = '<i class="fa-solid fa-user-plus me-1"></i> إنشاء الحساب';
         if (!data.ok) {
             err.textContent = data.message || 'خطأ';
             err.classList.remove('hidden');
@@ -4510,7 +4518,7 @@ function submitParentRegister(e) {
     })
     .catch(function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-user-plus mr-1"></i> إنشاء الحساب';
+        btn.innerHTML = '<i class="fa-solid fa-user-plus me-1"></i> إنشاء الحساب';
         err.textContent = 'خطأ في الاتصال';
         err.classList.remove('hidden');
     });
@@ -4581,14 +4589,14 @@ function renderParentChildren() {
         
         if (child.confirmed) {
             html += '<button onclick="openChildDetail(' + child.id + ')" class="w-full py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition-colors">';
-            html += '<i class="fa-solid fa-chart-line mr-1"></i> عرض التفاصيل';
+            html += '<i class="fa-solid fa-chart-line me-1"></i> عرض التفاصيل';
             html += '</button>';
         } else {
             html += '<p class="text-[11px] text-slate-500 dark:text-slate-400 text-center py-2">في انتظار موافقة ' + escapeHtml(child.name) + '</p>';
         }
         
         html += '<button onclick="unlinkChild(' + child.id + ', \'' + escapeHtml(child.name) + '\')" class="w-full mt-2 py-1.5 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-bold transition-colors">';
-        html += '<i class="fa-solid fa-link-slash mr-1"></i> إلغاء الربط';
+        html += '<i class="fa-solid fa-link-slash me-1"></i> إلغاء الربط';
         html += '</button>';
         
         card.innerHTML = html;
@@ -4674,7 +4682,7 @@ function openChildDetail(userId) {
                 var item = document.createElement('div');
                 item.className = 'flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-700/40';
                 item.innerHTML = '<div class="flex-1"><span class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(r.subject_name) + '</span>' +
-                    '<span class="text-[10px] text-slate-400 mr-2"> · ' + r.exam_date + '</span></div>' +
+                    '<span class="text-[10px] text-slate-400 ms-2"> · ' + r.exam_date + '</span></div>' +
                     '<span class="text-sm font-black ' + color + '">' + parseFloat(r.score).toFixed(2) + '/' + parseFloat(r.max_score).toFixed(0) + '</span>';
                 resultsDiv.appendChild(item);
             });
@@ -4821,7 +4829,7 @@ function generateLinkCode() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-key mr-1"></i> توليد كود 6 أرقام';
+        btn.innerHTML = '<i class="fa-solid fa-key me-1"></i> توليد كود 6 أرقام';
         if (data.ok && data.code) {
             document.getElementById('linkCodeValue').textContent = data.code;
             document.getElementById('linkCodeDisplay').classList.remove('hidden');
@@ -4829,7 +4837,7 @@ function generateLinkCode() {
     })
     .catch(function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-key mr-1"></i> توليد كود 6 أرقام';
+        btn.innerHTML = '<i class="fa-solid fa-key me-1"></i> توليد كود 6 أرقام';
     });
 }
 
@@ -5152,11 +5160,11 @@ function pauseFocusSession() {
     FOCUS.isPaused = !FOCUS.isPaused;
     var btn = document.getElementById('focusPauseBtn');
     if (FOCUS.isPaused) {
-        btn.innerHTML = '<i class="fa-solid fa-play mr-1"></i> استئناف';
+        btn.innerHTML = '<i class="fa-solid fa-play me-1"></i> استئناف';
         document.getElementById('focusTimerLabel').textContent = 'متوقف مؤقتاً';
         document.getElementById('focusFloatLabel').textContent = 'متوقف';
     } else {
-        btn.innerHTML = '<i class="fa-solid fa-pause mr-1"></i> إيقاف مؤقت';
+        btn.innerHTML = '<i class="fa-solid fa-pause me-1"></i> إيقاف مؤقت';
         var label = FOCUS.sessionType === 'focus' ? 'جاري التركيز' : 'استراحة';
         document.getElementById('focusTimerLabel').textContent = label;
         document.getElementById('focusFloatLabel').textContent = label;
@@ -5647,7 +5655,7 @@ function renderPreparation() {
         
         if (tools.length === 0) {
             html += '<p class="text-xs text-slate-400 text-center py-2">';
-            html += '<i class="fa-solid fa-circle-info mr-1"></i>';
+            html += '<i class="fa-solid fa-circle-info me-1"></i>';
             html += 'لم تُضف أدوات لهذه المادة بعد';
             html += '</p>';
         } else {
@@ -5661,7 +5669,7 @@ function renderPreparation() {
                 html += '<i class="fa-solid fa-check text-xs"></i>';
                 html += '</span>';
                 
-                html += '<span class="flex-1 text-right text-xs font-semibold ' +
+                html += '<span class="flex-1 text-start text-xs font-semibold ' +
                     (checked ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-700 dark:text-slate-200') + '">';
                 html += escapeHtml(tool.label);
                 html += '</span>';
@@ -5679,7 +5687,7 @@ function renderPreparation() {
         if (homeworks.length > 0) {
             html += '<div class="border-t border-slate-200 dark:border-slate-700 p-3 bg-amber-50/50 dark:bg-amber-950/20">';
             html += '<p class="text-[10px] font-black uppercase text-amber-700 dark:text-amber-300 mb-2">';
-            html += '<i class="fa-solid fa-book-bookmark mr-1"></i> واجبات للمادة:';
+            html += '<i class="fa-solid fa-book-bookmark me-1"></i> واجبات للمادة:';
             html += '</p>';
             html += '<div class="space-y-1.5">';
             
@@ -5693,7 +5701,7 @@ function renderPreparation() {
                 html += '<p class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(hw.title) + '</p>';
                 if (hw.due) {
                     html += '<p class="text-[10px] text-slate-500 dark:text-slate-400">';
-                    html += '<i class="fa-regular fa-clock mr-0.5"></i> ' + formatDue(hw.due);
+                    html += '<i class="fa-regular fa-clock me-0.5"></i> ' + formatDue(hw.due);
                     html += '</p>';
                 }
                 html += '</div>';
@@ -5864,7 +5872,7 @@ function renderPrepManagerList() {
     
     if (tools.length === 0) {
         list.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">' +
-            '<i class="fa-solid fa-inbox mr-1"></i>' +
+            '<i class="fa-solid fa-inbox me-1"></i>' +
             'لا توجد أدوات لهذه المادة بعد' +
             '</p>';
         return;
@@ -6233,7 +6241,7 @@ function renderSeries() {
     order.forEach(function(sid) {
         html += '<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden">';
         html += '<div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-700/40 border-b border-slate-200 dark:border-slate-700 font-bold text-sm text-slate-900 dark:text-white">' +
-            '<i class="fa-solid fa-book text-emerald-500 mr-1.5"></i>' + escapeHtml(subjectNameById(sid)) + '</div>';
+            '<i class="fa-solid fa-book text-emerald-500 me-1.5"></i>' + escapeHtml(subjectNameById(sid)) + '</div>';
         html += '<div class="p-3 space-y-3">';
         
         groups[sid].forEach(function(s) {
@@ -6550,7 +6558,7 @@ function renderAdminOverviewTab(box) {
         </div>
         <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-4 border border-slate-200 dark:border-slate-600">
             <h4 class="font-bold text-sm text-slate-900 dark:text-white mb-3">
-                <i class="fa-solid fa-chart-line text-indigo-500 mr-1"></i>
+                <i class="fa-solid fa-chart-line text-indigo-500 me-1"></i>
                 النشاط اليومي (آخر 30 يومًا)
             </h4>
             <div style="height: 220px;">
@@ -6708,7 +6716,7 @@ function filterAdminUsers() {
                     ${escapeHtml(u.account || '—')}${u.grade ? ' · ' + escapeHtml(u.grade) : ''}
                 </p>
             </div>
-            <div class="text-left flex-shrink-0 mr-2">
+            <div class="text-end flex-shrink-0 ms-2">
                 <p class="text-[10px] font-bold text-slate-600 dark:text-slate-300">⭐ ${u.points || 0} · 🔥 ${u.streak || 0}</p>
                 <p class="text-[10px] text-slate-400">${adminAgo(u.last_active)}</p>
             </div>
@@ -6731,7 +6739,7 @@ function filterAdminUsers() {
 
 /* ---------- تبويب: المحادثات ---------- */
 function renderAdminMessagesTab(box) {
-    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> جارٍ التحميل...</p>';
+    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin me-2"></i> جارٍ التحميل...</p>';
     
     fetch('/api/admin/conversations', { credentials: 'include', cache: 'no-store' })
         .then(r => r.json())
@@ -6754,7 +6762,7 @@ function renderAdminMessagesTab(box) {
                 var lastAt = c.last_at ? adminAgo(c.last_at) : '—';
                 html += `
                     <button onclick="openAdminChat(${c.user_id}, '${escapeHtml(c.user_name)}')" 
-                        class="w-full text-right flex items-start gap-3 p-3 rounded-xl border transition-colors ${isUnread ? 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-900/50' : 'bg-slate-50 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700'}">
+                        class="w-full text-start flex items-start gap-3 p-3 rounded-xl border transition-colors ${isUnread ? 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-900/50' : 'bg-slate-50 dark:bg-slate-700/40 border-slate-200 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700'}">
                         <div class="w-10 h-10 rounded-xl bg-indigo-500 text-white flex items-center justify-center flex-shrink-0">
                             <i class="fa-solid fa-user"></i>
                         </div>
@@ -6780,7 +6788,7 @@ function renderAdminMessagesTab(box) {
 
 /* ---------- تبويب: الإعلان ---------- */
 function renderAdminAnnouncementTab(box) {
-    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin mr-2"></i> جارٍ التحميل...</p>';
+    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin me-2"></i> جارٍ التحميل...</p>';
     
     fetch('/api/announcement', { credentials: 'include', cache: 'no-store' })
         .then(r => r.json())
@@ -6791,7 +6799,7 @@ function renderAdminAnnouncementTab(box) {
             box.innerHTML = `
                 <div class="mb-4 p-3 rounded-xl ${hasAnn ? 'bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50' : 'bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600'}">
                     <p class="text-xs font-bold ${hasAnn ? 'text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}">
-                        <i class="fa-solid fa-info-circle mr-1"></i>
+                        <i class="fa-solid fa-info-circle me-1"></i>
                         ${hasAnn ? 'يوجد إعلان نشط حاليًا' : 'لا يوجد إعلان حاليا'}
                     </p>
                     ${hasAnn ? '<p class="text-xs text-amber-800 dark:text-amber-200 mt-2 whitespace-pre-wrap">' + escapeHtml(ann.text) + '</p>' : ''}
@@ -6801,14 +6809,14 @@ function renderAdminAnnouncementTab(box) {
                     <textarea id="announcementInput" rows="4" maxlength="500" placeholder="اكتب الإعلان الذي سيظهر لكل المستخدمين..." 
                         class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">${hasAnn ? escapeHtml(ann.text) : ''}</textarea>
                     <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">
-                        <i class="fa-solid fa-lightbulb mr-0.5"></i>
+                        <i class="fa-solid fa-lightbulb me-0.5"></i>
                         سيظهر كبانر أعلى الشاشة لكل المستخدمين. 500 حرف كحد أقصى.
                     </p>
                     <p id="announcementError" class="text-xs font-semibold text-red-500 mt-2 hidden"></p>
                     <div class="flex gap-2 justify-end pt-3 mt-3 border-t border-slate-200 dark:border-slate-700">
                         ${hasAnn ? '<button type="button" onclick="deleteAnnouncement()" class="px-4 py-2 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold">حذف الإعلان</button>' : ''}
                         <button type="submit" id="announcementBtn" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
-                            <i class="fa-solid fa-bullhorn mr-1"></i>
+                            <i class="fa-solid fa-bullhorn me-1"></i>
                             ${hasAnn ? 'تحديث' : 'نشر'} الإعلان
                         </button>
                     </div>
@@ -6996,7 +7004,7 @@ function submitAnnouncement(e) {
     .then(r => r.json())
     .then(function(d) {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-bullhorn mr-1"></i> نشر الإعلان';
+        btn.innerHTML = '<i class="fa-solid fa-bullhorn me-1"></i> نشر الإعلان';
         if (!d.ok) {
             err.textContent = d.message || 'خطأ';
             err.classList.remove('hidden');
@@ -7007,7 +7015,7 @@ function submitAnnouncement(e) {
     })
     .catch(function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-bullhorn mr-1"></i> نشر الإعلان';
+        btn.innerHTML = '<i class="fa-solid fa-bullhorn me-1"></i> نشر الإعلان';
         err.textContent = 'خطأ في الاتصال';
         err.classList.remove('hidden');
     });
@@ -7080,7 +7088,7 @@ function renderAdminUsers() {
             '<p class="text-sm font-bold text-slate-900 dark:text-white truncate">' + escapeHtml(u.name || '—') + '</p>' +
             '<p class="text-[10px] text-slate-500 dark:text-slate-400">الحساب: ' + escapeHtml(u.account || '—') +
             (u.grade ? ' · ' + escapeHtml(u.grade) : '') + '</p></div>' +
-            '<div class="text-left flex-shrink-0">' +
+            '<div class="text-end flex-shrink-0">' +
             '<p class="text-[10px] font-bold text-slate-600 dark:text-slate-300">⭐ ' + (u.points || 0) + ' · 🔥 ' + (u.streak || 0) + '</p>' +
             '<p class="text-[10px] text-slate-400">' + adminAgo(u.last_active) + '</p></div></div>';
     });
@@ -7159,7 +7167,7 @@ function renderUserMessages(messages) {
         bubble.className = 'flex ' + (isAdmin ? 'justify-start' : 'justify-end');
         bubble.innerHTML = `
             <div class="max-w-[80%] rounded-2xl px-3 py-2 ${isAdmin ? 'bg-indigo-100 dark:bg-indigo-950/60' : 'bg-slate-100 dark:bg-slate-700'}">
-                ${isAdmin ? '<p class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mb-1"><i class="fa-solid fa-user-shield mr-1"></i> المدير</p>' : ''}
+                ${isAdmin ? '<p class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mb-1"><i class="fa-solid fa-user-shield me-1"></i> المدير</p>' : ''}
                 <p class="text-sm text-slate-900 dark:text-slate-100 whitespace-pre-wrap break-words">${escapeHtml(m.body)}</p>
                 <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">${formatChatTime(m.created_at)}</p>
             </div>
@@ -8856,7 +8864,7 @@ function renderExamsList() {
                         '<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-' + urgency + '-100 dark:bg-' + urgency + '-950/60 text-' + urgency + '-700 dark:text-' + urgency + '-300">' + urgencyText + '</span>' +
                     '</div>' +
                     '<p class="text-[11px] text-slate-500 dark:text-slate-400">' +
-                        '<i class="fa-regular fa-calendar mr-1"></i>' + e.date +
+                        '<i class="fa-regular fa-calendar me-1"></i>' + e.date +
                         (e.time ? ' - ' + e.time : '') +
                     '</p>' +
                 '</div>' +
@@ -8928,7 +8936,7 @@ function updateExamsBadge() {
 function openAddExamModal() {
     examsState.editingId = null;
     document.getElementById('addExamModalTitle').innerHTML = 
-        '<i class="fa-solid fa-calendar-plus text-cyan-500 mr-2"></i><span>امتحان جديد</span>';
+        '<i class="fa-solid fa-calendar-plus text-cyan-500 me-2"></i><span>امتحان جديد</span>';
     document.getElementById('examTitleInput').value = '';
     document.getElementById('examDateInput').value = '';
     document.getElementById('examTimeInput').value = '';
@@ -10370,7 +10378,7 @@ function spinWheel() {
     
     var spinBtn = document.getElementById('spinBtn');
     spinBtn.disabled = true;
-    spinBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> جاري الدوران...';
+    spinBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin me-2"></i> جاري الدوران...';
     
     var n = wheelState.items.length;
     var resultIdx = Math.floor(Math.random() * n);
@@ -10396,7 +10404,7 @@ function spinWheel() {
             ' — من أصل ' + n + ' ورقة غير منجزة';
         
         spinBtn.disabled = false;
-        spinBtn.innerHTML = '<i class="fa-solid fa-rotate mr-2"></i> أدر مرة أخرى';
+        spinBtn.innerHTML = '<i class="fa-solid fa-rotate me-2"></i> أدر مرة أخرى';
         
         if (navigator.vibrate) navigator.vibrate(50);
         
@@ -10497,6 +10505,6 @@ function closeWheelModal() {
     var spinBtn = document.getElementById('spinBtn');
     if (spinBtn) {
         spinBtn.disabled = false;
-        spinBtn.innerHTML = '<i class="fa-solid fa-rotate mr-2"></i> أدر العجلة';
+        spinBtn.innerHTML = '<i class="fa-solid fa-rotate me-2"></i> أدر العجلة';
     }
 }

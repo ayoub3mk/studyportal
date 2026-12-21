@@ -288,7 +288,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
         font-size: 26px !important;
     }
     #accountScreen input {
-        padding: 10px 12px 10px 40px !important;
+        padding-block: 10px !important;
+        padding-inline: 40px 12px !important;
         font-size: 14px !important;
     }
     #accountScreen .py-4 {
@@ -588,7 +589,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     
     /* شريط البحث */
     #searchInput {
-        padding: 14px 14px 14px 40px !important;
+        padding-block: 14px !important;
+        padding-inline: 40px 14px !important;
         font-size: 15px !important;
     }
     
@@ -645,7 +647,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     
     #accountScreen input {
         font-size: 16px !important;
-        padding: 14px 14px 14px 44px !important;
+        padding-block: 14px !important;
+        padding-inline: 44px 14px !important;
         min-height: 52px;
     }
     
@@ -1360,7 +1363,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .tutorial-tip i {
     color: #f59e0b;
-    margin-right: 6px;
+    margin-inline-end: 6px;
 }
 
 /* شريط التقدم في الرأس */
