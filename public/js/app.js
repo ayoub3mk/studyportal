@@ -375,6 +375,9 @@ function renderSubjects() {
         }
         var subPct = total > 0 ? Math.round(done / total * 100) : 0;
         var nm = displayName(subj);
+        var isMem = isMemorizationSubject(subj);
+        var nameMatch = !!search && nm.toLowerCase().indexOf(search) !== -1;
+        var rowSearch = nameMatch ? '' : search;
 
         var examBadge = '';
         if (subj.examDate) {
@@ -389,6 +392,16 @@ function renderSubjects() {
         }
 
                var itemsHtml = '';
+       /* إخفاء البطاقة إذا لم يطابق البحث/الفلتر أي عنصر (إلا إذا طابق اسم المادة) */
+       if (search || filter !== 'all') {
+           var visibleCount = 0;
+           if (subj.sections) {
+               subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { if (itemMatchesFilter(it, rowSearch, filter)) visibleCount++; }); });
+           } else if (subj.items) {
+               subj.items.forEach(function(it) { if (itemMatchesFilter(it, rowSearch, filter)) visibleCount++; });
+           }
+           if (visibleCount === 0) return;
+       }
        if (subj.sections) {
     subj.sections.forEach(function(sec) {
         var badgeText = sec.key === '1' ? t('sectionControl1') : t('sectionControl2');
@@ -404,7 +417,7 @@ function renderSubjects() {
         itemsHtml += '</button>';
         itemsHtml += '</div>';
         sec.items.forEach(function(item, idx) {
-            itemsHtml += renderItemRow(subj.id, sec.key, item, idx, search, filter);
+            itemsHtml += renderItemRow(subj.id, sec.key, item, idx, rowSearch, filter);
         });
         /* زر إضافة ورقة للقسم */
         itemsHtml += '<button onclick="quickAddItem(\'' + subj.id + '\', \'' + sec.key + '\')" class="w-full mt-1 py-2 px-3 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">';
@@ -416,7 +429,7 @@ function renderSubjects() {
     /* رأس المادة + زر عجلة الحظ */
     itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-e-2 border-brand-500">';
     itemsHtml += '<div class="flex items-center gap-2">';
-    itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black"><i class="fa-solid fa-book"></i></span>';
+    itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black"><i class="fa-solid ' + (isMem ? 'fa-brain' : 'fa-book') + '"></i></span>';
     itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + escapeHtml(nm) + '</span>';
     itemsHtml += '</div>';
     itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', null)" title="عجلة الحظ — اختر ورقة عشوائية" class="flex items-center gap-1 px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-[10px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95">';
@@ -425,15 +438,17 @@ function renderSubjects() {
     itemsHtml += '</button>';
     itemsHtml += '</div>';
     
-    /* الأوراق */
+    /* الأوراق / دروس الحفظ */
     subj.items.forEach(function(item, idx) {
-        itemsHtml += renderItemRow(subj.id, null, item, idx, search, filter);
+        itemsHtml += isMem
+            ? renderMemorizationItemRow(subj.id, item, idx, rowSearch, filter)
+            : renderItemRow(subj.id, null, item, idx, rowSearch, filter);
     });
     
-    /* زر إضافة ورقة للمادة */
+    /* زر إضافة ورقة / درس للمادة */
     itemsHtml += '<button onclick="quickAddItem(\'' + subj.id + '\', null)" class="w-full mt-1 py-2 px-3 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">';
     itemsHtml += '<i class="fa-solid fa-plus"></i>';
-    itemsHtml += '<span>إضافة ورقة</span>';
+    itemsHtml += '<span>' + (isMem ? 'إضافة درس' : 'إضافة ورقة') + '</span>';
     itemsHtml += '</button>';
 }
 
@@ -457,14 +472,18 @@ function renderSubjects() {
     });
 }
 
-function renderItemRow(subjId, secKey, item, idx, search, filter) {
-        var mS = !search || 
-        item.code.toLowerCase().indexOf(search) !== -1 || 
+function itemMatchesFilter(item, search, filter) {
+    if (!item) return false;
+    var mS = !search ||
+        (item.code || '').toLowerCase().indexOf(search) !== -1 ||
         (item.note || '').toLowerCase().indexOf(search) !== -1 ||
         (item.teacher || '').toLowerCase().indexOf(search) !== -1 ||
-        (item.exercises && item.exercises.label && item.exercises.label.toLowerCase().indexOf(search) !== -1);
+        !!(item.exercises && item.exercises.label && item.exercises.label.toLowerCase().indexOf(search) !== -1);
     var mF = filter === 'all' || (filter === 'completed' && item.checked) || (filter === 'pending' && !item.checked);
-    if (!mS || !mF) return '';
+    return mS && mF;
+}
+function renderItemRow(subjId, secKey, item, idx, search, filter) {
+    if (!itemMatchesFilter(item, search, filter)) return '';
     var sk = secKey || '';
     var linkIcon = item.link
         ? '<a href="' + escapeHtml(item.link) + '" target="_blank" class="text-brand-600 dark:text-brand-400 text-xs px-1"><i class="fa-solid fa-link"></i></a>'
@@ -535,6 +554,57 @@ function renderItemRow(subjId, secKey, item, idx, search, filter) {
     return h;
 }
 /* ============================================================
+   مواد الحفظ (Memorization Subjects)
+   ============================================================ */
+function isMemorizationSubject(subj) {
+    return !!(subj && subj.type === 'memorization' && !subj.sections);
+}
+function getMemStatus(item) {
+    if (!item) return 'none';
+    if (item.status === 'memorized' || item.status === 'learning' || item.status === 'none') return item.status;
+    return item.checked ? 'memorized' : 'none';
+}
+var MEM_STATUS_META = {
+    none:      { label: 'لم يُحفظ',   icon: 'fa-circle',         cls: 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-600' },
+    learning:  { label: 'قيد الحفظ',  icon: 'fa-hourglass-half', cls: 'bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-800' },
+    memorized: { label: 'تم الحفظ ✓', icon: 'fa-circle-check',   cls: 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800' }
+};
+function cycleMemorizationStatus(sid, i) {
+    var arr = getItemsContainer(sid, null);
+    if (!arr || !arr[i]) return;
+    var cur = getMemStatus(arr[i]);
+    var next = cur === 'none' ? 'learning' : (cur === 'learning' ? 'memorized' : 'none');
+    arr[i].status = next;
+    arr[i].checked = (next === 'memorized');
+    renderApp();
+    saveState();
+}
+function toggleSubjectItemsLabel() {
+    var cb = document.getElementById('subjectMemorizationToggle');
+    var lbl = document.getElementById('subjectItemsLabel');
+    var ta = document.getElementById('subjectItemsInput');
+    var on = !!(cb && cb.checked);
+    if (lbl) lbl.textContent = on ? 'الدروس (سطر لكل درس)' : 'الأوراق (سطر لكل ورقة)';
+    if (ta) ta.placeholder = on ? 'الدرس 1\nالدرس 2\nالدرس 3' : '2024\n2023\n2022';
+}
+function renderMemorizationItemRow(subjId, item, idx, search, filter) {
+    if (!itemMatchesFilter(item, search, filter)) return '';
+    var meta = MEM_STATUS_META[getMemStatus(item)];
+    var h = '';
+    h += '<div class="rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors">';
+    h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    h += '<button onclick="cycleMemorizationStatus(\'' + subjId + '\', ' + idx + ')" title="اضغط لتغيير حالة الحفظ" class="flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] font-bold flex-shrink-0 transition-colors ' + meta.cls + '">';
+    h += '<i class="fa-solid ' + meta.icon + '"></i>';
+    h += '<span>' + meta.label + '</span>';
+    h += '</button>';
+    h += '<input type="text" value="' + escapeHtml(item.code || '') + '" placeholder="اسم الدرس..." onchange="updateItemCode(\'' + subjId + '\', null, ' + idx + ', this.value)" class="flex-1 min-w-0 text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1">';
+    h += '<input type="text" value="' + escapeHtml(item.note || '') + '" placeholder="' + t('notePlaceholder') + '" onchange="updateItemNote(\'' + subjId + '\', null, ' + idx + ', this.value)" class="w-20 sm:w-32 text-[10px] text-slate-500 dark:text-slate-400 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1">';
+    h += '<button onclick="deleteItem(\'' + subjId + '\', null, ' + idx + ')" title="حذف الدرس" class="text-slate-300 dark:text-slate-600 hover:text-red-500 text-xs px-1 opacity-0 group-hover/item:opacity-100 transition-opacity"><i class="fa-solid fa-trash-can"></i></button>';
+    h += '</div>';
+    h += '</div>';
+    return h;
+}
+/* ============================================================
    الإضافة السريعة للأوراق (Quick Add)
    ============================================================ */
 
@@ -582,6 +652,9 @@ function quickAddItem(subjectId, sectionKey) {
         return;
     }
     
+    /* هل المادة مادة حفظ؟ */
+    var isMemQuick = isMemorizationSubject(findSubjectById(subjectId));
+
     /* أنشئ الصف السريع */
     var row = document.createElement('div');
     row.className = 'quick-add-row flex items-center gap-1.5 py-1 px-2';
@@ -590,9 +663,9 @@ function quickAddItem(subjectId, sectionKey) {
     row.innerHTML = 
         '<span class="quick-add-hint">' +
             '<i class="fa-solid fa-spinner fa-spin"></i>' +
-            '<span>جديد</span>' +
+            '<span>' + (isMemQuick ? 'درس' : 'جديد') + '</span>' +
         '</span>' +
-        '<input type="text" placeholder="2024" maxlength="20" ' +
+        '<input type="text" placeholder="' + (isMemQuick ? 'اسم الدرس...' : '2024') + '" maxlength="' + (isMemQuick ? '120' : '20') + '" ' +
             'class="quick-code-input w-16 sm:w-24 text-center text-xs font-extrabold text-slate-800 dark:text-slate-100 rounded-lg py-1 px-1 font-mono" ' +
             'id="quickAddCodeInput">' +
         '<input type="text" placeholder="ملاحظة..." maxlength="100" ' +
@@ -696,7 +769,7 @@ function saveQuickAdd() {
     }
     
     /* أضف العنصر (مع الحقول الجديدة) */
-    arr.push({
+    var newQuickItem = {
         code: code,
         checked: false,
         note: note,
@@ -704,7 +777,9 @@ function saveQuickAdd() {
         corrige: false,
         teacher: '',
         exercises: { label: '', items: [] }
-    });
+    };
+    if (isMemorizationSubject(findSubjectById(quickAddState.subjectId))) newQuickItem.status = 'none';
+    arr.push(newQuickItem);
     
     /* احفظ على السيرفر */
     saveState();
@@ -881,7 +956,8 @@ function updateItemNote(sid, sk, i, v) {
 function deleteItem(sid, sk, i) {
     var arr = getItemsContainer(sid, sk);
     if (!arr || !arr[i]) return;
-    if (!confirm('حذف الورقة؟')) return;
+    var subjDel = findSubjectById(sid);
+    if (!confirm(isMemorizationSubject(subjDel) ? 'حذف الدرس؟' : 'حذف الورقة؟')) return;
     arr.splice(i, 1);
     renderApp();
     saveState();
@@ -1268,6 +1344,9 @@ function openAddSubjectModal() {
     document.getElementById('subjectTitleEn').value = '';
     document.getElementById('subjectExamDateInput').value = '';
     document.getElementById('subjectItemsInput').value = '';
+    var memCb = document.getElementById('subjectMemorizationToggle');
+    if (memCb) { memCb.checked = false; memCb.disabled = false; }
+    toggleSubjectItemsLabel();
     document.getElementById('subjectModal').classList.remove('hidden');
 }
 function openEditSubject(id) {
@@ -1280,6 +1359,9 @@ function openEditSubject(id) {
     document.getElementById('subjectTitleEn').value = s.name.en || '';
     document.getElementById('subjectExamDateInput').value = s.examDate || '';
     document.getElementById('subjectItemsInput').value = '';
+    var memCb = document.getElementById('subjectMemorizationToggle');
+    if (memCb) { memCb.disabled = !!s.sections; memCb.checked = isMemorizationSubject(s); }
+    toggleSubjectItemsLabel();
     document.getElementById('subjectModal').classList.remove('hidden');
 }
 function closeSubjectModal() {
@@ -1296,25 +1378,38 @@ function saveSubject(e) {
     var en = document.getElementById('subjectTitleEn').value.trim();
     var examDate = document.getElementById('subjectExamDateInput').value;
     var rawItems = document.getElementById('subjectItemsInput').value.trim();
+    var memCb = document.getElementById('subjectMemorizationToggle');
+    var isMem = !!(memCb && memCb.checked);
     if (!ar) return;
     var name = { ar: ar, fr: fr || ar, en: en || ar };
+    var makeItems = function(list) {
+        return list.map(function(c){
+            var it = {code:c, checked:false, note:'', link:'', corrige:false, teacher:'', exercises:{label:'', items:[]}};
+            if (isMem) it.status = 'none';
+            return it;
+        });
+    };
     if (editingSubjectId) {
         var s = findSubjectById(editingSubjectId);
         if (s) {
             s.name = name;
             s.examDate = examDate;
+            if (isMem && !s.sections) { s.type = 'memorization'; }
+            else { delete s.type; }
             if (rawItems && s.items) {
-                s.items = rawItems.split('\n').map(function(x){return x.trim();}).filter(Boolean).map(function(c){return {code:c,checked:false,note:'',link:''};});
+                s.items = makeItems(rawItems.split('\n').map(function(x){return x.trim();}).filter(Boolean));
             }
         }
     } else {
         var codes = rawItems ? rawItems.split('\n').map(function(x){return x.trim();}).filter(Boolean) : [];
-        appState.subjects.push({
+        var newSubj = {
             id: 'subj_' + Date.now(),
             name: name,
             examDate: examDate,
-            items: codes.map(function(c){return {code:c,checked:false,note:'',link:''};})
-        });
+            items: makeItems(codes)
+        };
+        if (isMem) newSubj.type = 'memorization';
+        appState.subjects.push(newSubj);
     }
     closeSubjectModal();
     renderApp();
@@ -1352,7 +1447,9 @@ function saveItem(e) {
     var code = document.getElementById('itemCodeInput').value.trim();
     var note = document.getElementById('itemNoteInput').value.trim();
     if (!code) return;
-    arr.push({code:code, checked:false, note:note, link:''});
+    var newItem = {code:code, checked:false, note:note, link:''};
+    if (isMemorizationSubject(findSubjectById(addingItemSubjectId))) newItem.status = 'none';
+    arr.push(newItem);
     closeItemModal();
     renderApp();
     saveState();

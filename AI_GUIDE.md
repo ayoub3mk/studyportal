@@ -1,0 +1,334 @@
+# STUDY PORTAL — دليل تفسيري شامل لأي مساعد ذكاء اصطناعي قادم
+
+> اقرأ هذا الملف كاملاً قبل أي تعديل. يشرح المشروع، طريقة العمل، ما أُنجز،
+> ما لم يُنجز، والقواعد التي يجب اتباعها.
+> آخر تحديث: 21 ديسمبر 2026.
+
+---
+
+## 1) نظرة عامة
+
+**Study Portal** تطبيق ويب (PWA) لتنظيم الدراسة، عربي أولاً (RTL)، لطالب
+جزائري في السنة الثانية ثانوي علوم. المستخدم ينشئ **حساباً رئيسياً**، وتحته
+عدة **ملفات مستخدمين** (مثلاً لكل ابن/طالب). كل مستخدم له بياناته المعزولة.
+
+المزايا الحالية:
+- 12 تبويباً: قائمة المراجعة، جدول الأوقات، الواجبات، الإحصائيات، دروس
+  خصوصية، التقدم، النتائج، التحضير، السلاسل، الملاحظات، الامتحانات، الآلة الحاسبة.
+- مساعد ذكي (AI chat)، مؤقت تركيز (Pomodoro) + شريط عائم، وضع امتحان.
+- لوحة ولي أمر، لوحة مدير (4 تبويبات)، محادثة مستخدم ↔ مدير، إعلان عام.
+- 44 شارة، نقاط و Streak، تصدير/استيراد JSON، 3 لغات (ar/fr/en)،
+  وضع ليلي، 6 ألوان، جولة تعليمية (17 خطوة)، PWA + Service Worker.
+
+---
+
+## 2) التقنيات والاستضافة
+
+| الجزء | التقنية |
+|---|---|
+| الخادم | Node.js + Express (ملف واحد `server.js`) |
+| قاعدة البيانات | PostgreSQL على Supabase عبر مكتبة `pg` (`db.js`) |
+| المصادقة | JWT في cookies httpOnly (`jsonwebtoken`) + `bcryptjs` للتشفير |
+| الواجهة | HTML واحد + Vanilla JS (بدون build step) + CSS واحد |
+| التنسيق | Tailwind CSS عبر CDN (`cdn.tailwindcss.com`، إصدار 3.4) + متغيرات CSS |
+| الرسوم | Chart.js 4.4.0 (CDN) |
+| الأيقونات | Font Awesome 6.4.0 (CDN) |
+| الاستضافة | Render (`render.yaml`)، والنطاق `study.js.org` (`public/CNAME`) |
+| AI | Cloudflare Workers AI (متغيرات بيئة اختيارية) |
+
+**لا يوجد build step.** أي تعديل على ملفات `public/` يظهر مباشرة بعد الرفع.
+
+### متغيرات البيئة المطلوبة على Render
+- `DATABASE_URL` — رابط Supabase (بدونه `db.js` يخرج فوراً).
+- `JWT_SECRET` — 32 حرفاً على الأقل (بدونه `server.js` يخرج فوراً).
+- اختيارية للذكاء الاصطناعي: `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_EMAIL`، `CLOUDFLARE_API_KEY`.
+
+### تشغيل محلي
+لا يمكن تشغيل التطبيق كاملاً محلياً بدون `DATABASE_URL` و`JWT_SECRET`.
+لاختبار الواجهة فقط (شاشة الدخول والـ DOM) يمكن تقديم مجلد `public`:
+`python -m http.server 8126 --bind 127.0.0.1 --directory public`
+(طلبات API ستفشل بـ 404/501 وهذا متوقع).
+لاختبار منطق JS يمكن حقن `appState` وهمي في كونسول المتصفح واستدعاء
+الدوال مباشرة (مثال: `renderSubjects()` مع `saveState = function(){}`).
+
+---
+
+## 3) بنية الملفات
+
+```
+/ (جذر المستودع)
+├── server.js            ~2340 سطر: كل مسارات API + middleware المصادقة
+├── db.js                ~1560 سطر: pool الاتصال + كل استعلامات SQL
+├── package.json         الاعتماديات: express, pg, bcryptjs, jsonwebtoken, cookie-parser
+├── render.yaml          إعداد نشر Render (اسم الخدمة studyportal + CSP)
+├── dev-plan.html        قائمة التطوير بصرياً مع علامات ✓ للبنود المنجزة (56 بنداً)
+├── AI_GUIDE.md          هذا الملف
+└── public/
+    ├── index.html       ~3080 سطر: كل الشاشات والمودالات (SPA واحدة)
+    ├── css/main.css     ~2270 سطر: أنماط مخصصة + Tailwind إضافات + استجابات الهاتف
+    ├── js/i18n.js       الترجمات UI (ar/fr/en) + قاموس ترجمة أسماء المواد
+    ├── js/defaults.js   المواد الافتراضية + الجدول الافتراضي (20 حصة)
+    ├── js/state.js      كائن appState + المتغيرات العامة + DAY_KEYS + TIME_COLUMNS
+    ├── js/utils.js      دوال مساعدة (escapeHtml, t, displayName, إلخ)
+    ├── js/app.js        ~10600 سطر: كل منطق الواجهة (380+ دالة عامة)
+    ├── service-worker.js  تخزين مؤقت PWA (CACHE_NAME = study-portal-v7)
+    ├── manifest.json / icon-192.png / icon-512.png / icon-maskable-512.png
+    ├── CNAME / robots.txt / sitemap.xml / google0c83c81fdc4df478.html
+```
+
+**ترتيب تحميل السكربتات في `index.html` مهم جداً:**
+`i18n.js` → `defaults.js` → `state.js` → `utils.js` → `app.js`.
+كل شيء على شكل دوال عامة (global functions) تُستدعى من `onclick` في HTML.
+
+> ⚠️ **لا تقسّم `app.js` ولا `index.html` سطحياً.** يوجد نمط `_orig` (دوال
+> تُستبدل/تُغلّف بعد تعريفها) وترتيب التعريفات مهم. أي إعادة هيكلة يجب أن
+> تحافظ على الترتيب وسلوك الدوال العامة.
+
+---
+
+## 4) قاعدة البيانات (جداول Supabase/Postgres)
+
+الجداول مستخدمة في `db.js` (المخطط نفسه أُنشئ يدوياً على Supabase وليس في الكود):
+
+| الجدول | الاستخدام |
+|---|---|
+| `accounts` | الحسابات الرئيسية: `id, username, password, role ('user'/'admin')` |
+| `users` | الملفات تحت الحساب: `id, account_id, name, password, avatar, grade, term, exam_type, school_year, disabled, created_at` |
+| `user_data` | بيانات المستخدم الكبيرة: `user_id, subjects, timetable, homework, preparation, prep_checked, extras, lang, dark_mode, updated_at` (أغلبها JSON/JSONB) |
+| `user_stats` | `user_id, points, current_streak, longest_streak, last_completed_day, repair_cost, repair_count, last_repair_day` |
+| `daily_progress` | `user_id, day, goal_type, goal_value, current_value, goal_met, completed_at` |
+| `exam_results` | `user_id, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note` |
+| `subject_coefficients` | `user_id, subject_id, coefficient` |
+| `tutoring_sessions` | `user_id, subject_id, name, schedule_type, week_day, interval_days, start_date, end_date, time_start, time_end, room, add_to_timetable` |
+| `tutoring_items` | `session_id, session_date, label, checked, note` |
+| `focus_sessions` | `user_id, subject_id, subject_name, goal, session_type, planned_minutes, started_at, ended_at, actual_minutes, completed, counted_as_task` |
+| `parent_accounts` | `id, email, password, name, phone` |
+| `parent_children` | `parent_id, user_id, confirmed` (0 = طلب معلق، 1 = مؤكد) |
+| `parent_link_codes` | `user_id, code (6 أرقام), expires_at (24 ساعة), used` |
+| `user_badges` | `user_id, badge_id, unlocked_at` (قيد فريد `(user_id, badge_id)`) |
+| `messages` | `user_id, sender ('user'/'admin'), body, is_read, created_at` |
+| `app_settings` | مفاتيح عامة، حالياً `announcement` فقط |
+
+### شكل البيانات داخل `user_data`
+- `subjects`: مصفوفة مواد. كل مادة:
+  - `{ id, name: {ar, fr, en}, examDate, items: [...] }` للمواد العادية،
+  - أو `{ id, name, examDate, sections: [{key, labelKey, badgeKey, items}] }` لمواد بأقسام (الرياضيات: مراقبة 1 و2)،
+  - أو `{ id, name, examDate, type: 'memorization', items: [...] }` لمادة حفظ.
+  - **العنصر (item)** في المواد العادية: `{ code, checked, note, link, corrige, teacher, exercises: {label, items: [{n, text, checked}]} }`.
+  - **العنصر في مادة الحفظ**: `{ code (اسم الدرس), note, link, status: 'none'|'learning'|'memorized', checked }`
+    مع `checked = (status === 'memorized')` للحفاظ على التوافق مع الإحصائيات.
+    الدالة `getMemStatus(item)` تُرجع الحالة الافتراضية للمواد القديمة.
+- `timetable`: `{ monday: [{subjectId, room, start, end, week: 'A'|'B'|'AB'}], ... }` (6 أيام: monday..saturday، 10 أعمدة ساعات 08:00–17:00).
+- `homework`: مصفوفة واجبات `{ id, subjectId, title, due, completed, ... }` (الحذف التلقائي بعد 72 ساعة في `purgeOldHomework`).
+- `preparation`: `{ [subjectId]: [{ id, label, ... }] }` أدوات التحضير.
+- `prep_checked`: `{ date: 'YYYY-MM-DD', checked: { [toolId]: true } }` (تصفير يومي).
+- `extras`: `{ series: [], notes: [], tutorial: {}, notifications: {}, exams: [], theme: 'orange' }`.
+- `lang`: 'ar' | 'fr' | 'en'، `dark_mode`: 0/1.
+
+---
+
+## 5) المصادقة والصلاحيات
+
+ثلاثة أنواع من رموز JWT (مدة 30 يوماً، سرّ واحد `JWT_SECRET`):
+
+| الرمز | الكوكي | الحقل | Middleware | الاستخدام |
+|---|---|---|---|---|
+| حساب | `account_token` | `type:'account'`, `accountId`, `role` | `accountAuthRequired` | إدارة المستخدمين تحت الحساب |
+| مستخدم | `user_token` | `type:'user'`, `userId`, `accountId`, `name` | `userAuthRequired` | كل بيانات المستخدم |
+| ولي أمر | `parent_token` | `type:'parent'`, `parentId` | `parentAuthRequired` | لوحة ولي الأمر |
+
+- `adminRequired` يغلّف `accountAuthRequired` ثم **يقرأ الدور من قاعدة البيانات**
+  (`findAccountByIdWithRole`) ويتأكد `role === 'admin'`.
+- كل مسارات المستخدم تستخدم `req.userId`، وكل استعلامات `db.js` تتحقق من
+  الملكية (`WHERE user_id = $n` أو ربط عبر `tutoring_sessions.user_id`).
+- مسارات ولي الأمر تتحقق أن العلاقة في `parent_children` **مؤكدة** (`confirmed=1`).
+- `GET /api/me` يطرد المستخدم المحذوف أو المعطّل: يمسح `user_token` ويرجع 401،
+  والواجهة (`loadUserData`) ترجع لشاشة المستخدمين.
+- ملاحظة أمنية متبقية: من يملك رمز مستخدم قديماً (30 يوماً) ولم يفتح `/api/me`
+  يمكنه نظرياً استدعاء مسارات API مباشرة حتى بعد التعطيل. مقترح معالجته في
+  بند الأمان (ثانياً/29) بإضافة فحص في `userAuthRequired` أو تقصير عمر الرمز.
+- كل المسارات محمية إلا: `/api/account/register`, `/api/account/login`,
+  `/api/parent/register`, `/api/parent/login`, `/api/announcement` (عام)،
+  والملفات الساكنة + `app.get('*')` التي ترجع `index.html`.
+
+---
+
+## 6) تدفق العمل في الواجهة
+
+1. عند التحميل: `DOMContentLoaded` (في `app.js`) → `applyDirection()` ثم
+   استرجاع الحساب من `localStorage.acc_token` عبر `/api/account/me`.
+2. تسجيل دخول المستخدم عبر `POST /api/users/:userId/login` → `enterUserApp()`
+   → `loadUserData()` → `GET /api/me` → يملأ `appState` → `applyDirection()`
+   → `applyTheme()` → `applyThemeColor()` → `applyLanguage()` → `renderApp()`.
+3. أي تعديل في الواجهة يعدّل `appState` ثم يستدعي `saveState()` (Debounced)
+   التي ترسل `PUT /api/me` بالحقول المتغيرة.
+4. `renderApp()` يستدعي: `updateProgress()`, `renderCountdown()`,
+   `renderSubjects()`, `renderSmartAssistant()`, `switchTab(currentTab)`,
+   `updateHwBadge()`, `renderWeekToggle()`.
+5. ملفات JSON: `openExportModal()` يبني 14 خيار تصدير، و`importJSON()` يقرأ
+   الملف ويستورد ويستدعي `migrateSubjectItems()` ثم `saveState()`.
+
+---
+
+## 7) واجهة قائمة المراجعة (تفاصيل مهمة)
+
+- `renderSubjects()` تبني بطاقات المواد داخل `#subjectsContainer`، مع بحث
+  (`#searchInput`) وفلتر (`#filterSelect`: all / pending / completed).
+- منذ آخر تحديث:
+  - `itemMatchesFilter(item, search, filter)` دالة موحدة للبحث/الفلتر (تبحث في
+    `code`, `note`, `teacher`, `exercises.label`).
+  - البحث يطابق أيضاً **اسم المادة** (تُعرض كل عناصرها).
+  - إذا كان هناك بحث/فلتر ولم يطابق أي عنصر، تُخفى بطاقة المادة.
+  - الفلتر `pending` = غير مكتمل (وفي مواد الحفظ يشمل «لم يُحفظ» + «قيد الحفظ»)،
+    `completed` = «تم الحفظ ✓» في مواد الحفظ.
+- `renderItemRow(...)` للمواد العادية (checkbox، كود، ملاحظة، رابط، حل، أستاذ، تمارين، حذف).
+- **مواد الحفظ** (`subject.type === 'memorization'`، بدون أقسام):
+  - تُضاف من مودال المادة عبر مربع اختيار `#subjectMemorizationToggle`
+    (دالة `toggleSubjectItemsLabel()` تغيّر العنوان والـ placeholder).
+  - كل درس يُعرض بـ `renderMemorizationItemRow`: زر حالة يتبدل بالنقر
+    (`cycleMemorizationStatus`): «لم يُحفظ» → «قيد الحفظ» → «تم الحفظ ✓» → «لم يُحفظ»،
+    مع حقل اسم الدرس (يُخزَّن في `item.code`) وملاحظة اختيارية وزر حذف.
+  - شريط التقدم وبادج `done/total` في رأس البطاقة يحسبان «تم الحفظ ✓» فقط
+    (لأن `checked` مرتبط بالحالة `memorized`)، وكذلك حلقة التقدم العامة.
+  - الإضافة السريعة `quickAddItem` تكتشف مادة الحفظ وتعرض placeholder «اسم الدرس...»
+    وبطول أقصى 120 حرفاً (بدل 20).
+  - عند التعديل: لا يمكن تحويل مادة بأقسام (الرياضيات) إلى مادة حفظ (المربع معطّل).
+- دوال العناصر: `getItemsContainer(sid, secKey)`، `toggleItem`، `updateItemCode`،
+  `updateItemNote`، `deleteItem`، `toggleItemCorrige`، `updateItemTeacher`،
+  نافذة التمارين (`openExercisesModal`…)، الإضافة السريعة (`quickAddItem`/`saveQuickAdd`).
+- `migrateSubjectItems()` / `migrateItemFields(item)` تضيف الحقول الجديدة للأوراق
+  القديمة (`corrige`, `teacher`, `exercises`). لا تحذف شيئاً من بيانات المستخدم.
+
+---
+
+## 8) RTL/LTR والتصميم
+
+- `<html lang="ar" dir="rtl">` افتراضياً. `applyDirection()` في `app.js` تضبط
+  `lang` و`dir` من `appState.lang`: `ar → rtl`، `fr/en → ltr`.
+  تُستدعى في: بداية التشغيل، `loadUserData`، `changeLanguage`، الاستيراد.
+- استخدم **الخصائص المنطقية** دائماً في Tailwind: `ms-*/me-*`، `ps-*/pe-*`،
+  `start-*/end-*`، `text-start/text-end`، `border-s-*/border-e-*`،
+  وفي CSS: `margin-inline-*`, `padding-inline-*`, `margin-inline-end`…
+  لا تستخدم `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`
+  إلا لمواضع فيزيائية مقصودة (أزرار عائمة، تمركز `left-1/2 -translate-x-1/2`،
+  شعارات Google Play/App Store الإنجليزية، الآلة الحاسبة).
+- استثناءات فيزيائية مقصودة: زر AI العائم (`right-4`)، مؤشر الحفظ (`left-4`)،
+  الشريط العائم للتركيز (`right: 20px`)، شاشة الامتحان (خروج يسار/ساعة يمين)،
+  نقاط الإشعارات (`-right-1`).
+- CSS الهاتف في `main.css` كانت تحتوي حشواً فيزيائياً لحقول الدخول/البحث؛
+  حُوّل إلى `padding-block` + `padding-inline`. انتبه لأي `!important` هناك
+  لأنه يتغلب على أصناف Tailwind.
+
+---
+
+## 9) PWA وService Worker
+
+- `public/service-worker.js` يخزّن `urlsToCache` (الصفحة الرئيسية، manifest،
+  الأيقونات، `css/main.css`، و5 ملفات JS) ويستخدم **cache-first** للملفات
+  الساكنة و**network-first** للتنقل.
+- **قاعدة إلزامية:** عند أي تعديل على ملفات `public/` الساكنة ارفع
+  `CACHE_NAME` (حالياً `study-portal-v7`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
+- بعد الرفع: Hard Refresh / إعادة تحميل الصفحة مرتين.
+
+---
+
+## 10) Git وسير العمل مع المستخدم
+
+- المستودع: `https://github.com/ayoub3mk/studyportal`، الفرع `main`، clone محلي
+  في مجلد المشروع (workspace). الهوية المحلية: `ayoub3mk <...@users.noreply.github.com>`.
+- **لا يوجد لدينا رمز رفع (push) إلى GitHub.** المستخدم **يرفع يدوياً** من موقع
+  GitHub (سحب وإفلات الملفات). لذلك:
+  - اعمل commits محلية فقط، لا `git push`.
+  - بعد كل مهمة، أخبر المستخدم بالملفات التي يجب رفعها (داخل `public/` و/أو
+    جذر المستودع مثل `server.js`, `db.js`, `render.yaml`).
+  - عند رفع المستخدم، قد يتقدم `origin/main`. للتحقق: `git fetch origin main`
+    ثم مقارنة الأشجار قبل أي `git reset --hard` (لا تفعل reset إلا إذا كانت
+    الشجرة البعيدة تطابق ما رفعناه).
+- **قاعدة العمل:** بند واحد في كل مرة من قائمة المستخدم، ثم اختبار، ثم تحديث
+  `dev-plan.html`، ثم commit محلي، ثم تقرير قصير بالعربية.
+- الردود للمستخدم بالعربية، بجمل قصيرة وبسيطة.
+- `dev-plan.html` في جذر المشروع (ليس داخل `public` فلا يُرفع مع التطبيق):
+  يعرض 56 بنداً (4 عاجلة + 30 ميزة + 2 إضافية + 20 مرحلة) مع ✓ الأخضر وشريط
+  تقدم. حدّثه بعد كل بند: أضف `done` بدل `pending`، غيّر الحالة إلى «منجز»،
+  وحدّث العداد والنسبة المئوية وعدد «ثانياً/x من 30» وسطر الحالة السفلي.
+- بناء commits: رسالة إنجليزية قصيرة + توقيع
+  `🤖 Generated with Freebuff` و`Co-Authored-By: Freebuff <noreply@freebuff.com>`.
+
+---
+
+## 11) ما أُنجز (سجل الأعمال)
+
+| commit | المحتوى |
+|---|---|
+| `f0b8d99` | تقسيم `index.html` القديم إلى `css/main.css` و`js/*.js` (منجز سابقاً، مرفوع) |
+| `119403d` | **أولاً/1-3 عاجلة:** حذف زر `openMyParentsModal` المكرر/المكسور في `mobileMenu`، إضافة `</button>` الناقص بعد `#hwBadge`، إعادة تسمية `render.ymal` → `render.yaml`. **إضافات ظهرت أثناء الفحص:** حذف زر `openChangePasswordModal` المكرر + div مكرر في مودال الإعدادات، حذف قسم `tab-results` مكرر (67 سطراً)، حذف `</div>` و`</section>` زائدين بعد `tab-progress`. |
+| `5541ee0` | **أولاً/4 RTL/LTR:** إضافة `applyDirection()` واستدعاؤها في التحميل/الدخول/الاستيراد/تغيير اللغة؛ تحويل العشرات من أصناف Tailwind الفيزيائية إلى منطقية (`me-`, `ms-`, `ps-`, `pe-`, `start-`, `text-start`, `text-end`, `border-e-2`) في `index.html` و`app.js`؛ تحويل حشو حقول الدخول/البحث في `main.css` إلى `padding-block/inline`؛ `tutorial-tip i` إلى `margin-inline-end`؛ رفع SW إلى v6. |
+| `cb9ab8e` | **ثانياً/1 الحسابات والمستخدمون:** مراجعة العزل (سليمة). `deleteUser` في `db.js` صار يحذف داخل معاملة واحدة كل صفوف المستخدم (tutoring_items عبر sessions، tutoring_sessions، exam_results، subject_coefficients، daily_progress، user_stats، user_badges، focus_sessions، messages، parent_link_codes، parent_children، user_data) ثم `users`. `DELETE /api/users/:userId` يمسح `aiChats[userId]`. `/api/me` يطرد المستخدم المحذوف/المعطّل (يمسح الكوكي ويرجع 401). |
+| (آخر commit) | **ثانياً/2 مواد الحفظ + هذا الدليل:** نوع المادة `memorization`، مربع اختيار في مودال المادة، 3 حالات لكل درس مع زر تبديل، شريط تقدم وبادج، بحث/فلتر محسّنان (اسم المادة + إخفاء البطاقات الفارغة + دالة `itemMatchesFilter` موحدة)، إضافة سريعة باسم درس، رفع SW إلى v7، إنشاء `AI_GUIDE.md`. |
+
+التقدم الحالي في `dev-plan.html`: **6 من 56** (أولاً 4/4، ثانياً 2/30، ثالثاً 0/2، رابعاً 0/20).
+
+---
+
+## 12) ما لم يُنجز (المتبقي)
+
+القائمة الكاملة الحية في `dev-plan.html`. المتبقي باختصار:
+
+**ثانياً — الميزات الـ30 (المتبقي 28):**
+3 التمارين (Drag&Drop، بادج 2/5، حفظ Debounced) — 4 الجدول (A/B، currentWeekLetter، استعادة 20 حصة) — 5 الواجبات (حذف 72 ساعة، فرز) — 6 التحضير (تصفير يومي، نافذة الأدوات) — 7 النقاط/Streak (الترميم، +15/+20/+50) — 8 الشارات (44، progress ring، Toast/صوت) — 9 الإحصائيات (Chart.js) — 10 النتائج (المعدل الموزون، رسم بياني) — 11 جدول الامتحانات — 12 الملاحظات — 13 السلاسل (Migration إلى items) — 14 الآلة الحاسبة (إخفاء Sharp أو زر Mathda خلف toggle) — 15 Pomodoro (نمط FlipClock، الشريط العائم) — 16 وضع الامتحان (FlipClock، beforeunload) — 17 PWA (manifest، shortcuts) — 18 المظهر واللغة — 19 تصدير/استيراد JSON (14 خياراً) — 20 المحادثة (Polling، المقروءة) — 21 لوحة ولي الأمر — 22 لوحة المدير — 23 المساعد الذكي (سياق، تحليل أداء، خطة مراجعة، تلخيص، أسئلة، إدخال صوتي لاحقاً) — 24 دروس خصوصية (حضور أوتوماتيكي، عداد، تعديل يدوي، «إضافة إلى جدول الأوقات») — 25 التقدم — 26 الإعدادات — 27 الإشعارات — 28 الجولة التعليمية — 29 الأمان (يشمل ملاحظة الرموز القديمة أعلاه) — 30 نظام CSS.
+
+**ثالثاً — إضافي (2):** 1 وحدة «بكجات» (Packs)، 2 تحسين تجربة المحمول وسرعة التحميل + RTL/LTR.
+
+**رابعاً — 20 مرحلة متقدمة:** 1 العطل المدرسية (`school_holidays` + تخطي A/B) — 2 الثلاثيات (`terms` + فلتر + معدل سنوي) — 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) — 8 Background Sync — 9 تحسين AI (مكرر) — 10 المكافآت — 11 الاجتماعية (WebSocket) — 12 تحسينات سريعة (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
+
+**الترتيب المقترح في القائمة:** بعد الميزات الوظيفية (ثانياً/1-7، 10، 14، 15، 23-24)
+ثم ثالثاً، ثم المراحل: 1 → 2 → 3 → 5 → 4 → 12 → 9 → 10 → 6 → 7 → 8 → 14 → 19 → 16 → 17 → 15 → 18 → 13 → 11 → 20.
+الخطوة التالية المقترحة مباشرة: **ثانياً/3 نظام التمارين** أو **ثانياً/4 الجدول الأسبوعي**.
+
+> عند بلوغ أي مرحلة تستخدم خدمة خارجية (Cloudinary، SMTP، Push، WebSocket…)
+> ابحث عن الخدمة أولاً قبل كتابة الكود واعرض على المستخدم طريقة الإعداد.
+
+---
+
+## 13) ملاحظات ومخاطر معروفة
+
+- **جولة تعليمية**: خطواتها تعتمد على عناصر DOM وonclick؛ أي تغيير في أسماء
+  الدوال/المعرفات قد يكسرها. اختبر `checkTutorialCompletionAfterAdd` عند تعديل مودال المادة.
+- **`renderApp()`** يعيد رسم كل شيء؛ الدوال التي تعتمد على DOM بعد التعديل
+  يجب أن تستدعي `renderSubjects()` أو `renderApp()` كما في الكود الحالي.
+- **`saveState()`** Debounced؛ بعض الدوال تستدعيها مباشرة. لا ترسل حقولاً
+  غير موجودة في `PUT /api/me` (السيرفر يتجاهل غير المعروف).
+- **regex-search في CSS/HTML**: استخدم البحث النصي بحذر مع اللغة العربية.
+- **Service Worker** قد يسبب رؤية نسخة قديمة أثناء الاختبار: استخدم منفذاً
+  جديداً أو تصفحاً متخفياً أو امسح الـ registrations/caches.
+- **Tailwind CDN** يحذر أنه للإنتاج؛ مقبول حالياً ولا تغيّره بدون طلب.
+- **الحساب الإداري**: `role='admin'` يُضبط يدوياً في جدول `accounts` على Supabase.
+- **اللهجة/اللغة**: النصوص الديناميكية في `app.js` عربية مباشرة (ليست كلها في
+  i18n). حافظ على ذلك ما لم يُطلب تعميم الترجمة (بند الصقل ثانياً/19).
+
+---
+
+## 14) استراتيجية الاختبار بعد كل تعديل
+
+1. `node --check` على الملفات المعدلة (server.js/db.js/app.js).
+2. اختبار واجهة بمتصفح (منفذ جديد + incognito) عند الإمكان: شاشة الدخول،
+   وحقن حالات اختبار في الكونسول للدوال المعنية. اقرأ الكونسول.
+3. اختبارات المستخدم بعد الرفع على Render:
+   - تسجيل دخول (حساب + مستخدم)، كل 12 تبويباً، 3 لغات + RTL/LTR،
+     الوضع الليلي + 6 ألوان، Pomodoro + وضع الامتحان، AI chat،
+     الشارات + النتائج + دروس خصوصية، مواد الحفظ، Hard Refresh + SW بلا 404،
+     تصدير/استيراد JSON، محادثة المدير، ولي الأمر، لوحة المدير.
+4. لا تدّعِ أن شيئاً «يعمل» إذا لم ترَ النتيجة بنفسك؛ قل ما تحققت منه وما لم تتحقق منه.
+
+---
+
+## 15) قواعد سريعة للمساعد القادم
+
+1. اقرأ `AI_GUIDE.md` ثم `dev-plan.html` ثم `git log --oneline -5`.
+2. نفّذ بنداً واحداً فقط، بالحد الأدنى من التعديلات، دون تغيير التصميم.
+3. حافظ على RTL/LTR بالخصائص المنطقية وأعد فحص أي CSS فيزيائي جديد.
+4. غيّر `CACHE_NAME` في `service-worker.js` عند تعديل `public/`.
+5. حدّث `dev-plan.html` (علامة ✓ + عدادات + شريط تقدم + سطر الحالة).
+6. `node --check` ثم اختبار ما أمكن، ثم commit محلي (بدون push).
+7. أخبر المستخدم بالعربية: ماذا تغيّر، وما لم تتحقق منه، وأي ملفات يرفعها يدوياً
+   (داخل `public/` أم في الجذر).
