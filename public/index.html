@@ -455,8 +455,6 @@ tailwind.config = {
 </button>
 
                             <!-- أولياء الأمور -->
-                            <button onclick="openMyParentsModal(); toggleMobileMenu();"
-                            <!-- أولياء الأمور -->
                             <button onclick="openMyParentsModal(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
                                 <i class="fa-solid fa-user-shield text-emerald-500 w-5 text-center"></i>
                                 <span>إدارة أولياء الأمور</span>
@@ -649,6 +647,7 @@ tailwind.config = {
             <button onclick="switchTab('homework')" data-tab="homework" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                 <i class="fa-solid fa-book-bookmark mr-1"></i> <span data-i18n="tabHomework">الواجبات</span>
                 <span id="hwBadge" class="hidden ml-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+            </button>
             <button onclick="switchTab('stats')" data-tab="stats" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-chart-line mr-1"></i> <span data-i18n="tabStats">الإحصائيات</span>
 </button>
@@ -994,8 +993,6 @@ tailwind.config = {
         </div>
         
     </section>
-        </div>
-    </section>
         <!-- تبويب النتائج -->
     <section id="tab-results" class="hidden">
         
@@ -1065,74 +1062,6 @@ tailwind.config = {
         </div>
         
     </section>    <!-- تبويب النتائج -->
-    <section id="tab-results" class="hidden">
-        
-        <!-- ملخص عام -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3">
-                <div class="flex items-center gap-2 mb-1">
-                    <i class="fa-solid fa-chart-line text-brand-500 text-xs"></i>
-                    <p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">المعدل العام</p>
-                </div>
-                <p class="text-2xl font-black text-slate-900 dark:text-white" id="resAverage">—</p>
-                <p class="text-[9px] text-slate-400">من 20</p>
-            </div>
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3">
-                <div class="flex items-center gap-2 mb-1">
-                    <i class="fa-solid fa-list-check text-emerald-500 text-xs"></i>
-                    <p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">عدد الامتحانات</p>
-                </div>
-                <p class="text-2xl font-black text-slate-900 dark:text-white" id="resCount">0</p>
-            </div>
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3">
-                <div class="flex items-center gap-2 mb-1">
-                    <i class="fa-solid fa-arrow-up text-emerald-500 text-xs"></i>
-                    <p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">الأفضل</p>
-                </div>
-                <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400" id="resBest">—</p>
-                <p class="text-[9px] text-slate-400" id="resBestSubject">—</p>
-            </div>
-            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3">
-                <div class="flex items-center gap-2 mb-1">
-                    <i class="fa-solid fa-arrow-down text-red-500 text-xs"></i>
-                    <p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">الأضعف</p>
-                </div>
-                <p class="text-2xl font-black text-red-600 dark:text-red-400" id="resWorst">—</p>
-                <p class="text-[9px] text-slate-400" id="resWorstSubject">—</p>
-            </div>
-        </div>
-        
-        <!-- أزرار -->
-        <div class="mb-4 flex flex-wrap gap-2">
-            <button onclick="openAddResultModal()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold flex items-center gap-1 shadow">
-                <i class="fa-solid fa-plus"></i>
-                <span>إضافة نتيجة</span>
-            </button>
-            <button onclick="openCoefficientsModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold flex items-center gap-1">
-                <i class="fa-solid fa-sliders"></i>
-                <span>معاملات المواد</span>
-            </button>
-        </div>
-        
-        <!-- معدلات المواد -->
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
-            <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                <i class="fa-solid fa-chart-simple text-brand-500 mr-1"></i>
-                <span>معدلات المواد</span>
-            </h3>
-            <div id="subjectAverages" class="space-y-3"></div>
-        </div>
-        
-        <!-- قائمة النتائج -->
-        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4">
-            <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                <i class="fa-solid fa-list text-brand-500 mr-1"></i>
-                <span>سجل الامتحانات</span>
-            </h3>
-            <div id="resultsList" class="space-y-2"></div>
-        </div>
-        
-    </section>
 <!-- ============================================================
      تبويب التحضير
      ============================================================ -->
@@ -1369,8 +1298,6 @@ tailwind.config = {
     <p class="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 mr-6">أعد مشاهدة الإرشادات من البداية</p>
 </div>
 
-<div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3 mt-2">
-    <button type="button" onclick="openChangePasswordModal()"
 <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3 mt-2">
     <button type="button" onclick="openChangePasswordModal()" class="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
         <i class="fa-solid fa-key"></i> تغيير كلمة السر
@@ -2880,7 +2807,6 @@ tailwind.config = {
             <button onclick="saveSeries()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">حفظ</button>
         </div>
     </div>
-</div>
 </div>
 
 <!-- ===== نافذة ملاحظة ===== -->
