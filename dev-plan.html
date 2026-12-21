@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Portal — قائمة التطوير</title>
+<style>
+  :root{
+    --bg:#f4f6fb; --card:#ffffff; --ink:#1e2433; --muted:#5b6478;
+    --line:#e3e7f0; --accent:#4f46e5; --done:#16a34a; --done-bg:#f0fdf4;
+    --wait:#94a3b8; --chip:#eef0ff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1420; --card:#171d2c; --ink:#e7ebf5; --muted:#9aa4bb;
+      --line:#263048; --accent:#8b85ff; --done:#4ade80; --done-bg:#11231a;
+      --wait:#64748b; --chip:#232b45;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
+    line-height:1.6; font-size:15px;
+  }
+  .page{max-width:920px; margin:0 auto; padding:24px 16px 64px}
+  header.top{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:22px 22px 18px; margin-bottom:18px;
+  }
+  .brand{font-size:12px; letter-spacing:.14em; color:var(--accent); font-weight:700}
+  h1{margin:4px 0 2px; font-size:24px}
+  .sub{color:var(--muted); font-size:14px; margin:0}
+  .meta{margin-top:10px; font-size:13px; color:var(--muted)}
+  .progress-wrap{margin-top:16px}
+  .progress-top{display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px; font-weight:600}
+  .progress-bar{height:10px; background:var(--line); border-radius:99px; overflow:hidden}
+  .progress-fill{height:100%; width:8.9%; background:linear-gradient(90deg,var(--done),#34d399); border-radius:99px}
+  .legend{display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:var(--muted); margin-top:12px}
+  .legend b{color:var(--ink)}
+  .legend .ok{color:var(--done)}
+
+  section.card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:18px 18px 10px; margin-bottom:18px;
+  }
+  .sec-head{display:flex; align-items:center; gap:10px; margin:0 0 12px; padding-bottom:10px; border-bottom:1px solid var(--line)}
+  .sec-head h2{margin:0; font-size:18px; flex:1}
+  .count{font-size:12px; font-weight:700; background:var(--chip); color:var(--accent); padding:3px 10px; border-radius:99px; white-space:nowrap}
+  .count.all-done{background:var(--done-bg); color:var(--done)}
+
+  ul.items{list-style:none; margin:0; padding:0}
+  li.item{
+    display:flex; gap:12px; align-items:flex-start;
+    padding:10px 10px; border-radius:10px; margin-bottom:4px;
+  }
+  li.item.done{background:var(--done-bg)}
+  li.item .mark{
+    flex:0 0 24px; height:24px; margin-top:2px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:800; font-size:14px; border:2px solid var(--wait); color:transparent;
+  }
+  li.item.done .mark{border-color:var(--done); background:var(--done); color:#fff}
+  li.item .body{flex:1; min-width:0}
+  .title{font-weight:600}
+  li.item.done .title{color:var(--done)}
+  li.item.pending .title{color:var(--ink)}
+  .num{display:inline-block; min-width:22px; color:var(--muted); font-weight:700}
+  .desc{color:var(--muted); font-size:13.5px; margin-top:2px}
+  .desc ul{margin:4px 0 0; padding-right:18px}
+  .desc li{margin:2px 0}
+  .state{font-size:11.5px; font-weight:700; padding:2px 8px; border-radius:99px; white-space:nowrap; margin-top:2px}
+  .state.ok{background:var(--done-bg); color:var(--done); border:1px solid var(--done)}
+  .state.wait{background:transparent; color:var(--muted); border:1px solid var(--line)}
+
+  .extra{
+    margin:6px 10px 12px; padding:10px 14px; border-radius:10px;
+    border:1px dashed var(--done); background:var(--done-bg); font-size:13.5px;
+  }
+  .extra b{color:var(--done)}
+  .extra ul{margin:6px 0 0; padding-right:18px; color:var(--ink)}
+
+  .ref{background:var(--card); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:18px}
+  .ref h2{margin:0 0 8px; font-size:16px}
+  .ref .tag{font-size:11.5px; color:var(--muted); font-weight:400}
+  .ref ol, .ref ul{margin:0; padding-right:20px; color:var(--muted); font-size:13.5px}
+  .ref li{margin:3px 0}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+  @media (max-width:700px){ .grid2{grid-template-columns:1fr} }
+  footer{color:var(--muted); font-size:12.5px; text-align:center; margin-top:24px}
+  @media print{
+    body{background:#fff}
+    .page{max-width:none; padding:0}
+    section.card,.ref,header.top{break-inside:avoid; border-color:#ccc}
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header class="top">
+    <div class="brand">STUDY PORTAL</div>
+    <h1>قائمة التطويرات والإصلاحات التفصيلية</h1>
+    <p class="sub">تطوير وظيفي وميزات فقط — التصميم الحالي يبقى كما هو.</p>
+    <div class="meta">منجز سابقاً: تقسيم <code>index.html</code> إلى CSS و JS.</div>
+    <div class="progress-wrap">
+      <div class="progress-top"><span>التقدم</span><span>5 من 56 بنداً منجز</span></div>
+      <div class="progress-bar"><div class="progress-fill"></div></div>
+    </div>
+    <div class="legend">
+      <span><b class="ok">✓</b> منجز</span>
+      <span><b>○</b> بانتظار التنفيذ</span>
+      <span>آخر تحديث: 21 ديسمبر 2026</span>
+    </div>
+  </header>
+
+  <!-- أولاً -->
+  <section class="card">
+    <div class="sec-head"><h2>أولاً: إصلاحات عاجلة (أخطاء في الكود الحالي)</h2><span class="count all-done">4 / 4</span></div>
+    <ul class="items">
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> إصلاح وسم &lt;button&gt; المكسور في mobileMenu</div><div class="desc">زر أولياء الأمور مكرر وبدون إغلاق &gt; قبل التعليق — يسبب خلل القائمة على الهاتف.</div></div><span class="state ok">منجز</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> إصلاح وسم hwBadge في التبويبات</div><div class="desc">بدون &lt;/span&gt; و &lt;/button&gt;.</div></div><span class="state ok">منجز</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> إصلاح الخطأ الإملائي في render.ymal → render.yaml</div></div><span class="state ok">منجز</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">4.</span> مراجعة أنماط RTL/LTR في كل الشاشات الجديدة</div><div class="desc">تطبيق الاتجاه حسب اللغة عند التحميل والاستيراد + تحويل الهوامش والمحاذاة والمواضع إلى خصائص منطقية (start/end) + رفع إصدار Service Worker إلى v6.</div></div><span class="state ok">منجز</span></li>
+    </ul>
+    <div class="extra">
+      <b>إصلاحات إضافية منجزة (ظهرت أثناء الفحص):</b>
+      <ul>
+        <li>حذف زر مكرر ومقطوع لـ openChangePasswordModal + div أصفر مكرر في نافذة الإعدادات.</li>
+        <li>حذف قسم tab-results مكرر (67 سطراً متطابقاً).</li>
+        <li>حذف &lt;/div&gt; و &lt;/section&gt; زائدين بعد tab-progress.</li>
+        <li>فحص توازن الوسوم: div 600/600 — section 12/12 — button 217/217.</li>
+        <li>اختبار محلي: شاشة الدخول ظاهرة، 217 زراً، القائمة 13 زراً، لا أخطاء في الكونسول.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ثانياً -->
+  <section class="card">
+    <div class="sec-head"><h2>ثانياً: تطويرات الميزات الأساسية (الـ30 ميزة)</h2><span class="count">1 / 30</span></div>
+    <ul class="items">
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> الحسابات والمستخدمون</div><div class="desc"><ul><li>مراجعة العزل التام بين المستخدمين (JWT + req.userId) في كل المسارات.</li><li>التأكد من cascade delete عند حذف مستخدم.</li></ul></div><div class="desc">تمّت المراجعة: كل المسارات تستخدم req.userId وتتحقق من الملكية. حذف المستخدم صار يحذف كل بياناته المرتبطة داخل معاملة واحدة. طرد المستخدم المحذوف أو المعطّل عند فتح التطبيق.</div></div><span class="state ok">منجز</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> قائمة المراجعة</div><div class="desc"><ul><li>إضافة حقل «مواد الحفظ» (نوع مادة memorization).</li><li>حالة لكل درس حفظ: «تم الحفظ ✓» / «قيد الحفظ» / «لم يُحفظ» + شريط تقدم.</li><li>تحسين البحث والفلترة.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> نظام التمارين</div><div class="desc"><ul><li>الحفاظ على Drag &amp; Drop والأسهم ↑↓.</li><li>مراجعة البادج 2/5 وحفظ النص Debounced.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">4.</span> الجدول الأسبوعي</div><div class="desc"><ul><li>تحسين جدول A/B ومنطق currentWeekLetter().</li><li>التأكد من استعادة الجدول الافتراضي (20 حصة).</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">5.</span> الواجبات</div><div class="desc"><ul><li>مراجعة الحذف التلقائي بعد 72 ساعة.</li><li>تحسين الفرز والمواعيد الذكية.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">6.</span> التحضير</div><div class="desc"><ul><li>التأكد من التصفير اليومي التلقائي (prepChecked.date).</li><li>تحسين نافذة إدارة الأدوات.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">7.</span> النقاط والـ Streak</div><div class="desc"><ul><li>مراجعة calculateCurrentStreak() ومنطق الترميم.</li><li>التأكد من +15 مهمة، +20 هدف، +50 لـ 7 أيام.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">8.</span> الشارات (44 شارة)</div><div class="desc"><ul><li>تدقيق منطق الفتح في checkAndUnlockBadges() وضمان حفظها في user_badges.</li><li>إصلاح Progress Ring والعرض في الواجهة.</li><li>التأكد من إشعار الفتح (Toast + صوت + تتابع).</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">9.</span> الإحصائيات المتقدمة</div><div class="desc"><ul><li>مراجعة Line Chart / Bar Chart / Heatmap / KPIs.</li><li>التأكد من Chart.js 4.4.0.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">10.</span> النتائج والمعاملات</div><div class="desc"><ul><li>تحسين عرض المعدل الموزون.</li><li>إضافة رسم بياني للمعدل (اختياري لاحقاً مع الثلاثيات).</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">11.</span> جدول الامتحانات</div><div class="desc"><ul><li>مراجعة التقويم الشهري والقائمة والـ Badge.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">12.</span> الملاحظات</div><div class="desc"><ul><li>مراجعة الألوان والتثبيت والبحث.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">13.</span> السلاسل</div><div class="desc"><ul><li>مراجعة Migration من total/done إلى items.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">14.</span> الآلة الحاسبة</div><div class="desc"><ul><li>نزع/إخفاء حاسبة Sharp الداخلية أو وضع زر يفتح Mathda (mathda.com).</li><li>إبقاء الخيار خلف toggle في الإعدادات إن أردت.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">15.</span> Pomodoro</div><div class="desc"><ul><li>اعتماد نمط FlipClock (flipclock.com) للعداد التنازلي.</li><li>مراجعة الجلسة النشطة والشريط العائم.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">16.</span> وضع الامتحان</div><div class="desc"><ul><li>اعتماد FlipClock للمؤقت أيضاً.</li><li>مراجعة beforeunload ومنع الإغلاق.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">17.</span> PWA</div><div class="desc"><ul><li>رفع إصدار Service Worker عند أي إضافة ملفات static.</li><li>مراجعة manifest والـ shortcuts.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">18.</span> المظهر واللغة</div><div class="desc"><ul><li>الحفاظ على 3 لغات (ar/fr/en) و6 ألوان وDark Mode.</li><li>التأكد من سلوك RTL/LTR.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">19.</span> تصدير/استيراد JSON</div><div class="desc"><ul><li>مراجعة الخيارات الـ14 والـ Migration.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">20.</span> المحادثة (User ↔ Admin)</div><div class="desc"><ul><li>مراجعة Polling 10s/60s وتحديد المقروءة.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">21.</span> لوحة ولي الأمر</div><div class="desc"><ul><li>مراجعة تدفق الكود 6 أرقام والموافقة (confirmed=1).</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">22.</span> لوحة المدير</div><div class="desc"><ul><li>مراجعة الـ 4 تبويبات (نظرة عامة، المستخدمون، المحادثات، إعلان).</li><li>التأكد من role في DB.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">23.</span> المساعد الذكي (AI)</div><div class="desc"><ul><li>تحسين السياق (نقاط، واجبات، جدول).</li><li>إضافة: تحليل الأداء، خطة مراجعة، تلخيص ملاحظات، توليد أسئلة.</li><li>إدخال صوتي (Web Speech API) — مرحلة لاحقة.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">24.</span> دروس خصوصية</div><div class="desc"><ul><li>الحضور الأوتوماتيكي: أي حصة بتاريخ اليوم/ماضٍ تُعلَّم «حضر» تلقائياً.</li><li>عداد حضور + إمكانية تعديل يدوي.</li><li>إظهار خيار «إضافة إلى جدول الأوقات» بوضوح ومزامنته مع timetable.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">25.</span> التقدم</div><div class="desc"><ul><li>مراجعة بطاقات النقاط/Streak/الأيام الفائتة وشبكة 30 يوم.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">26.</span> الإعدادات</div><div class="desc"><ul><li>مراجعة حفظ الصورة base64 والتحقق من تكرار الاسم.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">27.</span> الإشعارات</div><div class="desc"><ul><li>مراجعة 3 مصادر (يومي/امتحان/هدف) وزر الاختبار.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">28.</span> الجولة التعليمية</div><div class="desc"><ul><li>مراجعة 17 خطوة والتتبع والفحص التلقائي.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">29.</span> الأمان</div><div class="desc"><ul><li>التأكد من إصلاحات IDOR / Admin role / JWT_SECRET / SW cache.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">30.</span> نظام CSS</div><div class="desc"><ul><li>الحفاظ على Tailwind + CSS Variables + Dark Mode.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+    </ul>
+  </section>
+
+  <!-- ثالثاً -->
+  <section class="card">
+    <div class="sec-head"><h2>ثالثاً: تطويرات إضافية مطلوبة منك</h2><span class="count">0 / 2</span></div>
+    <ul class="items">
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> وحدة «بكجات» (Packs)</div><div class="desc"><ul><li>حزم مراجعة/تمارين قابلة للاستيراد والربط بالمواد.</li><li>واجهة إنشاء/تعديل/حذف حزمة + إسنادها لمادة.</li><li>(إن كنت تقصد باقات اشتراك/عروض، وضّح لي وسأعدّل).</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> تحسين الواجهة العامة</div><div class="desc"><ul><li>تحسين تجربة المحمول وسرعة التحميل (بدون تغيير التصميم الجوهري).</li><li>إصلاح أي مشاكل RTL/LTR.</li></ul></div></div><span class="state wait">بانتظار التنفيذ</span></li>
+    </ul>
+  </section>
+
+  <!-- رابعاً -->
+  <section class="card">
+    <div class="sec-head"><h2>رابعاً: المراحل المتقدمة (خارطة الطريق — 20 مرحلة)</h2><span class="count">0 / 20</span></div>
+    <ul class="items">
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> المرحلة 1: العطل المدرسية</div><div class="desc">جدول school_holidays + تخطي أسابيع A/B في currentWeekLetter().</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> المرحلة 2: الثلاثيات الثلاثة</div><div class="desc">جدول terms + فلتر النتائج حسب الثلاثي + معدل سنوي.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> المرحلة 3: توزيع الفروض</div><div class="desc">جدول exam_schedule + تبويب «الفروض» + تنبيه قبل يوم.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">4.</span> المرحلة 4: الاستخراج حسب المدة</div><div class="desc">من→إلى + خيارات + PDF/صورة (html2canvas + jspdf).</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">5.</span> المرحلة 5: طباعة الجدول</div><div class="desc">@media print محسّن + دوال printTimetable/printExams/printExtract.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">6.</span> المرحلة 6: رفع الملفات ⭐</div><div class="desc">Cloudinary ×3 + Multer + Viewer + 5 أماكن رفع.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">7.</span> المرحلة 7: Offline Mode</div><div class="desc">IndexedDB + مؤشر حالة (idb).</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">8.</span> المرحلة 8: Background Sync</div><div class="desc">Queue + sync event.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">9.</span> المرحلة 9: تحسين AI</div><div class="desc">مكرر ضمن ثانياً/23.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">10.</span> المرحلة 10: المكافآت</div><div class="desc">صندوق يومي + متجر نقاط + مستويات + مضاعفات.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">11.</span> المرحلة 11: الاجتماعية ⭐</div><div class="desc">أصدقاء + تحديات + مجموعات + مسابقات (WebSocket).</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">12.</span> المرحلة 12: تحسينات سريعة</div><div class="desc">وسوم + مفضلة + ألوان مواد + Ctrl+K + حذف جماعي + CSV.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">13.</span> المرحلة 13: التنظيم</div><div class="desc">مجلدات + قوالب ملاحظات + [[note_id]] + PDF.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">14.</span> المرحلة 14: البصري</div><div class="desc">خلفيات ديناميكية + أصوات + Lo-Fi + وضع ليلي تلقائي.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">15.</span> المرحلة 15: التقارير ⭐</div><div class="desc">تقرير أسبوعي + SMTP + Google Calendar + Dashboard.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">16.</span> المرحلة 16: الأمان المتقدم</div><div class="desc">2FA (TOTP) + PIN/WebAuthn + تشفير AES-256.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">17.</span> المرحلة 17: المحتوى الذكي</div><div class="desc">مصادر + YouTube + قاموس + Mind Map + QR.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">18.</span> المرحلة 18: المحمول</div><div class="desc">Web Push + Widget + إشعارات ذكية + Quick Actions.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">19.</span> المرحلة 19: الصقل</div><div class="desc">اختصارات + Tooltips + i18n كامل + وضع طباعة.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">20.</span> المرحلة 20: الفريدة</div><div class="desc">Pomodoro جماعي + Screenshot إنجاز + شهادة PDF + Heatmap سنوي.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+    </ul>
+  </section>
+
+  <!-- خامساً + سادساً -->
+  <div class="grid2">
+    <section class="ref">
+      <h2>خامساً: ترتيب التنفيذ المقترح <span class="tag">(للمرجع)</span></h2>
+      <ol>
+        <li>إصلاحات عاجلة (أولاً/1-3)</li>
+        <li>تطويرات الميزات الوظيفية (ثانياً/1-7، 10، 14، 15، 23-24)</li>
+        <li>تطويرات إضافية (ثالثاً/1-2)</li>
+        <li>المراحل المتقدمة: 1 → 2 → 3 → 5 → 4 → 12 → 9 → 10 → 6 → 7 → 8 → 14 → 19 → 16 → 17 → 15 → 18 → 13 → 11 → 20</li>
+      </ol>
+    </section>
+    <section class="ref">
+      <h2>سادساً: الاختبار بعد كل تطوير <span class="tag">(للمرجع)</span></h2>
+      <ol>
+        <li>تسجيل دخول (حساب + مستخدم)</li>
+        <li>كل 12 تبويب</li>
+        <li>3 لغات (ar/fr/en) + RTL/LTR</li>
+        <li>الوضع الليلي + 6 ألوان</li>
+        <li>Pomodoro + وضع الامتحان</li>
+        <li>AI chat</li>
+        <li>الشارات + النتائج + دروس خصوصية (حضور أوتوماتيكي)</li>
+        <li>مواد الحفظ (تم الحفظ / قيد الحفظ / لم يُحفظ)</li>
+        <li>Hard Refresh + Service Worker (بلا 404)</li>
+        <li>تصدير/استيراد JSON + محادثة المدير + ولي الأمر + لوحة المدير</li>
+      </ol>
+    </section>
+  </div>
+
+  <footer>
+    الحالة: 5 بنود منجزة في الكود المحلي — غير مرفوعة بعد إلى GitHub.
+  </footer>
+
+</main>
+</body>
+</html>
