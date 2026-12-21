@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v5';
+var CACHE_NAME = 'study-portal-v6';
 var urlsToCache = [
     '/',
     '/manifest.json',

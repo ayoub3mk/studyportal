@@ -127,23 +127,23 @@ tailwind.config = {
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">اسم الحساب</label>
                             <div class="relative">
-                                <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="text" id="accLoginUsername" required autocomplete="username" placeholder="اسم الحساب" class="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
+                                <i class="fa-solid fa-user absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="accLoginUsername" required autocomplete="username" placeholder="اسم الحساب" class="w-full ps-11 pe-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
                             </div>
                         </div>
                         
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">كلمة السر</label>
                             <div class="relative">
-                                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="password" id="accLoginPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
+                                <i class="fa-solid fa-lock absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="password" id="accLoginPassword" required autocomplete="current-password" placeholder="••••••••" class="w-full ps-11 pe-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
                             </div>
                         </div>
                         
                         <p id="accLoginError" class="text-xs font-bold text-red-500 text-center hidden"></p>
                         
                         <button type="submit" id="accLoginBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-500 to-amber-500 hover:from-brand-600 hover:to-amber-600 text-white text-sm font-black shadow-lg transition-all">
-                            <i class="fa-solid fa-right-to-bracket mr-2"></i> دخول
+                            <i class="fa-solid fa-right-to-bracket me-2"></i> دخول
                         </button>
                     </form>
                     
@@ -157,31 +157,31 @@ tailwind.config = {
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">اسم الحساب</label>
                             <div class="relative">
-                                <i class="fa-solid fa-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="text" id="accRegisterUsername" required minlength="3" autocomplete="username" placeholder="3 أحرف على الأقل" class="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
+                                <i class="fa-solid fa-user absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="text" id="accRegisterUsername" required minlength="3" autocomplete="username" placeholder="3 أحرف على الأقل" class="w-full ps-11 pe-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
                             </div>
                         </div>
                         
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">كلمة السر</label>
                             <div class="relative">
-                                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="password" id="accRegisterPassword" required minlength="4" autocomplete="new-password" placeholder="4 أحرف على الأقل" class="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
+                                <i class="fa-solid fa-lock absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="password" id="accRegisterPassword" required minlength="4" autocomplete="new-password" placeholder="4 أحرف على الأقل" class="w-full ps-11 pe-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
                             </div>
                         </div>
                         
                         <div>
                             <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">تأكيد كلمة السر</label>
                             <div class="relative">
-                                <i class="fa-solid fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
-                                <input type="password" id="accRegisterPassword2" required autocomplete="new-password" placeholder="أعد كتابة كلمة السر" class="w-full pl-11 pr-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
+                                <i class="fa-solid fa-lock absolute start-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                                <input type="password" id="accRegisterPassword2" required autocomplete="new-password" placeholder="أعد كتابة كلمة السر" class="w-full ps-11 pe-4 py-3.5 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-brand-500 transition-all">
                             </div>
                         </div>
                         
                         <p id="accRegisterError" class="text-xs font-bold text-red-500 text-center hidden"></p>
                         
                         <button type="submit" id="accRegisterBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-500 to-amber-500 hover:from-brand-600 hover:to-amber-600 text-white text-sm font-black shadow-lg transition-all">
-                            <i class="fa-solid fa-user-plus mr-2"></i> إنشاء الحساب
+                            <i class="fa-solid fa-user-plus me-2"></i> إنشاء الحساب
                         </button>
                     </form>
                     
@@ -189,7 +189,7 @@ tailwind.config = {
             </div>
             
             <p class="text-center text-[11px] font-semibold text-white/80 mt-6">
-    <i class="fa-solid fa-shield-halved mr-1"></i> بياناتك محفوظة بأمان
+    <i class="fa-solid fa-shield-halved me-1"></i> بياناتك محفوظة بأمان
 </p>
 
 <div class="mt-6 pt-4 border-t border-white/20 text-center">
@@ -305,7 +305,7 @@ tailwind.config = {
         <input type="checkbox" id="copyFromExisting" onchange="toggleCopyOptions()" class="w-4 h-4 rounded accent-brand-600">
         <span class="text-xs font-bold text-blue-700 dark:text-blue-300">نسخ إعدادات من مستخدم موجود</span>
     </label>
-    <p class="text-[10px] text-blue-600 dark:text-blue-400 mt-1 mr-6">ينسخ: المواد + الجدول + إعدادات الملف (بدون الأوراق)</p>
+    <p class="text-[10px] text-blue-600 dark:text-blue-400 mt-1 ms-6">ينسخ: المواد + الجدول + إعدادات الملف (بدون الأوراق)</p>
     
     <div id="copyOptions" class="hidden mt-3 pt-3 border-t border-blue-200 dark:border-blue-800 space-y-3">
         <div>
@@ -319,7 +319,7 @@ tailwind.config = {
             <input type="checkbox" id="copyBadgesToo" class="w-4 h-4 rounded accent-amber-600">
             <span class="text-xs font-bold text-amber-700 dark:text-amber-300">🏅 نسخ الشارات أيضاً</span>
         </label>
-        <p class="text-[10px] text-amber-600 dark:text-amber-400 mr-6">انسخ كل الشارات المفتوحة من المستخدم المصدر</p>
+        <p class="text-[10px] text-amber-600 dark:text-amber-400 ms-6">انسخ كل الشارات المفتوحة من المستخدم المصدر</p>
     </div>
 </div>
 
@@ -347,7 +347,7 @@ tailwind.config = {
     <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
             
-            <button onclick="backToUsers()" class="flex items-center gap-2 group text-left">
+            <button onclick="backToUsers()" class="flex items-center gap-2 group text-start">
                 <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 text-white flex items-center justify-center shadow-md">
                     <i class="fa-solid fa-graduation-cap text-base"></i>
                 </div>
@@ -451,7 +451,7 @@ tailwind.config = {
 <button onclick="openBadgesModal(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
     <i class="fa-solid fa-trophy text-amber-500 w-5 text-center"></i>
     <span>الشارات</span>
-    <span id="mobileBadgesCount" class="mr-auto text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white">0</span>
+    <span id="mobileBadgesCount" class="ms-auto text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white">0</span>
 </button>
 
                             <!-- أولياء الأمور -->
@@ -463,7 +463,7 @@ tailwind.config = {
 <button onclick="openUserChat(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors relative">
     <i class="fa-solid fa-comments text-indigo-500 w-5 text-center"></i>
     <span>تواصل مع المدير</span>
-    <span id="userChatBadgeMobile" class="hidden ml-auto text-[10px] font-black px-2 py-0.5 rounded-full bg-red-500 text-white"></span>
+    <span id="userChatBadgeMobile" class="hidden ms-auto text-[10px] font-black px-2 py-0.5 rounded-full bg-red-500 text-white"></span>
 </button>
 
                             <!-- تثبيت PWA -->
@@ -539,7 +539,7 @@ tailwind.config = {
                 <h3 id="saGreeting" class="text-base sm:text-lg font-black leading-tight">—</h3>
                 <p id="saMood" class="text-[11px] text-indigo-100 mt-0.5">—</p>
             </div>
-            <div class="text-right flex-shrink-0">
+            <div class="text-start flex-shrink-0">
                 <p id="saClock" class="text-xl font-black tabular-nums leading-none">--:--</p>
                 <p id="saDate" class="text-[10px] font-semibold text-indigo-100 mt-1">—</p>
             </div>
@@ -639,42 +639,42 @@ tailwind.config = {
         <!-- التبويبات -->
         <div class="flex flex-wrap items-center gap-1 mb-4 border-b border-slate-200 dark:border-slate-700 pb-2 overflow-x-auto">
             <button onclick="switchTab('checklist')" data-tab="checklist" class="tab-btn active px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                <i class="fa-solid fa-list-check mr-1"></i> <span data-i18n="tabChecklist">قائمة المراجعة</span>
+                <i class="fa-solid fa-list-check me-1"></i> <span data-i18n="tabChecklist">قائمة المراجعة</span>
             </button>
             <button onclick="switchTab('timetable')" data-tab="timetable" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                <i class="fa-solid fa-table-cells mr-1"></i> <span data-i18n="tabTimetable">جدول الأوقات</span>
+                <i class="fa-solid fa-table-cells me-1"></i> <span data-i18n="tabTimetable">جدول الأوقات</span>
             </button>
             <button onclick="switchTab('homework')" data-tab="homework" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                <i class="fa-solid fa-book-bookmark mr-1"></i> <span data-i18n="tabHomework">الواجبات</span>
-                <span id="hwBadge" class="hidden ml-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+                <i class="fa-solid fa-book-bookmark me-1"></i> <span data-i18n="tabHomework">الواجبات</span>
+                <span id="hwBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
             </button>
             <button onclick="switchTab('stats')" data-tab="stats" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-chart-line mr-1"></i> <span data-i18n="tabStats">الإحصائيات</span>
+    <i class="fa-solid fa-chart-line me-1"></i> <span data-i18n="tabStats">الإحصائيات</span>
 </button>
 <button onclick="switchTab('tutoring')" data-tab="tutoring" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-chalkboard-user mr-1"></i> <span>دروس خصوصية</span>
+    <i class="fa-solid fa-chalkboard-user me-1"></i> <span>دروس خصوصية</span>
 </button>
 <button onclick="switchTab('progress')" data-tab="progress" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-trophy mr-1"></i> <span>التقدم</span>
+    <i class="fa-solid fa-trophy me-1"></i> <span>التقدم</span>
 </button>
 <button onclick="switchTab('results')" data-tab="results" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-graduation-cap mr-1"></i> <span>النتائج</span>
+    <i class="fa-solid fa-graduation-cap me-1"></i> <span>النتائج</span>
 </button>
 <button onclick="switchTab('preparation')" data-tab="preparation" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-clipboard-check mr-1"></i> <span>التحضير</span>
+    <i class="fa-solid fa-clipboard-check me-1"></i> <span>التحضير</span>
 </button>
     <button onclick="switchTab('series')" data-tab="series" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-pen-ruler mr-1"></i> <span>السلاسل</span>
+    <i class="fa-solid fa-pen-ruler me-1"></i> <span>السلاسل</span>
 </button>
 <button onclick="switchTab('notes')" data-tab="notes" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-note-sticky mr-1"></i> <span>Notes</span>
+    <i class="fa-solid fa-note-sticky me-1"></i> <span>Notes</span>
 </button>
 <button onclick="switchTab('exams')" data-tab="exams" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-calendar-days mr-1"></i> <span>الامتحانات</span>
-    <span id="examsBadge" class="hidden ml-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+    <i class="fa-solid fa-calendar-days me-1"></i> <span>الامتحانات</span>
+    <span id="examsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
 </button>
 <button onclick="switchTab('calculator')" data-tab="calculator" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-calculator mr-1"></i> <span>الآلة الحاسبة</span>
+    <i class="fa-solid fa-calculator me-1"></i> <span>الآلة الحاسبة</span>
 </button>
         </div>
 
@@ -682,8 +682,8 @@ tailwind.config = {
         <section id="tab-checklist">
             <div class="mb-4 flex flex-col gap-2">
                 <div class="relative">
-                    <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                    <input type="text" id="searchInput" oninput="renderSubjects()" placeholder="ابحث..." class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm">
+                    <i class="fa-solid fa-search absolute start-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                    <input type="text" id="searchInput" oninput="renderSubjects()" placeholder="ابحث..." class="w-full ps-9 pe-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-sm">
                 </div>
                 <div class="grid grid-cols-4 gap-2">
                     <select id="filterSelect" onchange="renderSubjects()" class="px-2 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold">
@@ -710,7 +710,7 @@ tailwind.config = {
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                     <div>
                         <h3 class="font-black text-base text-slate-900 dark:text-white">
-                            <i class="fa-solid fa-table-cells text-brand-500 mr-1"></i>
+                            <i class="fa-solid fa-table-cells text-brand-500 me-1"></i>
                             <span data-i18n="ttTitle">جدول الأوقات</span>
                         </h3>
                     </div>
@@ -721,7 +721,7 @@ tailwind.config = {
                             <button id="ttWeekAuto" onclick="setManualWeek('auto')">تلقائي</button>
                         </div>
                         <button onclick="resetTimetable()" class="text-[11px] font-bold text-red-600 dark:text-red-400 px-2 py-1 rounded-lg">
-                            <i class="fa-solid fa-rotate-left mr-1"></i><span data-i18n="ttReset">استعادة</span>
+                            <i class="fa-solid fa-rotate-left me-1"></i><span data-i18n="ttReset">استعادة</span>
                         </button>
                     </div>
                 </div>
@@ -737,7 +737,7 @@ tailwind.config = {
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                     <div>
                         <h3 class="font-black text-base text-slate-900 dark:text-white">
-                            <i class="fa-solid fa-book-bookmark text-brand-500 mr-1"></i>
+                            <i class="fa-solid fa-book-bookmark text-brand-500 me-1"></i>
                             <span data-i18n="hwTitle">الواجبات المنزلية</span>
                         </h3>
                     </div>
@@ -794,7 +794,7 @@ tailwind.config = {
             <!-- رسم بياني خطي -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
                 <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                    <i class="fa-solid fa-chart-line text-brand-500 mr-1"></i>
+                    <i class="fa-solid fa-chart-line text-brand-500 me-1"></i>
                     <span>تطور المواد عبر الزمن</span>
                 </h3>
                 <div style="height: 280px;">
@@ -806,7 +806,7 @@ tailwind.config = {
             <!-- مقارنة المواد -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
                 <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                    <i class="fa-solid fa-chart-bar text-brand-500 mr-1"></i>
+                    <i class="fa-solid fa-chart-bar text-brand-500 me-1"></i>
                     <span>مقارنة المواد</span>
                 </h3>
                 <div style="height: 300px;">
@@ -817,7 +817,7 @@ tailwind.config = {
             <!-- Heatmap النشاط -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
                 <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                    <i class="fa-solid fa-fire text-orange-500 mr-1"></i>
+                    <i class="fa-solid fa-fire text-orange-500 me-1"></i>
                     <span>نشاطك اليومي</span>
                 </h3>
                 <div id="activityHeatmap" class="grid grid-cols-7 gap-1.5"></div>
@@ -835,7 +835,7 @@ tailwind.config = {
             <!-- KPIs -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4">
                 <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                    <i class="fa-solid fa-trophy text-amber-500 mr-1"></i>
+                    <i class="fa-solid fa-trophy text-amber-500 me-1"></i>
                     <span>مؤشرات الأداء</span>
                 </h3>
                 <div id="statsKPIs" class="grid grid-cols-2 gap-3"></div>
@@ -849,7 +849,7 @@ tailwind.config = {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
                 <div>
                     <h3 class="font-black text-base text-slate-900 dark:text-white">
-                        <i class="fa-solid fa-chalkboard-user text-brand-500 mr-1"></i>
+                        <i class="fa-solid fa-chalkboard-user text-brand-500 me-1"></i>
                         <span data-i18n="tutoringTitle">دروس خصوصية</span>
                     </h3>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="tutoringSubtitle">أضف دروسك الخصوصية وتابع تمارينها</p>
@@ -871,7 +871,7 @@ tailwind.config = {
         <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
             <i class="fa-solid fa-trophy text-xl"></i>
         </div>
-        <div class="text-right">
+        <div class="text-start">
             <p class="font-black text-base">🏅 شاراتك</p>
             <p class="text-[11px] text-amber-100">شاهد إنجازاتك</p>
         </div>
@@ -928,11 +928,11 @@ tailwind.config = {
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="font-black text-base text-slate-900 dark:text-white">
-                    <i class="fa-solid fa-bullseye text-brand-500 mr-1"></i>
+                    <i class="fa-solid fa-bullseye text-brand-500 me-1"></i>
                     <span>هدف اليوم</span>
                 </h3>
                 <button onclick="openGoalModal()" class="text-[11px] font-bold text-brand-600 dark:text-brand-400 px-2 py-1 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-950/40">
-                    <i class="fa-solid fa-pen mr-1"></i> تعديل
+                    <i class="fa-solid fa-pen me-1"></i> تعديل
                 </button>
             </div>
             
@@ -948,11 +948,11 @@ tailwind.config = {
             
             <div class="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-700">
                 <p class="text-xs text-slate-500 dark:text-slate-400">
-                    <i class="fa-solid fa-info-circle mr-1"></i>
+                    <i class="fa-solid fa-info-circle me-1"></i>
                     <span id="goalStatus">أنجز المهام لكسب النقاط</span>
                 </p>
                 <p class="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    <i class="fa-solid fa-plus mr-1"></i> 15 نقطة/مهمة
+                    <i class="fa-solid fa-plus me-1"></i> 15 نقطة/مهمة
                 </p>
             </div>
         </div>
@@ -968,10 +968,10 @@ tailwind.config = {
                     <p class="text-xs text-red-600 dark:text-red-400 mb-3" id="missedDescription">لديك أيام فائتة</p>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="openRepairModal()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold">
-                            <i class="fa-solid fa-heart-pulse mr-1"></i> ترميم
+                            <i class="fa-solid fa-heart-pulse me-1"></i> ترميم
                         </button>
                         <button onclick="openResetRepairModal()" class="px-3 py-1.5 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40">
-                            <i class="fa-solid fa-rotate mr-1"></i> إعادة ضبط السعر (100 نقطة)
+                            <i class="fa-solid fa-rotate me-1"></i> إعادة ضبط السعر (100 نقطة)
                         </button>
                     </div>
                 </div>
@@ -981,14 +981,14 @@ tailwind.config = {
         <!-- الأيام الأخيرة -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4">
             <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                <i class="fa-solid fa-calendar-week text-brand-500 mr-1"></i>
+                <i class="fa-solid fa-calendar-week text-brand-500 me-1"></i>
                 <span>آخر 30 يوم</span>
             </h3>
             <div id="recentDaysGrid" class="grid grid-cols-7 gap-1.5"></div>
             <div class="flex items-center justify-center gap-4 mt-3 text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                <span><span class="inline-block w-3 h-3 rounded bg-emerald-500 mr-1 align-middle"></span> محقق</span>
-                <span><span class="inline-block w-3 h-3 rounded bg-red-500 mr-1 align-middle"></span> فائت</span>
-                <span><span class="inline-block w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 mr-1 align-middle"></span> بدون نشاط</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-emerald-500 me-1 align-middle"></span> محقق</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-red-500 me-1 align-middle"></span> فائت</span>
+                <span><span class="inline-block w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 me-1 align-middle"></span> بدون نشاط</span>
             </div>
         </div>
         
@@ -1046,7 +1046,7 @@ tailwind.config = {
         <!-- معدلات المواد -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
             <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                <i class="fa-solid fa-chart-simple text-brand-500 mr-1"></i>
+                <i class="fa-solid fa-chart-simple text-brand-500 me-1"></i>
                 <span>معدلات المواد</span>
             </h3>
             <div id="subjectAverages" class="space-y-3"></div>
@@ -1055,7 +1055,7 @@ tailwind.config = {
         <!-- قائمة النتائج -->
         <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4">
             <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                <i class="fa-solid fa-list text-brand-500 mr-1"></i>
+                <i class="fa-solid fa-list text-brand-500 me-1"></i>
                 <span>سجل الامتحانات</span>
             </h3>
             <div id="resultsList" class="space-y-2"></div>
@@ -1159,10 +1159,10 @@ tailwind.config = {
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-2 mb-4">
         <div class="grid grid-cols-2 gap-1">
             <button onclick="setExamsView('calendar')" data-exam-view="calendar" class="exams-view-btn py-2.5 rounded-lg text-xs font-bold bg-cyan-500 text-white transition-colors">
-                <i class="fa-solid fa-calendar mr-1"></i> تقويم
+                <i class="fa-solid fa-calendar me-1"></i> تقويم
             </button>
             <button onclick="setExamsView('list')" data-exam-view="list" class="exams-view-btn py-2.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 transition-colors">
-                <i class="fa-solid fa-list mr-1"></i> قائمة
+                <i class="fa-solid fa-list me-1"></i> قائمة
             </button>
         </div>
     </div>
@@ -1225,13 +1225,13 @@ tailwind.config = {
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-6 mb-4 text-center">
         
         <h3 class="text-xl font-black text-slate-900 dark:text-white mb-6">
-            <i class="fa-solid fa-calculator text-brand-500 mr-2"></i>
+            <i class="fa-solid fa-calculator text-brand-500 me-2"></i>
             الحاسبة العلمية 991 Plus
         </h3>
         
         <button onclick="openCalcApp()" 
             class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white text-base font-black shadow-lg transition-all mb-3">
-            <i class="fa-solid fa-bolt mr-2"></i>
+            <i class="fa-solid fa-bolt me-2"></i>
             افتح التطبيق
         </button>
         
@@ -1288,21 +1288,21 @@ tailwind.config = {
     <button type="button" onclick="openNotificationsModal()" class="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
         <i class="fa-solid fa-bell"></i> الإشعارات
     </button>
-    <p class="text-[10px] text-purple-600 dark:text-purple-400 mt-1 mr-6">تذكير يومي + امتحانات</p>
+    <p class="text-[10px] text-purple-600 dark:text-purple-400 mt-1 ms-6">تذكير يومي + امتحانات</p>
 </div>
 
 <div class="bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 rounded-xl p-3 mt-2">
     <button type="button" onclick="openResetTutorialDialog()" class="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
         <i class="fa-solid fa-graduation-cap"></i> إعادة الجولة التعليمية
     </button>
-    <p class="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 mr-6">أعد مشاهدة الإرشادات من البداية</p>
+    <p class="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 ms-6">أعد مشاهدة الإرشادات من البداية</p>
 </div>
 
 <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3 mt-2">
     <button type="button" onclick="openChangePasswordModal()" class="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
         <i class="fa-solid fa-key"></i> تغيير كلمة السر
     </button>
-    <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1 mr-6">يتطلب كلمة السر القديمة</p>
+    <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1 ms-6">يتطلب كلمة السر القديمة</p>
 </div>
             <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">المستوى</label><input type="text" id="settingGrade" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
             <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الثلاثي</label><input type="text" id="settingTerm" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
@@ -1388,7 +1388,7 @@ tailwind.config = {
 <div id="linkModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-link text-brand-500 mr-2"></i>رابط مرجعي</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-link text-brand-500 me-2"></i>رابط مرجعي</h3>
             <button onclick="closeLinkModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <form onsubmit="saveItemLink(event)" class="space-y-3">
@@ -1408,7 +1408,7 @@ tailwind.config = {
 <div id="slotModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-pen-to-square text-brand-500 mr-2"></i>تعديل الحصة</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-pen-to-square text-brand-500 me-2"></i>تعديل الحصة</h3>
             <button onclick="closeSlotModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <p id="slotModalContext" class="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">—</p>
@@ -1434,7 +1434,7 @@ tailwind.config = {
                     <option value="B">أسبوع B</option>
                 </select></div>
             <div class="pt-2 flex gap-2 justify-end border-t border-slate-200 dark:border-slate-700">
-                <button type="button" onclick="clearSlot()" id="btnDeleteSlot" class="px-4 py-2 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold mr-auto">حذف</button>
+                <button type="button" onclick="clearSlot()" id="btnDeleteSlot" class="px-4 py-2 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold ms-auto">حذف</button>
                 <button type="button" onclick="closeSlotModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
                 <button type="submit" class="px-5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">حفظ</button>
             </div>
@@ -1653,7 +1653,7 @@ tailwind.config = {
 <div id="repairModal" class="fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-heart-pulse text-red-500 mr-2"></i>ترميم الـ Streak</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-heart-pulse text-red-500 me-2"></i>ترميم الـ Streak</h3>
             <button onclick="closeRepairModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         
@@ -1772,7 +1772,7 @@ tailwind.config = {
 <div id="coefficientsModal" class="fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-sliders text-brand-500 mr-2"></i>معاملات المواد</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-sliders text-brand-500 me-2"></i>معاملات المواد</h3>
             <button onclick="closeCoefficientsModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">حدّد معامل كل مادة (يُستخدم في المعدل الموزون).</p>
@@ -1824,7 +1824,7 @@ tailwind.config = {
             </div>
             <p id="parentLoginError" class="text-xs font-semibold text-red-500 text-center hidden"></p>
             <button type="submit" id="parentLoginBtn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition-colors">
-                <i class="fa-solid fa-right-to-bracket mr-1"></i> دخول
+                <i class="fa-solid fa-right-to-bracket me-1"></i> دخول
             </button>
         </form>
         
@@ -1848,7 +1848,7 @@ tailwind.config = {
             </div>
             <p id="parentRegisterError" class="text-xs font-semibold text-red-500 text-center hidden"></p>
             <button type="submit" id="parentRegisterBtn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition-colors">
-                <i class="fa-solid fa-user-plus mr-1"></i> إنشاء الحساب
+                <i class="fa-solid fa-user-plus me-1"></i> إنشاء الحساب
             </button>
         </form>
         
@@ -1895,11 +1895,11 @@ tailwind.config = {
         <div id="parentChildDetail" class="hidden">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="font-black text-lg text-slate-900 dark:text-white">
-                    <i class="fa-solid fa-chart-line text-emerald-500 mr-2"></i>
+                    <i class="fa-solid fa-chart-line text-emerald-500 me-2"></i>
                     <span>تفاصيل الأداء</span>
                 </h2>
                 <button onclick="closeChildDetail()" class="text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700">
-                    <i class="fa-solid fa-arrow-right mr-1"></i> إغلاق
+                    <i class="fa-solid fa-arrow-right me-1"></i> إغلاق
                 </button>
             </div>
             
@@ -1909,7 +1909,7 @@ tailwind.config = {
             <!-- الواجبات المعلقة -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
                 <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                    <i class="fa-solid fa-book-bookmark text-brand-500 mr-1"></i>
+                    <i class="fa-solid fa-book-bookmark text-brand-500 me-1"></i>
                     <span>الواجبات المعلقة</span>
                 </h3>
                 <div id="childPendingHw" class="space-y-2"></div>
@@ -1918,7 +1918,7 @@ tailwind.config = {
             <!-- النتائج الأخيرة -->
             <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4">
                 <h3 class="font-black text-base text-slate-900 dark:text-white mb-3">
-                    <i class="fa-solid fa-graduation-cap text-brand-500 mr-1"></i>
+                    <i class="fa-solid fa-graduation-cap text-brand-500 me-1"></i>
                     <span>النتائج الأخيرة</span>
                 </h3>
                 <div id="childResultsList" class="space-y-2"></div>
@@ -2016,7 +2016,7 @@ tailwind.config = {
 
         <div class="flex justify-end pt-4 mt-5 border-t border-slate-200 dark:border-slate-700">
             <button onclick="closeBadgesModal()" class="px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors">
-                <i class="fa-solid fa-check mr-1"></i> تم
+                <i class="fa-solid fa-check me-1"></i> تم
             </button>
         </div>
     </div>
@@ -2074,7 +2074,7 @@ tailwind.config = {
             <!-- عنوان التمارين (label) -->
             <div class="mb-4">
                 <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1.5">
-                    <i class="fa-solid fa-heading text-amber-500 mr-1"></i>
+                    <i class="fa-solid fa-heading text-amber-500 me-1"></i>
                     عنوان التمارين (اختياري)
                 </label>
                 <input type="text" id="exercisesLabelInput" 
@@ -2088,7 +2088,7 @@ tailwind.config = {
             <div class="mb-3">
                 <div class="flex items-center justify-between mb-2">
                     <label class="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">
-                        <i class="fa-solid fa-list-check text-amber-500 mr-1"></i>
+                        <i class="fa-solid fa-list-check text-amber-500 me-1"></i>
                         قائمة التمارين
                     </label>
                     <span id="exercisesCountBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300">
@@ -2115,16 +2115,16 @@ tailwind.config = {
             <div class="flex items-center gap-2">
                 <button onclick="markAllExercises(true)" 
                     class="px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">
-                    <i class="fa-solid fa-check-double mr-1"></i> الكل ✓
+                    <i class="fa-solid fa-check-double me-1"></i> الكل ✓
                 </button>
                 <button onclick="markAllExercises(false)" 
                     class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
-                    <i class="fa-solid fa-rotate-left mr-1"></i> صفر
+                    <i class="fa-solid fa-rotate-left me-1"></i> صفر
                 </button>
             </div>
             <button onclick="closeExercisesModal()" 
                 class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors">
-                <i class="fa-solid fa-check mr-1"></i> تم
+                <i class="fa-solid fa-check me-1"></i> تم
             </button>
         </div>
 
@@ -2168,7 +2168,7 @@ tailwind.config = {
         <!-- شريط الوقت المتبقي -->
         <div id="aiTimerBar" class="hidden px-4 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-900/50">
             <p class="text-[11px] font-bold text-amber-700 dark:text-amber-300 text-center">
-                <i class="fa-solid fa-hourglass-half mr-1"></i>
+                <i class="fa-solid fa-hourglass-half me-1"></i>
                 المحادثة تُحذف بعد: <span id="aiTimerText" class="tabular-nums">30:00</span>
             </p>
         </div>
@@ -2209,7 +2209,7 @@ tailwind.config = {
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
         <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-700">
             <h3 id="addExamModalTitle" class="text-base font-bold text-slate-900 dark:text-white">
-                <i class="fa-solid fa-calendar-plus text-cyan-500 mr-2"></i>
+                <i class="fa-solid fa-calendar-plus text-cyan-500 me-2"></i>
                 <span>امتحان جديد</span>
             </h3>
             <button onclick="closeAddExamModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
@@ -2323,7 +2323,7 @@ tailwind.config = {
     <!-- شريط سفلي -->
     <div class="p-4 text-center">
         <p class="text-[10px] text-slate-500">
-            <i class="fa-solid fa-shield-halved mr-1"></i>
+            <i class="fa-solid fa-shield-halved me-1"></i>
             الخروج من الوضع قد يُقطع تركيزك
         </p>
     </div>
@@ -2344,10 +2344,10 @@ tailwind.config = {
         </div>
         <div class="flex gap-2">
             <button onclick="exitExamMode()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition-colors">
-                <i class="fa-solid fa-door-open mr-1"></i> خروج
+                <i class="fa-solid fa-door-open me-1"></i> خروج
             </button>
             <button onclick="cancelExitExamMode()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors">
-                <i class="fa-solid fa-arrow-left mr-1"></i> أرجع للتركيز
+                <i class="fa-solid fa-arrow-left me-1"></i> أرجع للتركيز
             </button>
         </div>
     </div>
@@ -2392,7 +2392,7 @@ tailwind.config = {
                     </div>
                     <input type="checkbox" id="notifDailyToggle" onchange="toggleNotifOption('daily', this.checked)" class="w-4 h-4 rounded accent-purple-600">
                 </label>
-                <div class="flex items-center gap-2 mt-2 mr-6">
+                <div class="flex items-center gap-2 mt-2 ms-6">
                     <label class="text-[10px] text-slate-500 dark:text-slate-400">الوقت:</label>
                     <input type="time" id="notifDailyTime" value="18:00" onchange="updateNotifTime(this.value)" class="flex-1 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-xs">
                 </div>
@@ -2407,7 +2407,7 @@ tailwind.config = {
                     </div>
                     <input type="checkbox" id="notifExamToggle" onchange="toggleNotifOption('exam', this.checked)" class="w-4 h-4 rounded accent-purple-600">
                 </label>
-                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 mr-6">قبل 3 أيام من كل امتحان</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 ms-6">قبل 3 أيام من كل امتحان</p>
             </div>
 
             <!-- تحذير الهدف -->
@@ -2419,18 +2419,18 @@ tailwind.config = {
                     </div>
                     <input type="checkbox" id="notifGoalToggle" onchange="toggleNotifOption('goal', this.checked)" class="w-4 h-4 rounded accent-purple-600">
                 </label>
-                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 mr-6">إذا لم تنجز هدفك حتى 20:00</p>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1 ms-6">إذا لم تنجز هدفك حتى 20:00</p>
             </div>
 
             <!-- زر اختبار -->
             <button onclick="testNotification()" class="w-full py-2.5 rounded-xl border border-purple-300 dark:border-purple-800 text-purple-600 dark:text-purple-400 text-xs font-bold hover:bg-purple-50 dark:hover:bg-purple-950/40 transition-colors">
-                <i class="fa-solid fa-flask mr-1"></i> اختبار إشعار الآن
+                <i class="fa-solid fa-flask me-1"></i> اختبار إشعار الآن
             </button>
         </div>
 
         <div id="notifDeniedNotice" class="hidden bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl p-3 mt-3">
             <p class="text-[11px] text-red-600 dark:text-red-400">
-                <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+                <i class="fa-solid fa-triangle-exclamation me-1"></i>
                 أنت رفضت الإشعارات سابقًا. افتح إعدادات المتصفح للسماح.
             </p>
         </div>
@@ -2500,10 +2500,10 @@ tailwind.config = {
         </div>
         <div class="flex gap-2">
             <button onclick="confirmSkipTutorial()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition-colors">
-                <i class="fa-solid fa-xmark mr-1"></i> نعم، تخطَّ
+                <i class="fa-solid fa-xmark me-1"></i> نعم، تخطَّ
             </button>
             <button onclick="cancelSkipTutorial()" class="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-                <i class="fa-solid fa-arrow-right mr-1"></i> لا، أرجع
+                <i class="fa-solid fa-arrow-right me-1"></i> لا، أرجع
             </button>
         </div>
     </div>
@@ -2522,7 +2522,7 @@ tailwind.config = {
         </div>
         
         <div class="space-y-2 mb-4">
-            <button onclick="resetTutorial('full')" class="w-full p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border-2 border-indigo-200 dark:border-indigo-900/50 text-right transition-colors">
+            <button onclick="resetTutorial('full')" class="w-full p-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 border-2 border-indigo-200 dark:border-indigo-900/50 text-start transition-colors">
                 <div class="flex items-center gap-3">
                     <i class="fa-solid fa-rotate-right text-indigo-600 dark:text-indigo-400 text-lg"></i>
                     <div class="flex-1">
@@ -2532,7 +2532,7 @@ tailwind.config = {
                 </div>
             </button>
             
-            <button onclick="resetTutorial('incomplete')" class="w-full p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-2 border-emerald-200 dark:border-emerald-900/50 text-right transition-colors">
+            <button onclick="resetTutorial('incomplete')" class="w-full p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border-2 border-emerald-200 dark:border-emerald-900/50 text-start transition-colors">
                 <div class="flex items-center gap-3">
                     <i class="fa-solid fa-check-double text-emerald-600 dark:text-emerald-400 text-lg"></i>
                     <div class="flex-1">
@@ -2554,7 +2554,7 @@ tailwind.config = {
 <div id="myParentsModal" class="fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-user-shield text-emerald-500 mr-2"></i>أولياء الأمور</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-user-shield text-emerald-500 me-2"></i>أولياء الأمور</h3>
             <button onclick="closeMyParentsModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         
@@ -2562,7 +2562,7 @@ tailwind.config = {
         <div class="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-xl p-3 mb-4">
             <p class="text-xs text-emerald-700 dark:text-emerald-300 font-bold mb-2">لإضافة ولي أمر جديد:</p>
             <button onclick="generateLinkCode()" id="genCodeBtn" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-                <i class="fa-solid fa-key mr-1"></i> توليد كود 6 أرقام
+                <i class="fa-solid fa-key me-1"></i> توليد كود 6 أرقام
             </button>
             <div id="linkCodeDisplay" class="hidden mt-3 text-center">
                 <p class="text-[10px] text-emerald-600 dark:text-emerald-400 mb-1">الكود الخاص بك:</p>
@@ -2626,10 +2626,10 @@ tailwind.config = {
                     <label class="block text-xs font-bold uppercase text-slate-600 dark:text-slate-300 mb-2">نوع الجلسة</label>
                     <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-700 rounded-xl">
                         <button onclick="selectSessionType('focus')" id="typeFocusBtn" class="py-3 rounded-lg text-sm font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm transition-colors">
-                            <i class="fa-solid fa-brain mr-1"></i> تركيز
+                            <i class="fa-solid fa-brain me-1"></i> تركيز
                         </button>
                         <button onclick="selectSessionType('break')" id="typeBreakBtn" class="py-3 rounded-lg text-sm font-bold text-slate-600 dark:text-slate-300 transition-colors">
-                            <i class="fa-solid fa-mug-hot mr-1"></i> استراحة
+                            <i class="fa-solid fa-mug-hot me-1"></i> استراحة
                         </button>
                     </div>
                 </div>
@@ -2660,7 +2660,7 @@ tailwind.config = {
 
                 <!-- زر البدء -->
                 <button onclick="startFocusSession()" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-600 to-amber-500 hover:from-brand-700 hover:to-amber-600 text-white text-base font-black shadow-lg transition-all">
-                    <i class="fa-solid fa-play mr-2"></i> ابدأ الجلسة
+                    <i class="fa-solid fa-play me-2"></i> ابدأ الجلسة
                 </button>
                 
             </div>
@@ -2686,10 +2686,10 @@ tailwind.config = {
                 <!-- أزرار التحكم -->
                 <div class="flex gap-2 justify-center">
                     <button onclick="pauseFocusSession()" id="focusPauseBtn" class="px-5 py-3 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
-                        <i class="fa-solid fa-pause mr-1"></i> إيقاف مؤقت
+                        <i class="fa-solid fa-pause me-1"></i> إيقاف مؤقت
                     </button>
                     <button onclick="stopFocusSession()" class="px-5 py-3 rounded-xl bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-bold text-sm hover:bg-red-200 dark:hover:bg-red-900/60 transition-colors">
-                        <i class="fa-solid fa-stop mr-1"></i> إنهاء
+                        <i class="fa-solid fa-stop me-1"></i> إنهاء
                     </button>
                 </div>
                 
@@ -2730,7 +2730,7 @@ tailwind.config = {
         <!-- رأس المودال -->
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
             <h3 class="text-base font-bold text-slate-900 dark:text-white">
-                <i class="fa-solid fa-toolbox text-indigo-500 mr-2"></i>
+                <i class="fa-solid fa-toolbox text-indigo-500 me-2"></i>
                 إدارة أدوات المواد
             </h3>
             <button onclick="closePrepManager()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
@@ -2758,7 +2758,7 @@ tailwind.config = {
         <!-- إضافة أداة جديدة -->
         <div class="bg-slate-50 dark:bg-slate-700/40 rounded-xl p-3 mb-4">
             <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-2">
-                <i class="fa-solid fa-plus text-emerald-500 mr-1"></i> إضافة أداة جديدة
+                <i class="fa-solid fa-plus text-emerald-500 me-1"></i> إضافة أداة جديدة
             </label>
             <div class="flex gap-2">
                 <input type="text" id="prepNewToolInput" placeholder="مثال: كتاب الرياضيات" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
@@ -2767,7 +2767,7 @@ tailwind.config = {
                 </button>
             </div>
             <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">
-                <i class="fa-solid fa-lightbulb mr-0.5"></i>
+                <i class="fa-solid fa-lightbulb me-0.5"></i>
                 اكتب اسم الأداة ثم اضغط Enter أو زر +
             </p>
         </div>
@@ -2797,7 +2797,7 @@ tailwind.config = {
                 <label class="block text-[10px] font-bold text-slate-500 mb-1">عدد التمارين</label>
                 <input id="serTotal" type="number" min="1" max="200" value="10" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
                 <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
-                    <i class="fa-solid fa-lightbulb mr-0.5"></i>
+                    <i class="fa-solid fa-lightbulb me-0.5"></i>
                     ستُنشأ تلقائيًا قائمة بأرقام التمارين من 1 إلى N
                 </p>
             </div>
@@ -2840,7 +2840,7 @@ tailwind.config = {
 <div id="adminModal" class="fixed inset-0 z-[120] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-3xl w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-user-shield text-indigo-500 mr-2"></i> لوحة المدير</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-user-shield text-indigo-500 me-2"></i> لوحة المدير</h3>
             <div class="flex items-center gap-3">
                 <button onclick="loadAdminOverview()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="تحديث"><i class="fa-solid fa-rotate"></i></button>
                 <button onclick="closeAdminPanel()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
@@ -2850,17 +2850,17 @@ tailwind.config = {
         <!-- التبويبات الداخلية للمدير -->
         <div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
             <button onclick="switchAdminTab('overview')" data-admin-tab="overview" class="admin-tab-btn px-3 py-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 whitespace-nowrap">
-                <i class="fa-solid fa-chart-line mr-1"></i> نظرة عامة
+                <i class="fa-solid fa-chart-line me-1"></i> نظرة عامة
             </button>
             <button onclick="switchAdminTab('users')" data-admin-tab="users" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-                <i class="fa-solid fa-users mr-1"></i> المستخدمون
+                <i class="fa-solid fa-users me-1"></i> المستخدمون
             </button>
             <button onclick="switchAdminTab('messages')" data-admin-tab="messages" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-                <i class="fa-solid fa-comments mr-1"></i> المحادثات
-                <span id="adminMsgBadge" class="hidden ml-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+                <i class="fa-solid fa-comments me-1"></i> المحادثات
+                <span id="adminMsgBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
             </button>
             <button onclick="switchAdminTab('announcement')" data-admin-tab="announcement" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-                <i class="fa-solid fa-bullhorn mr-1"></i> إعلان عام
+                <i class="fa-solid fa-bullhorn me-1"></i> إعلان عام
             </button>
         </div>
 
@@ -2896,7 +2896,7 @@ tailwind.config = {
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
             <h3 class="text-base font-bold text-slate-900 dark:text-white">
-                <i class="fa-solid fa-key text-amber-500 mr-2"></i> إعادة تعيين كلمة السر
+                <i class="fa-solid fa-key text-amber-500 me-2"></i> إعادة تعيين كلمة السر
             </h3>
             <button onclick="closeResetPwd()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
@@ -2907,7 +2907,7 @@ tailwind.config = {
             <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-2">كلمة السر الجديدة</label>
             <input type="text" id="resetPwdInput" required minlength="4" placeholder="4 أحرف على الأقل" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-mono">
             <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1.5">
-                <i class="fa-solid fa-lightbulb mr-0.5"></i> ستظهر للمستخدم — أعطه إياها.
+                <i class="fa-solid fa-lightbulb me-0.5"></i> ستظهر للمستخدم — أعطه إياها.
             </p>
             <p id="resetPwdError" class="text-xs font-semibold text-red-500 mt-2 hidden"></p>
             <div class="flex gap-2 justify-end pt-3 mt-3 border-t border-slate-200 dark:border-slate-700">
@@ -2991,10 +2991,10 @@ tailwind.config = {
 
         <div class="flex gap-2 mb-3">
             <button onclick="toggleExportAll(true)" class="flex-1 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
-                <i class="fa-solid fa-check-double mr-1"></i> تحديد الكل
+                <i class="fa-solid fa-check-double me-1"></i> تحديد الكل
             </button>
             <button onclick="toggleExportAll(false)" class="flex-1 py-2 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
-                <i class="fa-solid fa-xmark mr-1"></i> إلغاء الكل
+                <i class="fa-solid fa-xmark me-1"></i> إلغاء الكل
             </button>
         </div>
 
@@ -3010,7 +3010,7 @@ tailwind.config = {
         <div class="flex gap-2 justify-end pt-3 border-t border-slate-200 dark:border-slate-700">
             <button onclick="closeExportModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
             <button onclick="confirmExport()" id="exportConfirmBtn" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-                <i class="fa-solid fa-download mr-1"></i> تصدير
+                <i class="fa-solid fa-download me-1"></i> تصدير
             </button>
         </div>
     </div>
@@ -3054,7 +3054,7 @@ tailwind.config = {
             </div>
             <div id="wheelControls" class="flex gap-2">
                 <button onclick="spinWheel()" id="spinBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-black text-base shadow-lg transition-all">
-                    <i class="fa-solid fa-rotate mr-2"></i>
+                    <i class="fa-solid fa-rotate me-2"></i>
                     أدر العجلة
                 </button>
                 <button onclick="closeWheelModal()" class="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
