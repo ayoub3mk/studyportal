@@ -983,11 +983,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     }
 }
 
-/* على الحاسوب: أظهر مقبض السحب، أخفِ الأسهم */
-@media (min-width: 641px) {
-    .exercise-order-btns {
-        display: none;
-    }
+/* على الحاسوب والهاتف: أظهر arrows الترتيب (بالإضافة إلى مقبض السحب) */
+.exercise-order-btns {
+    display: flex;
 }
 
 /* ============================================================
