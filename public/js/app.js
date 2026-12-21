@@ -8965,7 +8965,8 @@ function renderExamsCalendar() {
     var exams = getAllExams();
     var examsByDay = {};
     exams.forEach(function(e) {
-        var d = new Date(e.date);
+        var d = parseLocalDate(e.date);
+        if (!d) return;
         if (d.getFullYear() === year && d.getMonth() === month) {
             var day = d.getDate();
             if (!examsByDay[day]) examsByDay[day] = [];
@@ -9043,7 +9044,8 @@ function renderExamsList() {
     
     /* فلتر القادمة فقط */
     var upcoming = exams.filter(function(e) {
-        var d = new Date(e.date);
+        var d = parseLocalDate(e.date);
+        if (!d) return false;
         d.setHours(0, 0, 0, 0);
         return d >= today;
     });
@@ -9062,7 +9064,8 @@ function renderExamsList() {
     
     container.innerHTML = '';
     upcoming.forEach(function(e) {
-        var d = new Date(e.date);
+        var d = parseLocalDate(e.date);
+        if (!d) d = new Date();
         d.setHours(0, 0, 0, 0);
         var diff = Math.ceil((d - today) / 86400000);
         
@@ -9128,7 +9131,8 @@ function updateExamsBadge() {
     today.setHours(0, 0, 0, 0);
     
     var upcoming = getAllExams().filter(function(e) {
-        var d = new Date(e.date);
+        var d = parseLocalDate(e.date);
+        if (!d) return false;
         d.setHours(0, 0, 0, 0);
         var diff = Math.ceil((d - today) / 86400000);
         return diff >= 0 && diff <= 7;
@@ -9142,7 +9146,8 @@ function updateExamsBadge() {
     }
     
     var total = getAllExams().filter(function(e) {
-        var d = new Date(e.date);
+        var d = parseLocalDate(e.date);
+        if (!d) return false;
         d.setHours(0, 0, 0, 0);
         return d >= today;
     }).length;
