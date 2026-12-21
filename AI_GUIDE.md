@@ -268,7 +268,7 @@
 | `2a0bef3` | **ثانياً/3-4 التمارين + الجدول:** مراجعة Drag & Drop/أسهم/بادج/Debounced؛ currentWeekLetter() ب parsing محلي؛ resetTimetable() clone؛ رفع SW إلى v8. |
 | (آخر commit) | **ثانياً/5 الواجبات:** purgeOldHomework (72h)، فرز (مكتمل/أولوية/موعد)، overdue highlighted، موعد ذكي افتراضي +3 أيام، formatDue ب parseLocalDate؛ رفع SW. |
 
-التقدم الحالي في `dev-plan.html`: **9 من 56** (أولاً 4/4، ثانياً 5/30، ثالثاً 0/2، رابعاً 0/20).
+التقدم الحالي في `dev-plan.html`: **14 من 56** (أولاً 4/4، ثانياً 10/30، ثالثاً 0/2، رابعاً 0/20).
 
 ---
 
