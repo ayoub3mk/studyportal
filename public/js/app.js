@@ -470,6 +470,7 @@ function renderSubjects() {
         card.innerHTML = ch;
         c.appendChild(card);
     });
+    initSubjectItemDragDrop();
 }
 
 function itemMatchesFilter(item, search, filter) {
@@ -495,10 +496,16 @@ function renderItemRow(subjId, secKey, item, idx, search, filter) {
     var exercises = item.exercises || { label: '', checked: false };
     
     var h = '';
-    h += '<div class="rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors">';
+    h += '<div class="subject-item-row rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors" data-subject-id="' + subjId + '" data-section-key="' + sk + '" data-item-index="' + idx + '">';
     
     /* ══════════════ السطر 1: الكود + الملاحظة + الرابط + الحذف ══════════════ */
     h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    /* مقبض السحب + أسهم الترتيب */
+    h += '<div class="flex flex-col items-center gap-0.5 flex-shrink-0 mr-1">';
+    h += '<i class="fa-solid fa-grip-vertical subject-item-drag-handle text-slate-300 dark:text-slate-600 cursor-grab text-[10px]"></i>';
+    h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', -1)" title="أعلى" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-up"></i></button>';
+    h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', 1)" title="أسفل" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-down"></i></button>';
+    h += '</div>';
     h += '<button onclick="toggleItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs flex-shrink-0 ' +
         (item.checked ? 'bg-emerald-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-400 border border-slate-300 dark:border-slate-600') + '">' +
         (item.checked ? '<i class="fa-solid fa-check"></i>' : '') + '</button>';
@@ -591,8 +598,14 @@ function renderMemorizationItemRow(subjId, item, idx, search, filter) {
     if (!itemMatchesFilter(item, search, filter)) return '';
     var meta = MEM_STATUS_META[getMemStatus(item)];
     var h = '';
-    h += '<div class="rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors">';
+    h += '<div class="subject-item-row rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors" data-subject-id="' + subjId + '" data-section-key="" data-item-index="' + idx + '">';
     h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    /* مقبض السحب + أسهم الترتيب */
+    h += '<div class="flex flex-col items-center gap-0.5 flex-shrink-0 mr-1">';
+    h += '<i class="fa-solid fa-grip-vertical subject-item-drag-handle text-slate-300 dark:text-slate-600 cursor-grab text-[10px]"></i>';
+    h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + '\', ' + idx + ', -1)" title="أعلى" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-up"></i></button>';
+    h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + '\', ' + idx + ', 1)" title="أسفل" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-down"></i></button>';
+    h += '</div>';
     h += '<button onclick="cycleMemorizationStatus(\'' + subjId + '\', ' + idx + ')" title="اضغط لتغيير حالة الحفظ" class="flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] font-bold flex-shrink-0 transition-colors ' + meta.cls + '">';
     h += '<i class="fa-solid ' + meta.icon + '"></i>';
     h += '<span>' + meta.label + '</span>';
@@ -1194,6 +1207,108 @@ function moveExercise(idx, direction) {
     
     renderExercisesList();
     saveExercisesImmediate();
+}
+
+function moveSubjectItem(subjectId, sectionKey, idx, direction) {
+    var subj = findSubjectById(subjectId);
+    if (!subj) return;
+    var arr = null;
+    if (sectionKey && subj.sections) {
+        var sec = subj.sections.find(function(s) { return s.key === sectionKey; });
+        if (sec) arr = sec.items;
+    } else if (!sectionKey && Array.isArray(subj.items)) {
+        arr = subj.items;
+    }
+    if (!arr || !arr[idx]) return;
+    var newIdx = idx + direction;
+    if (newIdx < 0 || newIdx >= arr.length) return;
+    var temp = arr[idx];
+    arr[idx] = arr[newIdx];
+    arr[newIdx] = temp;
+    renderSubjects();
+    saveState();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Drag & Drop for subject items (papers/lessons)
+   ═══════════════════════════════════════════════════════════ */
+var _subjDraggedRow = null;
+
+function initSubjectItemDragDrop() {
+    var rows = document.querySelectorAll('.subject-item-row');
+    rows.forEach(function(row) {
+        row.setAttribute('draggable', 'true');
+        row.addEventListener('dragstart', handleSubjectDragStart);
+        row.addEventListener('dragend', handleSubjectDragEnd);
+        row.addEventListener('dragover', handleSubjectDragOver);
+        row.addEventListener('dragleave', handleSubjectDragLeave);
+        row.addEventListener('drop', handleSubjectDrop);
+    });
+}
+
+function _subjContainer(row) {
+    return row && row.parentElement;
+}
+
+function handleSubjectDragStart(e) {
+    _subjDraggedRow = this;
+    this.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/html', this.innerHTML); } catch (err) {}
+}
+
+function handleSubjectDragEnd(e) {
+    this.classList.remove('dragging');
+    document.querySelectorAll('.subject-item-row').forEach(function(r) {
+        r.classList.remove('drag-over');
+    });
+    _subjDraggedRow = null;
+}
+
+function handleSubjectDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (this !== _subjDraggedRow) {
+        this.classList.add('drag-over');
+    }
+}
+
+function handleSubjectDragLeave(e) {
+    this.classList.remove('drag-over');
+}
+
+function handleSubjectDrop(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    this.classList.remove('drag-over');
+    if (_subjDraggedRow === this) return;
+    
+    var fromSubj = _subjDraggedRow.getAttribute('data-subject-id');
+    var fromSec = _subjDraggedRow.getAttribute('data-section-key') || '';
+    var fromIdx = parseInt(_subjDraggedRow.getAttribute('data-item-index'));
+    var toSubj = this.getAttribute('data-subject-id');
+    var toSec = this.getAttribute('data-section-key') || '';
+    var toIdx = parseInt(this.getAttribute('data-item-index'));
+    
+    if (fromSubj !== toSubj || fromSec !== toSec) return;
+    if (isNaN(fromIdx) || isNaN(toIdx) || fromIdx === toIdx) return;
+    
+    var subj = findSubjectById(fromSubj);
+    if (!subj) return;
+    var arr = null;
+    if (fromSec && subj.sections) {
+        var sec = subj.sections.find(function(s) { return s.key === fromSec; });
+        if (sec) arr = sec.items;
+    } else if (!fromSec && Array.isArray(subj.items)) {
+        arr = subj.items;
+    }
+    if (!arr) return;
+    
+    var moved = arr.splice(fromIdx, 1)[0];
+    arr.splice(toIdx, 0, moved);
+    
+    renderSubjects();
+    saveState();
 }
 
 function onExerciseTextChange(idx, value) {

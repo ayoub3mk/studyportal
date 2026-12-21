@@ -752,6 +752,19 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     background: rgba(245, 158, 11, 0.1);
 }
 
+.subject-item-row.dragging {
+    opacity: 0.5;
+    cursor: grabbing;
+    transform: scale(1.01);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.subject-item-row.drag-over {
+    border-color: #f59e0b;
+    border-style: dashed;
+    background: rgba(245, 158, 11, 0.1);
+}
+
 /* مقبض السحب */
 .exercise-drag-handle {
     color: #94a3b8;
