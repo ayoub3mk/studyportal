@@ -11332,12 +11332,22 @@ function loadExamSchedule() {
             return;
         }
         EXAM_SCHEDULE = data.schedule || [];
+        try { localStorage.setItem('sp_fards', JSON.stringify(EXAM_SCHEDULE)); } catch (e) {}
         renderExamSchedule();
         updateFardsBadge();
         checkFardNotifications();
         if (currentTab === 'extract' && typeof renderExtractPreview === 'function') renderExtractPreview();
     })
-    .catch(function(err) { console.error('Load exam schedule error:', err); });
+    .catch(function(err) {
+        console.error('Load exam schedule error:', err);
+        /* وضع عدم الاتصال: استخدام آخر نسخة محفوظة + التعديلات المعلّقة */
+        var cached = [];
+        try { cached = JSON.parse(localStorage.getItem('sp_fards') || '[]'); } catch (e) { cached = []; }
+        try { applyPendingFards(cached); } catch (e) {}
+        EXAM_SCHEDULE = cached;
+        renderExamSchedule();
+        updateFardsBadge();
+    });
 }
 
 /* تذكير المتصفح قبل يوم (يُمنع التكرار عبر appState.notifications.lastExamSent) */
@@ -11568,8 +11578,14 @@ function submitFard(e) {
     .catch(function() {
         btn.disabled = false;
         btn.innerHTML = 'حفظ';
-        err.textContent = 'خطأ في الاتصال';
-        err.classList.remove('hidden');
+        /* انقطاع الاتصال: حفظ محلي وإرسال لاحقاً */
+        var action = { kind: 'fard', method: method, url: url, body: body, tempId: 'tmp_' + Date.now() };
+        offlineQueueAdd(action);
+        applyFardLocally(action);
+        renderExamSchedule();
+        updateFardsBadge();
+        closeFardModal();
+        if (typeof showToast === 'function') showToast('📴 بدون اتصال — سيُرسل الفرض عند عودة الاتصال');
     });
 }
 
@@ -11583,7 +11599,16 @@ function deleteFard(id) {
     .then(function(data) {
         if (data && data.ok) loadExamSchedule();
     })
-    .catch(function(err) { console.error(err); });
+    .catch(function(err) {
+        console.error(err);
+        /* انقطاع الاتصال: حذف محلي وإرسال لاحقاً */
+        var action = { kind: 'fard', method: 'DELETE', url: '/api/exam-schedule/' + id };
+        offlineQueueAdd(action);
+        applyFardLocally(action);
+        renderExamSchedule();
+        updateFardsBadge();
+        if (typeof showToast === 'function') showToast('📴 بدون اتصال — سيُحذف الفرض عند عودة الاتصال');
+    });
 }
 
 function updateFardsBadge() {
@@ -12369,7 +12394,7 @@ function offlineUpdateIndicator() {
         el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800';
         el.innerHTML = '<i class="fa-solid fa-plug-circle-xmark"></i><span>بدون اتصال</span>';
         el.title = 'التعديلات تُحفظ على جهازك وتُرسل عند عودة الاتصال';
-    } else if (offlinePendingSync) {
+    } else if (offlinePendingSync || offlineQueueRead().length > 0) {
         el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800';
         el.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i><span>في انتظار المزامنة</span>';
         el.title = 'هناك تعديلات لم تُحفظ على السيرفر بعد';
@@ -12387,9 +12412,11 @@ window.addEventListener('offline', function() {
 
 window.addEventListener('online', function() {
     offlineUpdateIndicator();
-    if (CURRENT_USER && offlinePendingSync) {
+    if (CURRENT_USER && (offlinePendingSync || offlineQueueRead().length > 0)) {
         if (typeof showToast === 'function') showToast('🔄 عاد الاتصال — جاري المزامنة...');
-        saveState().then(function(ok) {
+        offlineQueueFlush().then(function() {
+            return saveState();
+        }).then(function(ok) {
             if (ok && typeof showToast === 'function') showToast('✓ تمت المزامنة مع السيرفر');
         });
     }
@@ -12442,4 +12469,121 @@ function offlineBootFromCache() {
         });
     }
     return true;
+}
+
+/* ---- طابور عدم الاتصال: إجراءات تُرسل للسيرفر عند عودة الاتصال ---- */
+var OFFLINE_QUEUE_KEY = 'sp_offline_queue';
+
+function offlineQueueRead() {
+    try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); } catch (e) { return []; }
+}
+
+function offlineQueueWrite(q) {
+    try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+}
+
+function offlineQueueAdd(action) {
+    var q = offlineQueueRead();
+    q.push(action);
+    offlineQueueWrite(q);
+    offlinePendingSync = true;
+    offlineUpdateIndicator();
+}
+
+function offlineQueueFlush() {
+    var q = offlineQueueRead();
+    if (!q.length) return Promise.resolve(true);
+    var action = q[0];
+    var opts = { method: action.method, credentials: 'include' };
+    if (action.body) {
+        opts.headers = { 'Content-Type': 'application/json' };
+        opts.body = JSON.stringify(action.body);
+    }
+    var hadFard = false;
+    return fetch(action.url, opts).then(function(r) {
+        return r.json().catch(function() { return { ok: r.ok }; });
+    }).then(function(data) {
+        var rest = offlineQueueRead();
+        rest.shift();
+        offlineQueueWrite(rest);
+        if (action.kind === 'fard') hadFard = true;
+        if (rest.length) return offlineQueueFlush();
+        offlinePendingSync = false;
+        offlineUpdateIndicator();
+        if (hadFard && typeof loadExamSchedule === 'function') loadExamSchedule();
+        return true;
+    }).catch(function() {
+        offlineUpdateIndicator();
+        return false;
+    });
+}
+
+function applyFardLocally(action) {
+    var b = action.body || {};
+    if (action.method === 'POST') {
+        if (EXAM_SCHEDULE.some(function(f) { return String(f.id) === String(action.tempId); })) return;
+        EXAM_SCHEDULE.push({
+            id: action.tempId,
+            subject_id: b.subjectId,
+            subject_name: b.subjectName,
+            exam_type: b.examType,
+            exam_date: b.examDate,
+            time_start: b.timeStart,
+            time_end: b.timeEnd,
+            room: b.room,
+            note: b.note
+        });
+    } else if (action.method === 'PUT') {
+        var id = String(action.url).split('/').pop();
+        EXAM_SCHEDULE.forEach(function(f) {
+            if (String(f.id) === id) {
+                f.subject_id = b.subjectId;
+                f.subject_name = b.subjectName;
+                f.exam_type = b.examType;
+                f.exam_date = b.examDate;
+                f.time_start = b.timeStart;
+                f.time_end = b.timeEnd;
+                f.room = b.room;
+                f.note = b.note;
+            }
+        });
+    } else if (action.method === 'DELETE') {
+        var did = String(action.url).split('/').pop();
+        EXAM_SCHEDULE = EXAM_SCHEDULE.filter(function(f) { return String(f.id) !== did; });
+    }
+}
+
+function applyPendingFards(list) {
+    var q = offlineQueueRead();
+    if (!q.length || !list) return;
+    q.forEach(function(action) {
+        if (!action || action.kind !== 'fard') return;
+        var b = action.body || {};
+        if (action.method === 'POST') {
+            list.push({
+                id: action.tempId || ('tmp_' + Date.now()),
+                subject_id: b.subjectId,
+                subject_name: b.subjectName,
+                exam_type: b.examType,
+                exam_date: b.examDate,
+                time_start: b.timeStart,
+                time_end: b.timeEnd,
+                room: b.room,
+                note: b.note
+            });
+        } else if (action.method === 'PUT') {
+            var id = String(action.url).split('/').pop();
+            list.forEach(function(f) {
+                if (String(f.id) === id) {
+                    f.subject_id = b.subjectId; f.subject_name = b.subjectName; f.exam_type = b.examType;
+                    f.exam_date = b.examDate; f.time_start = b.timeStart; f.time_end = b.timeEnd; f.room = b.room; f.note = b.note;
+                }
+            });
+        } else if (action.method === 'DELETE') {
+            var did = String(action.url).split('/').pop();
+            for (var i = list.length - 1; i >= 0; i--) {
+                if (String(list[i].id) === did) list.splice(i, 1);
+            }
+        }
+    });
 }
