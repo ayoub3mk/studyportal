@@ -295,6 +295,7 @@ function loadUserData() {
         appState.exams = (u.extras && u.extras.exams) || [];
         appState.theme = (u.extras && u.extras.theme) || 'navy';
         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
+        appState.holidays = (u.extras && u.extras.holidays) || [];
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
@@ -2350,6 +2351,43 @@ setInterval(function() {
 /* ============================================================
    الجزء 20: الإعدادات
    ============================================================ */
+/* صفوف العطل المدرسية في الإعدادات */
+function renderHolidayRows(list) {
+    var box = document.getElementById('holidayList');
+    if (!box) return;
+    box.innerHTML = '';
+    (list || []).forEach(function(h) {
+        addHolidayRow(h.start || '', h.end || '', h.name || '');
+    });
+}
+function addHolidayRow(start, end, name) {
+    var box = document.getElementById('holidayList');
+    if (!box) return;
+    var row = document.createElement('div');
+    row.className = 'holiday-row space-y-1 p-2 rounded-lg bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-600';
+    row.innerHTML =
+        '<div class="flex gap-1 items-center">' +
+            '<input type="date" class="h-start flex-1 min-w-0 px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-[11px]">' +
+            '<span class="text-slate-400 text-[10px]">←</span>' +
+            '<input type="date" class="h-end flex-1 min-w-0 px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-[11px]">' +
+            '<button type="button" onclick="this.closest(\'.holiday-row\').remove()" class="w-7 h-7 flex-shrink-0 rounded-md text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"><i class="fa-solid fa-trash text-[11px]"></i></button>' +
+        '</div>' +
+        '<input type="text" class="h-name w-full px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-[11px]" placeholder="اسم العطلة (اختياري)">';
+    row.querySelector('.h-start').value = start || '';
+    row.querySelector('.h-end').value = end || '';
+    row.querySelector('.h-name').value = name || '';
+    box.appendChild(row);
+}
+function collectHolidayRows() {
+    var out = [];
+    document.querySelectorAll('#holidayList .holiday-row').forEach(function(row) {
+        var s = row.querySelector('.h-start').value;
+        var e = row.querySelector('.h-end').value || s;
+        if (!s) return;
+        out.push({ start: s, end: e, name: row.querySelector('.h-name').value.trim() });
+    });
+    return out;
+}
 function openSettingsModal() {
     if (!CURRENT_USER) return;
     document.getElementById('settingUsername').value = CURRENT_USER.name || '';
@@ -2358,6 +2396,7 @@ function openSettingsModal() {
     document.getElementById('settingExamType').value = CURRENT_USER.examType || 'مراقبة';
     document.getElementById('settingSchoolYear').value = CURRENT_USER.schoolYear || '';
     document.getElementById('settingWeekAStart').value = appState.weekAStart || '';
+    renderHolidayRows(appState.holidays || []);
     document.getElementById('settingsAvatarPreview').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
     document.getElementById('settingsModal').classList.remove('hidden');
 }
@@ -2383,6 +2422,7 @@ function saveProfileSettings(e) {
     CURRENT_USER.schoolYear = document.getElementById('settingSchoolYear').value.trim();
     CURRENT_USER.avatar = document.getElementById('settingsAvatarPreview').src;
     appState.weekAStart = document.getElementById('settingWeekAStart').value;
+    appState.holidays = collectHolidayRows();
     
     /* إذا تغير الاسم، أرسله للسيرفر */
     var namePromise = Promise.resolve();
@@ -2571,7 +2611,8 @@ function saveState() {
             notifications: appState.notifications || null,
             exams: appState.exams || [],
             theme: appState.theme || 'orange',
-            tutoringAttendance: appState.tutoringAttendance || {}
+            tutoringAttendance: appState.tutoringAttendance || {},
+            holidays: appState.holidays || []
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -2632,7 +2673,7 @@ var EXPORT_OPTIONS = [
     { id: 'stats',         label: 'النقاط والإحصائيات',    icon: 'fa-star',         default: true,  source: function() { return { points: CURRENT_STATS.points, currentStreak: CURRENT_STATS.currentStreak, longestStreak: CURRENT_STATS.longestStreak }; } },
     { id: 'badges',        label: 'الشارات',               icon: 'fa-trophy',       default: true,  source: function() { return (typeof badgesState !== 'undefined' ? badgesState.unlocked : {}) || {}; } },
     { id: 'tutoring',      label: 'دروس خصوصية',           icon: 'fa-chalkboard-user', default: true, source: function() { return CURRENT_TUTORING || []; } },
-    { id: 'settings',      label: 'الإعدادات (لغة، مظهر)', icon: 'fa-gear',        default: true,  source: function() { return { lang: appState.lang, darkMode: appState.darkMode, theme: appState.theme, weekAStart: appState.weekAStart }; } },
+    { id: 'settings',      label: 'الإعدادات (لغة، مظهر)', icon: 'fa-gear',        default: true,  source: function() { return { lang: appState.lang, darkMode: appState.darkMode, theme: appState.theme, weekAStart: appState.weekAStart, holidays: appState.holidays || [] }; } },
     { id: 'profile',       label: 'الملف الشخصي',          icon: 'fa-user',         default: true,  source: function() { return { name: CURRENT_USER ? CURRENT_USER.name : '', grade: CURRENT_USER ? CURRENT_USER.grade : '', term: CURRENT_USER ? CURRENT_USER.term : '', examType: CURRENT_USER ? CURRENT_USER.examType : '', schoolYear: CURRENT_USER ? CURRENT_USER.schoolYear : '', avatar: CURRENT_USER ? CURRENT_USER.avatar : '' }; } }
 ];
 
@@ -2887,6 +2928,7 @@ function applyImportedData(parsed) {
         if (typeof parsed.settings.darkMode !== 'undefined') appState.darkMode = parsed.settings.darkMode;
         if (parsed.settings.theme) appState.theme = parsed.settings.theme;
         if (parsed.settings.weekAStart) appState.weekAStart = parsed.settings.weekAStart;
+        if (Array.isArray(parsed.settings.holidays)) appState.holidays = parsed.settings.holidays;
         imported.push('الإعدادات');
     }
     /* الملف الشخصي */

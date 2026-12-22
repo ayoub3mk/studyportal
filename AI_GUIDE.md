@@ -122,7 +122,7 @@
 - `homework`: مصفوفة واجبات `{ id, subjectId, title, due, completed, ... }` (الحذف التلقائي بعد 72 ساعة في `purgeOldHomework`).
 - `preparation`: `{ [subjectId]: [{ id, label, ... }] }` أدوات التحضير.
 - `prep_checked`: `{ date: 'YYYY-MM-DD', checked: { [toolId]: true } }` (تصفير يومي).
-- `extras`: `{ series: [], notes: [], tutorial: {}, notifications: {}, exams: [], theme: 'orange' }`.
+- `extras`: `{ series: [], notes: [], tutorial: {}, notifications: {}, exams: [], theme: 'orange', holidays: [] }`. `holidays`: `[{ start: 'YYYY-MM-DD', end: 'YYYY-MM-DD', name }]` فترات العطل المدرسية لكل مستخدم؛ `currentWeekLetter()` في `utils.js` تطرح أيامها من الأيام المنقضية فتتجمّد أسابيع A/B خلالها.
 - `lang`: 'ar' | 'fr' | 'en'، `dark_mode`: 0/1.
 
 ---
@@ -268,7 +268,9 @@
 | `2a0bef3` | **ثانياً/3-4 التمارين + الجدول:** مراجعة Drag & Drop/أسهم/بادج/Debounced؛ currentWeekLetter() ب parsing محلي؛ resetTimetable() clone؛ رفع SW إلى v8. |
 | (آخر commit) | **ثانياً/5 الواجبات:** purgeOldHomework (72h)، فرز (مكتمل/أولوية/موعد)، overdue highlighted، موعد ذكي افتراضي +3 أيام، formatDue ب parseLocalDate؛ رفع SW. |
 
-التقدم الحالي في `dev-plan.html`: **45 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 0/20).
+التقدم الحالي في `dev-plan.html`: **46 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 1/20).
+
+- **رابعاً/1 العطل المدرسية:** صفوف العطل في مودال الإعدادات (`addHolidayRow`/`collectHolidayRows`/`renderHolidayRows`)، حفظها في `extras.holidays` عبر `saveState()` (بدون تغيير السيرفر أو `db.js`، لا حاجة لجدول `school_holidays`)، وتجميد أسابيع A/B في `currentWeekLetter()`؛ مضمنة أيضاً في تصدير/استيراد الإعدادات.
 
 ---
 
@@ -281,7 +283,7 @@
 
 **ثالثاً — إضافي (2):** 1 وحدة «بكجات» (Packs)، 2 تحسين تجربة المحمول وسرعة التحميل + RTL/LTR.
 
-**رابعاً — 20 مرحلة متقدمة:** 1 العطل المدرسية (`school_holidays` + تخطي A/B) — 2 الثلاثيات (`terms` + فلتر + معدل سنوي) — 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) — 8 Background Sync — 9 تحسين AI (مكرر) — 10 المكافآت — 11 الاجتماعية (WebSocket) — 12 تحسينات سريعة (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
+**رابعاً — 20 مرحلة متقدمة (المتبقي 19):** 2 الثلاثيات (`terms` + فلتر + معدل سنوي) — 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) — 8 Background Sync — 9 تحسين AI (مكرر) — 10 المكافآت — 11 الاجتماعية (WebSocket) — 12 تحسينات سريعة (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
 
 **الترتيب المقترح في القائمة:** بعد الميزات الوظيفية (ثانياً/1-7، 10، 14، 15، 23-24)
 ثم ثالثاً، ثم المراحل: 1 → 2 → 3 → 5 → 4 → 12 → 9 → 10 → 6 → 7 → 8 → 14 → 19 → 16 → 17 → 15 → 18 → 13 → 11 → 20.

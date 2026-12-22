@@ -74,6 +74,24 @@ function currentWeekLetter() {
     start.setHours(0, 0, 0, 0);
     var now = new Date(); now.setHours(0, 0, 0, 0);
     var days = Math.floor((now.getTime() - start.getTime()) / 86400000);
+    /* تجميد أسابيع A/B خلال العطل المدرسية */
+    var holidays = appState.holidays || [];
+    var freeze = {};
+    for (var i = 0; i < holidays.length; i++) {
+        var hs = parseLocalDate(holidays[i].start);
+        var he = parseLocalDate(holidays[i].end || holidays[i].start);
+        if (!hs || !he) continue;
+        hs.setHours(0, 0, 0, 0); he.setHours(0, 0, 0, 0);
+        if (he < start || hs > now) continue;
+        var from = hs < start ? start : hs;
+        var to = he > now ? now : he;
+        for (var d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
+            freeze[d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()] = true;
+        }
+    }
+    var frozen = Object.keys(freeze).length;
+    days -= frozen;
+    if (days < 0) days = 0;
     var weeks = Math.floor(days / 7);
     return (weeks % 2 === 0) ? "A" : "B";
 }

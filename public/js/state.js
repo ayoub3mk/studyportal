@@ -7,6 +7,7 @@ var appState = {
     theme: "orange",
     weekAStart: "2026-09-29",
     manualWeek: null,
+    holidays: [],           /* العطل المدرسية: [{start,end,name}] */
     user: null,
     subjects: [],
     timetable: {},
