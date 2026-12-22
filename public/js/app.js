@@ -1452,7 +1452,7 @@ function saveExercisesImmediate() {
         clearTimeout(exercisesModalState.debounceTimer);
         exercisesModalState.debounceTimer = null;
     }
-    saveState();
+    return saveState();
 }
 
 function debouncedSaveExercises() {
@@ -2598,7 +2598,7 @@ function logoutAccount() {
    الجزء 23: الحفظ على السيرفر
    ============================================================ */
 function saveState() {
-    if (!CURRENT_USER) return;
+    if (!CURRENT_USER) return Promise.resolve(false);
     
     /* مؤشر الحفظ (اختياري) */
     if (typeof showSaveIndicator === 'function') {
@@ -2630,14 +2630,15 @@ function saveState() {
         lang: appState.lang,
         darkMode: appState.darkMode
     };
-    fetch('/api/me', {
+    return fetch('/api/me', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
     }).then(function(r){ return r.json(); }).then(function(d){
         if (d.ok) console.log('✓ تم الحفظ');
-    }).catch(function(err){ console.error('Save error:', err); });
+        return !!(d && d.ok);
+    }).catch(function(err){ console.error('Save error:', err); return false; });
 }
 
     
@@ -12075,9 +12076,11 @@ function applyUploadedFile(target, meta) {
         if (arr && arr[target.idx]) {
             var oldItemFile = arr[target.idx].file;
             arr[target.idx].file = meta;
-            if (oldItemFile && oldItemFile.publicId && oldItemFile.publicId !== meta.publicId) deleteCloudFileBestEffort(oldItemFile);
             renderSubjects();
-            saveState();
+            var itemFileToDelete = (oldItemFile && oldItemFile.publicId && oldItemFile.publicId !== meta.publicId) ? oldItemFile : null;
+            saveState().then(function(ok) {
+                if (ok && itemFileToDelete) deleteCloudFileBestEffort(itemFileToDelete);
+            });
         }
     } else if (target.kind === 'exercise') {
         var item = getCurrentExerciseItem();
@@ -12085,9 +12088,11 @@ function applyUploadedFile(target, meta) {
             if (!item.exercises) item.exercises = { label: '', items: [] };
             var oldExFile = item.exercises.file;
             item.exercises.file = meta;
-            if (oldExFile && oldExFile.publicId && oldExFile.publicId !== meta.publicId) deleteCloudFileBestEffort(oldExFile);
+            var exFileToDelete = (oldExFile && oldExFile.publicId && oldExFile.publicId !== meta.publicId) ? oldExFile : null;
             renderExercisesFileArea();
-            saveExercisesImmediate();
+            saveExercisesImmediate().then(function(ok) {
+                if (ok && exFileToDelete) deleteCloudFileBestEffort(exFileToDelete);
+            });
         }
     }
 }
@@ -12145,9 +12150,10 @@ function removeExerciseFile() {
     if (!confirm('حذف مرفق الورقة؟')) return;
     var oldEx = item.exercises.file;
     delete item.exercises.file;
-    deleteCloudFileBestEffort(oldEx);
     renderExercisesFileArea();
-    saveExercisesImmediate();
+    saveExercisesImmediate().then(function(ok) {
+        if (ok) deleteCloudFileBestEffort(oldEx);
+    });
 }
 
 function fileIsPdf(f) {
