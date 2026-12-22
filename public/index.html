@@ -58,7 +58,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/css/main.css?v=31">
-<link rel="stylesheet" href="/css/wael.css?v=1">
+<link rel="stylesheet" href="/css/wael.css?v=2">
 </head>
 
 
@@ -378,17 +378,18 @@ tailwind.config = {
     <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
             
-            <button onclick="backToUsers()" class="flex items-center gap-2 group text-start">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center shadow-md">
+            <button onclick="backToUsers()" class="wael-user flex items-center gap-2 group text-start">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center shadow-md">
                     <i class="fa-solid fa-graduation-cap text-base"></i>
                 </div>
                 <div class="hidden sm:block">
                     <h1 class="font-bold text-sm leading-tight text-slate-900 dark:text-white" id="userNameHeader">—</h1>
                     <p class="text-[10px] text-slate-500 dark:text-slate-400" id="userGradeHeader">—</p>
                 </div>
+                <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 hidden sm:inline"></i>
             </button>
             
-            <div class="flex items-center gap-1.5 sm:gap-2">
+            <div class="wael-actions flex items-center gap-1.5 sm:gap-2">
                 
                 <!-- Pomodoro -->
                 <div id="pomodoroWidget" class="hidden sm:flex items-center gap-1.5 bg-slate-100 dark:bg-slate-700 rounded-lg px-2 py-1 border border-slate-200 dark:border-slate-600">
@@ -1487,7 +1488,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=31"></script>
+<script src="/js/app.js?v=32"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->

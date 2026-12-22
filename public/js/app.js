@@ -407,12 +407,12 @@ function renderSubjects() {
     subj.sections.forEach(function(sec) {
         var badgeText = sec.key === '1' ? t('sectionControl1') : t('sectionControl2');
         /* رأس القسم + زر عجلة الحظ */
-        itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-e-2 border-brand-500">';
+        itemsHtml += '<div class="wael-sec-head flex items-center justify-between gap-2 px-2 py-1.5 my-1">';
         itemsHtml += '<div class="flex items-center gap-2">';
-        itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black">' + sec.key + '</span>';
-        itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + badgeText + '</span>';
+        itemsHtml += '<span class="wael-sec-badge inline-flex items-center justify-center w-5 h-5 text-[10px] font-black">' + sec.key + '</span>';
+        itemsHtml += '<span class="wael-sec-title text-[11px] font-bold">' + badgeText + '</span>';
         itemsHtml += '</div>';
-        itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', \'' + sec.key + '\')" title="عجلة الحظ — اختر ورقة عشوائية" class="flex items-center gap-1 px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-[10px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95">';
+        itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', \'' + sec.key + '\')" title="عجلة الحظ — اختر ورقة عشوائية" class="wael-wheel-btn flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold transition-all hover:scale-105 active:scale-95">';
         itemsHtml += '<i class="fa-solid fa-dice"></i>';
         itemsHtml += '<span>عجلة</span>';
         itemsHtml += '</button>';
@@ -430,10 +430,10 @@ function renderSubjects() {
     /* رأس المادة + زر عجلة الحظ */
     itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-e-2 border-brand-500">';
     itemsHtml += '<div class="flex items-center gap-2">';
-    itemsHtml += '<span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-brand-500 text-white text-[10px] font-black"><i class="fa-solid ' + (isMem ? 'fa-brain' : 'fa-book') + '"></i></span>';
-    itemsHtml += '<span class="text-[11px] font-bold text-brand-700 dark:text-brand-300">' + escapeHtml(nm) + '</span>';
+            itemsHtml += '<span class="wael-sec-badge inline-flex items-center justify-center w-5 h-5 text-[10px] font-black"><i class="fa-solid ' + (isMem ? 'fa-brain' : 'fa-book') + '"></i></span>';
+        itemsHtml += '<span class="wael-sec-title text-[11px] font-bold">' + escapeHtml(nm) + '</span>';
     itemsHtml += '</div>';
-    itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', null)" title="عجلة الحظ — اختر ورقة عشوائية" class="flex items-center gap-1 px-2 py-1 rounded-md bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white text-[10px] font-bold shadow-sm transition-all hover:scale-105 active:scale-95">';
+    itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', null)" title="عجلة الحظ — اختر ورقة عشوائية" class="wael-wheel-btn flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold transition-all hover:scale-105 active:scale-95">';
     itemsHtml += '<i class="fa-solid fa-dice"></i>';
     itemsHtml += '<span>عجلة</span>';
     itemsHtml += '</button>';
@@ -454,18 +454,21 @@ function renderSubjects() {
 }
 
         var card = document.createElement('div');
-        card.className = 'bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
+        card.className = 'wael-subject-card bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
         var ch = '';
-        ch += '<div class="p-3 bg-slate-50 dark:bg-slate-700/40 border-b border-slate-200 dark:border-slate-700">';
+        ch += '<div class="wael-subject-head p-3">';
         ch += '<div class="flex items-center justify-between gap-2">';
-        ch += '<h3 class="font-bold text-xs text-brand-700 dark:text-brand-300 uppercase truncate">' + escapeHtml(nm) + '</h3>';
+        ch += '<div class="flex items-center gap-2 min-w-0">';
+        ch += '<span class="wael-subject-icon"><i class="fa-solid ' + (isMem ? 'fa-brain' : 'fa-book') + '"></i></span>';
+        ch += '<h3 class="font-bold text-sm text-white truncate">' + escapeHtml(nm) + '</h3>';
+        ch += '</div>';
         ch += '<div class="flex items-center gap-1 flex-shrink-0">';
-        ch += '<button onclick="openEditSubject(\'' + subj.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 text-[10px]"><i class="fa-solid fa-pen"></i></button>';
-        ch += '<button onclick="deleteSubject(\'' + subj.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 text-[10px]"><i class="fa-solid fa-trash-can"></i></button>';
-        ch += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-100 dark:bg-brand-950/80 text-brand-700 dark:text-brand-300">' + done + '/' + total + '</span>';
+        ch += '<button onclick="openEditSubject(\'' + subj.id + '\')" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-pen"></i></button>';
+        ch += '<button onclick="deleteSubject(\'' + subj.id + '\')" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-trash-can"></i></button>';
+        ch += '<span class="wael-count-pill text-[10px] font-bold">' + done + '/' + total + '</span>';
         ch += '</div></div>';
         if (examBadge) ch += '<div class="mt-1.5">' + examBadge + '</div>';
-        ch += '<div class="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 mt-2 overflow-hidden"><div class="bg-brand-500 h-1.5 rounded-full transition-all" style="width:' + subPct + '%"></div></div>';
+        ch += '<div class="wael-progress"><div style="width:' + subPct + '%"></div></div>';
         ch += '</div>';
         ch += '<div class="p-2 space-y-1 custom-scrollbar max-h-[400px] overflow-y-auto">' + itemsHtml + '</div>';
         card.innerHTML = ch;

@@ -121,9 +121,11 @@ body {
 }
 .dark .wael-nav-sep { background: #334155; }
 
-/* ترويسة وبطاقات أنعم */
+/* ============================================================
+   الترويسة العلوية بأسلوب Wael Academy
+   ============================================================ */
 #app > header {
-    background: rgba(255, 255, 255, .92);
+    background: rgba(255, 255, 255, .94);
     border-bottom: 1px solid var(--wael-line);
 }
 .dark #app > header {
@@ -131,10 +133,215 @@ body {
     border-color: #334155;
 }
 
-/* البطاقات: زوايا أكبر وظل أنعم */
+@media (min-width: 1024px) {
+    /* الترويسة تطفو على خلفية الصفحة بدون شريط أبيض */
+    #app > header {
+        position: static;
+        background: transparent;
+        border-bottom: 0;
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+    .dark #app > header { background: transparent; }
+    #app > header > div {
+        max-width: none;
+        padding: 14px 24px 4px;
+    }
+    #app main {
+        max-width: none;
+        padding: 10px 24px 28px;
+    }
+}
+
+/* اسم المستخدم + الصورة الدائرية + السهم */
+.wael-user > div:first-child {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, #16264d, #24407a) !important;
+}
+#userNameHeader {
+    color: var(--wael-navy);
+    font-weight: 900;
+    font-size: 13px !important;
+}
+.dark #userNameHeader { color: #e2e8f0; }
+#userGradeHeader { color: #6b7a95; }
+
+/* كبسولة بيضاء تضم أزرار الإجراءات */
+.wael-actions {
+    background: #ffffff;
+    border: 1px solid var(--wael-line);
+    border-radius: 9999px;
+    padding: 5px 8px;
+    box-shadow: 0 4px 14px rgba(22, 38, 77, .06);
+}
+.dark .wael-actions {
+    background: #1e293b;
+    border-color: #334155;
+}
+.wael-actions > button,
+.wael-actions > select {
+    background: #f4f7fb !important;
+    border: 0 !important;
+    border-radius: 9999px !important;
+    padding: 7px 10px !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+}
+.wael-actions > button:hover { background: #e8eef8 !important; }
+.dark .wael-actions > button,
+.dark .wael-actions > select { background: #2b3b55 !important; }
+#pomodoroWidget {
+    background: #f4f7fb !important;
+    border: 0 !important;
+    border-radius: 9999px !important;
+    padding: 5px 10px !important;
+}
+.dark #pomodoroWidget { background: #2b3b55 !important; }
+
+/* ============================================================
+   بطاقات المواد بأسلوب Wael Academy
+   ============================================================ */
+/* البحث والفلتر: شكل كبسولة بإطار كحلي */
+#searchInput {
+    border-radius: 9999px !important;
+    border: 1.5px solid var(--wael-navy) !important;
+    background: #ffffff !important;
+    color: var(--wael-navy);
+    font-weight: 600;
+}
+.dark #searchInput {
+    border-color: #6a80b0 !important;
+    background: #1e293b !important;
+    color: #e2e8f0;
+}
+#filterSelect {
+    border-radius: 9999px !important;
+    border-color: var(--wael-line) !important;
+}
+
+/* البطاقة: زوايا أكبر وظل أنعم */
 #app main .bg-white.rounded-2xl,
 #app main .bg-white.rounded-xl {
     box-shadow: 0 4px 16px rgba(22, 38, 77, .06);
+}
+.wael-subject-card {
+    border: 1px solid var(--wael-line) !important;
+    border-radius: 18px !important;
+    box-shadow: 0 6px 20px rgba(22, 38, 77, .07) !important;
+}
+
+/* رأس المادة: شريط كحلي + أيقونة دائرية بيضاء + شريط تقدم أخضر */
+.wael-subject-head {
+    background: linear-gradient(135deg, #16264d 0%, #1b3260 55%, #0f4b5f 100%);
+    padding: 12px 14px;
+}
+.wael-subject-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9999px;
+    background: #ffffff;
+    color: var(--wael-navy);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+}
+.wael-subject-head h3 { color: #ffffff !important; }
+.wael-subject-head .bg-slate-100,
+.wael-subject-head .bg-amber-100,
+.wael-subject-head .bg-red-100 {
+    background: rgba(255, 255, 255, .16) !important;
+    color: #ffffff !important;
+}
+.wael-head-btn {
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, .14);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.wael-head-btn:hover { background: rgba(255, 255, 255, .30); }
+.wael-count-pill {
+    background: rgba(255, 255, 255, .16);
+    color: #ffffff;
+    border-radius: 9999px;
+    padding: 2px 9px;
+}
+.wael-progress {
+    height: 6px;
+    margin-top: 10px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, .20);
+    overflow: hidden;
+}
+.wael-progress > div {
+    height: 100%;
+    border-radius: 9999px;
+    background: var(--wael-green);
+    transition: width .3s;
+}
+
+/* رأس القسم (الفرض): كبسولة كحلية + شارة دائرية بيضاء */
+.wael-sec-head {
+    background: var(--wael-navy) !important;
+    border: 0 !important;
+    border-radius: 9999px !important;
+    padding: 5px 8px !important;
+    margin: 6px 2px !important;
+}
+.wael-sec-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background: #ffffff !important;
+    color: var(--wael-navy) !important;
+}
+.wael-sec-title { color: #ffffff !important; }
+.wael-wheel-btn {
+    background: var(--wael-green);
+    color: #16264d;
+    border-radius: 9999px;
+    box-shadow: 0 3px 8px rgba(111, 212, 74, .35);
+}
+
+/* صفوف الأوراق: بطاقات صغيرة ناعمة */
+.wael-subject-card .subject-item-row {
+    background: #f7f9fd;
+    border: 1px solid #e6ecf5 !important;
+    border-radius: 14px !important;
+    margin-bottom: 6px !important;
+    padding-bottom: 2px;
+}
+.wael-subject-card .subject-item-row:hover {
+    background: #eef3fa !important;
+    border-color: #d5e0f0 !important;
+}
+.dark .wael-subject-card .subject-item-row {
+    background: #223148;
+    border-color: #334155 !important;
+}
+.dark .wael-subject-card .subject-item-row:hover {
+    background: #2a3b55 !important;
+}
+
+/* زر إضافة ورقة: كبسولة منقطة كحلية */
+.wael-subject-card button[onclick*="quickAddItem"] {
+    border-radius: 9999px !important;
+    border-color: #b9c6dc !important;
+    color: var(--wael-navy) !important;
+    font-weight: 800;
+}
+.wael-subject-card button[onclick*="quickAddItem"]:hover {
+    background: #eef2f9 !important;
+    border-color: var(--wael-navy) !important;
+}
+.dark .wael-subject-card button[onclick*="quickAddItem"] {
+    color: #cbd5e1 !important;
+    border-color: #475569 !important;
 }
 
 /* أزرار الإجراءات الرئيسية */
