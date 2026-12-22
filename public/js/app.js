@@ -5365,6 +5365,10 @@ function updateFocusDisplay() {
     var s = FOCUS.secondsRemaining % 60;
     var timeStr = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
     
+    /* في النافذة الكبيرة */
+    var display = document.getElementById('focusTimerDisplay');
+    if (display) display.textContent = timeStr;
+    
     /* في الشريط العائم */
     var floatTimer = document.getElementById('focusFloatTimer');
     if (floatTimer) floatTimer.textContent = timeStr;
