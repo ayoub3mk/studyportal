@@ -8799,9 +8799,17 @@ function renderAIMessages() {
     container.scrollTop = container.scrollHeight;
 }
 
+/* -- إرسال سؤال جاهز -- */
+function sendAIPreset(text) {
+    var input = document.getElementById('aiInput');
+    if (!input) return;
+    input.value = text;
+    submitAIQuestion();
+}
+
 /* -- إرسال سؤال -- */
 function submitAIQuestion(e) {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     
     var input = document.getElementById('aiInput');
     var btn = document.getElementById('aiSendBtn');

@@ -57,7 +57,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/css/main.css?v=27">
+<link rel="stylesheet" href="/css/main.css?v=28">
 </head>
 
 
@@ -1456,7 +1456,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=27"></script>
+<script src="/js/app.js?v=28"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -2164,6 +2164,22 @@ tailwind.config = {
             </div>
         </div>
         
+        <!-- إجراءات سريعة -->
+        <div class="px-3 pb-2 flex flex-wrap gap-1.5">
+            <button type="button" onclick="sendAIPreset('حلّل أدائي الدراسي بناءً على نقاطي وواجباتي')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors">
+                <i class="fa-solid fa-chart-line me-1"></i> تحليل الأداء
+            </button>
+            <button type="button" onclick="sendAIPreset('اقترح لي خطة مراجعة قصيرة حسب واجباتي وامتحاناتي')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors">
+                <i class="fa-solid fa-list-check me-1"></i> خطة مراجعة
+            </button>
+            <button type="button" onclick="sendAIPreset('لخّص ملاحظاتي الدراسية في نقاط قصيرة')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors">
+                <i class="fa-solid fa-note-sticky me-1"></i> تلخيص الملاحظات
+            </button>
+            <button type="button" onclick="sendAIPreset('ولّد لي أسئلة مراجعة من موادي')" class="px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-colors">
+                <i class="fa-solid fa-circle-question me-1"></i> توليد أسئلة
+            </button>
+        </div>
+
         <!-- حقل الإدخال -->
         <form onsubmit="submitAIQuestion(event)" class="p-3 border-t border-slate-200 dark:border-slate-700 flex gap-2">
             <input type="text" 

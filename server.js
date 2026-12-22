@@ -674,9 +674,51 @@ app.post('/api/ai/chat', userAuthRequired, async function(req, res) {
         var chat = getAIChat(req.userId);
         chat.messages.push({ role: 'user', content: message, timestamp: Date.now() });
 
+        /* بناء سياق الطالب: نقاط، مواد، واجبات، امتحانات، ملاحظات */
+        var ctx = '';
+        try {
+            var ud = (await db.getUserData(req.userId)) || {};
+            var subjects = parseJsonField(ud.subjects, []);
+            var homework = parseJsonField(ud.homework, []);
+            var extras = parseJsonField(ud.extras, {});
+            var stats = await db.getUserStats(req.userId);
+            var lines = [];
+            if (stats) {
+                lines.push('النقاط: ' + (stats.points != null ? stats.points : 0));
+            }
+            if (Array.isArray(subjects) && subjects.length) {
+                lines.push('المواد: ' + subjects.map(function(s) {
+                    var nm = s.name || {};
+                    return nm.ar || nm.fr || nm.en || '';
+                }).filter(Boolean).join('، '));
+            }
+            if (Array.isArray(homework) && homework.length) {
+                var hwUp = homework.filter(function(h) { return !h.done; }).slice(0, 12);
+                if (hwUp.length) {
+                    lines.push('واجبات غير منجزة: ' + hwUp.map(function(h) {
+                        return (h.title || '') + (h.due ? ' (تسليم ' + h.due + ')' : '');
+                    }).join(' | '));
+                }
+            }
+            if (extras && Array.isArray(extras.exams) && extras.exams.length) {
+                lines.push('امتحانات: ' + extras.exams.slice(0, 8).map(function(e) {
+                    return (e.subjectName || e.title || '') + (e.date ? ' ' + e.date : '');
+                }).join(' | '));
+            }
+            if (extras && Array.isArray(extras.notes) && extras.notes.length) {
+                lines.push('ملاحظات: ' + extras.notes.slice(0, 10).map(function(n) {
+                    return (n.title || '') + ': ' + String(n.content || '').slice(0, 80);
+                }).join(' | '));
+            }
+            if (lines.length) ctx = ' معلومات الطالب: ' + lines.join('. ') + '.';
+        } catch (e) {
+            console.error('AI context error:', e.message);
+        }
+
         var systemPrompt = 
             'أنت مساعد دراسي للطالب ' + (req.userName || '') + 
-            ' (السنة الثانية ثانوي علوم). أجب مباشرة، موجزًا (3-5 أسطر)، بالعربية.';
+            ' (السنة الثانية ثانوي علوم). أجب مباشرة، موجزًا (3-5 أسطر)، بالعربية.' + ctx +
+            ' عند طلب تحليل الأداء استخدم النقاط والواجبات، وعند طلب خطة مراجعة استخدم الامتحانات والواجبات، وعند طلب تلخيص الملاحظات لخّصها، وعند طلب توليد أسئلة ولّد أسئلة من المواد.';
 
         var messages = [{ role: 'system', content: systemPrompt }];
         chat.messages.slice(-6).forEach(function(m) {
