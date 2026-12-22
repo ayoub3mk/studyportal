@@ -280,7 +280,29 @@ function loadUserData() {
     })
     .then(function(data) {
         if (!data || !data.user) return;
-        var u = data.user;
+        applyUserData(data.user);
+        offlinePendingSync = false;
+        offlineSaveSnapshot(data.user, false);
+        offlineUpdateIndicator();
+    })
+    .catch(function(err) {
+        console.error('Load user data error:', err);
+        /* وضع عدم الاتصال: استرجاع آخر نسخة محفوظة في IndexedDB */
+        offlineLoadSnapshot(CURRENT_USER && CURRENT_USER.id).then(function(snap) {
+            if (snap && snap.user) {
+                applyUserData(snap.user);
+                offlinePendingSync = !!snap.pending;
+                offlineUpdateIndicator();
+                if (typeof showToast === 'function') showToast('📴 بدون اتصال — نعرض آخر نسخة محفوظة');
+            } else if (typeof showToast === 'function') {
+                showToast('❌ تعذر تحميل البيانات بدون اتصال');
+            }
+        });
+    });
+}
+
+function applyUserData(u) {
+    if (!u) return;
         appState.lang = u.lang || 'ar';
         appState.darkMode = !!u.darkMode;
         appState.subjects = u.subjects || [];
@@ -305,10 +327,6 @@ function loadUserData() {
         applyThemeColor();
         applyLanguage();
         renderApp();
-    })
-    .catch(function(err) {
-        console.error('Load user data error:', err);
-    });
 }
 
 /* ============================================================
@@ -2630,15 +2648,26 @@ function saveState() {
         lang: appState.lang,
         darkMode: appState.darkMode
     };
+    return     /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
+    var snapUser = offlineBuildSnapUser(body);
+    offlineSaveSnapshot(snapUser, true);
+    offlinePendingSync = true;
+    if (navigator.onLine === false) {
+        offlineUpdateIndicator();
+        if (typeof showToast === 'function') showToast('📴 بدون اتصال — تم الحفظ على جهازك');
+        return Promise.resolve(false);
+    }
     return fetch('/api/me', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
     }).then(function(r){ return r.json(); }).then(function(d){
-        if (d.ok) console.log('✓ تم الحفظ');
-        return !!(d && d.ok);
-    }).catch(function(err){ console.error('Save error:', err); return false; });
+        var ok = !!(d && d.ok);
+        if (ok) { console.log('✓ تم الحفظ'); offlinePendingSync = false; offlineSaveSnapshot(snapUser, false); }
+        offlineUpdateIndicator();
+        return ok;
+    }).catch(function(err){ console.error('Save error:', err); offlineUpdateIndicator(); return false; });
 }
 
     
@@ -12227,3 +12256,123 @@ function openItemFile(subjId, sk, idx) {
     if (arr && arr[idx] && arr[idx].file) openAttachmentViewer(arr[idx].file, { kind: 'item', subjId: subjId, secKey: sk, idx: idx });
 }
 
+
+/* ============================================================
+   الجزء 38: وضع عدم الاتصال (IndexedDB + مؤشر الحالة) — المرحلة 7
+   ============================================================ */
+var OFFLINE_DB_NAME = 'study-portal-offline';
+var OFFLINE_DB_VERSION = 1;
+var OFFLINE_STORE = 'snapshots';
+var offlinePendingSync = false;
+var offlineDbPromise = null;
+
+function offlineOpenDb() {
+    if (offlineDbPromise) return offlineDbPromise;
+    offlineDbPromise = new Promise(function(resolve, reject) {
+        if (!('indexedDB' in window)) { reject(new Error('no_indexeddb')); return; }
+        var req = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+        req.onupgradeneeded = function(e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains(OFFLINE_STORE)) {
+                db.createObjectStore(OFFLINE_STORE, { keyPath: 'userId' });
+            }
+        };
+        req.onsuccess = function() { resolve(req.result); };
+        req.onerror = function() { offlineDbPromise = null; reject(req.error || new Error('idb_error')); };
+    });
+    return offlineDbPromise;
+}
+
+function offlineSaveSnapshot(user, pending) {
+    if (!user || !user.id) return Promise.resolve(false);
+    var snap = { userId: user.id, user: user, pending: !!pending, savedAt: Date.now() };
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve, reject) {
+            var tx = db.transaction(OFFLINE_STORE, 'readwrite');
+            tx.objectStore(OFFLINE_STORE).put(snap);
+            tx.oncomplete = function() { resolve(true); };
+            tx.onerror = function() { reject(tx.error || new Error('idb_tx_error')); };
+        });
+    }).catch(function(err) {
+        console.warn('Offline snapshot save error:', err && err.message);
+        return false;
+    });
+}
+
+function offlineLoadSnapshot(userId) {
+    if (!userId) return Promise.resolve(null);
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve, reject) {
+            var tx = db.transaction(OFFLINE_STORE, 'readonly');
+            var req = tx.objectStore(OFFLINE_STORE).get(Number(userId));
+            req.onsuccess = function() { resolve(req.result || null); };
+            req.onerror = function() { reject(req.error || new Error('idb_get_error')); };
+        });
+    }).catch(function(err) {
+        console.warn('Offline snapshot load error:', err && err.message);
+        return null;
+    });
+}
+
+function offlineBuildSnapUser(body) {
+    if (!CURRENT_USER) return null;
+    var u = {
+        id: CURRENT_USER.id,
+        name: body.name,
+        avatar: body.avatar,
+        grade: body.grade,
+        term: body.term,
+        examType: body.examType,
+        schoolYear: body.schoolYear,
+        subjects: body.subjects,
+        timetable: body.timetable,
+        homework: body.homework,
+        preparation: body.preparation,
+        prepChecked: body.prepChecked,
+        extras: body.extras,
+        lang: body.lang,
+        darkMode: body.darkMode
+    };
+    return u;
+}
+
+function offlineUpdateIndicator() {
+    var el = document.getElementById('offlineIndicator');
+    if (!el) return;
+    var online = navigator.onLine !== false;
+    if (!online) {
+        el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800';
+        el.innerHTML = '<i class="fa-solid fa-plug-circle-xmark"></i><span>بدون اتصال</span>';
+        el.title = 'التعديلات تُحفظ على جهازك وتُرسل عند عودة الاتصال';
+    } else if (offlinePendingSync) {
+        el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800';
+        el.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i><span>في انتظار المزامنة</span>';
+        el.title = 'هناك تعديلات لم تُحفظ على السيرفر بعد';
+    } else {
+        el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800';
+        el.innerHTML = '<i class="fa-solid fa-cloud"></i><span>متزامن</span>';
+        el.title = 'البيانات محفوظة على السيرفر وعلى الجهاز';
+    }
+}
+
+window.addEventListener('offline', function() {
+    offlineUpdateIndicator();
+    if (typeof showToast === 'function') showToast('📴 انقطع الاتصال — سنحفظ تعديلاتك على الجهاز');
+});
+
+window.addEventListener('online', function() {
+    offlineUpdateIndicator();
+    if (CURRENT_USER && offlinePendingSync) {
+        if (typeof showToast === 'function') showToast('🔄 عاد الاتصال — جاري المزامنة...');
+        saveState().then(function(ok) {
+            if (ok && typeof showToast === 'function') showToast('✓ تمت المزامنة مع السيرفر');
+        });
+    }
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    offlineUpdateIndicator();
+});
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    offlineUpdateIndicator();
+}
