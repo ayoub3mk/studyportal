@@ -11813,3 +11813,144 @@ function exportExtractPDF() {
     });
 }
 
+/* ============================================================
+   الجزء 36: الطباعة (المرحلة 5)
+   ============================================================ */
+function buildPrintHeader(title, extra) {
+    var studentName = (CURRENT_USER && CURRENT_USER.name) ? CURRENT_USER.name : '';
+    var html = '<div class="ex-head"><h1>' + escapeHtml(title) + '</h1>';
+    if (studentName) html += '<p>الطالب: ' + escapeHtml(studentName) + '</p>';
+    if (extra) html += '<p>' + escapeHtml(extra) + '</p>';
+    html += '<p>تاريخ الطباعة: ' + formatExtractDate(toDateString(new Date())) + '</p></div>';
+    return html;
+}
+
+function performPrintFill(fill) {
+    var area = document.getElementById('printArea');
+    if (!area) {
+        area = document.createElement('div');
+        area.id = 'printArea';
+        document.body.appendChild(area);
+    }
+    fill(area);
+    document.body.classList.add('print-mode');
+    var cleaned = false;
+    var cleanup = function() {
+        if (cleaned) return;
+        cleaned = true;
+        document.body.classList.remove('print-mode');
+        area.innerHTML = '';
+        window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+    setTimeout(function() {
+        var t0 = Date.now();
+        try {
+            window.print();
+        } catch (e) {
+            console.error('Print error:', e);
+        }
+        /* في المتصفحات التي توقف التنفيذ حتى إغلاق نافذة الطباعة */
+        if (Date.now() - t0 > 300) setTimeout(cleanup, 200);
+        else setTimeout(cleanup, 60000);
+    }, 60);
+}
+
+function runPrint(html) {
+    var dir = appState.lang === 'ar' ? 'rtl' : 'ltr';
+    performPrintFill(function(area) {
+        area.innerHTML = '<div class="extract-doc print-doc" dir="' + dir + '">' + html + '</div>';
+    });
+}
+
+function printTimetable() {
+    var week = currentWeekLetter();
+    var html = buildPrintHeader('جدول الأوقات', 'الأسبوع: ' + week);
+    html += '<div class="ex-sec"><h2>جدول الأوقات — الأسبوع ' + escapeHtml(week) + '</h2>';
+    html += '<table class="ex-table"><thead><tr><th>اليوم</th>';
+    TIME_COLUMNS.forEach(function(h) { html += '<th>' + escapeHtml(h) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    DAY_KEYS.forEach(function(day) {
+        html += '<tr><td><strong>' + escapeHtml(dayLabel(day)) + '</strong></td>';
+        var slots = (appState.timetable[day] || []).filter(function(s) { return s.week === 'AB' || s.week === week; });
+        var covered = [];
+        for (var z = 0; z < TIME_COLUMNS.length; z++) covered[z] = false;
+        for (var i = 0; i < TIME_COLUMNS.length; i++) {
+            if (covered[i]) continue;
+            var hour = TIME_COLUMNS[i];
+            var slot = null;
+            for (var k = 0; k < slots.length; k++) if (slots[k].start === hour) { slot = slots[k]; break; }
+            if (slot) {
+                var endIdx = TIME_COLUMNS.indexOf(slot.end);
+                var span = (endIdx > i) ? (endIdx - i) : 1;
+                var subj = findSubjectById(slot.subjectId);
+                var nm = subj ? displayName(subj) : '—';
+                var rm = displayRoom(slot.room);
+                html += '<td colspan="' + span + '"><strong>' + escapeHtml(nm) + '</strong><br><span style="font-size:10px;color:#4b5563;">' +
+                    escapeHtml(rm) + ' · ' + escapeHtml(slot.start) + '-' + escapeHtml(slot.end) +
+                    (slot.week && slot.week !== 'AB' ? ' · ' + escapeHtml(slot.week) : '') + '</span></td>';
+                for (var kk = i; kk < i + span; kk++) covered[kk] = true;
+            } else {
+                html += '<td></td>';
+            }
+        }
+        html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    runPrint(html);
+}
+
+function printExams() {
+    var html = buildPrintHeader('جدول الامتحانات والفروض', '');
+
+    /* الامتحانات */
+    html += '<div class="ex-sec"><h2>الامتحانات</h2>';
+    var exams = (typeof getAllExams === 'function' ? getAllExams() : []);
+    if (exams.length === 0) {
+        html += '<p class="ex-empty">لا توجد امتحانات مسجلة.</p>';
+    } else {
+        var eRows = '';
+        exams.forEach(function(e) {
+            eRows += '<tr><td>' + formatExtractDate(e.date) + '</td><td>' + escapeHtml(e.title || '—') + '</td><td>' + escapeHtml(e.time || '—') + '</td></tr>';
+        });
+        html += '<table class="ex-table"><thead><tr><th>التاريخ</th><th>الامتحان</th><th>الوقت</th></tr></thead><tbody>' + eRows + '</tbody></table>';
+    }
+    html += '</div>';
+
+    /* الفروض */
+    html += '<div class="ex-sec"><h2>الفروض</h2>';
+    var fards = (EXAM_SCHEDULE || []).slice().sort(function(a, b) {
+        return String(a.exam_date || '').localeCompare(String(b.exam_date || ''));
+    });
+    if (fards.length === 0) {
+        html += '<p class="ex-empty">لا توجد فروض مسجلة.</p>';
+    } else {
+        var fRows = '';
+        fards.forEach(function(f) {
+            var t = (f.time_start || '') + (f.time_end ? ' - ' + f.time_end : '');
+            fRows += '<tr><td>' + formatExtractDate(f.exam_date) + '</td><td>' + escapeHtml(getFardSubjectName(f)) + '</td><td>' + escapeHtml(f.exam_type || 'فرض') +
+                '</td><td>' + escapeHtml(t || '—') + '</td><td>' + escapeHtml(f.room || '—') + '</td><td>' + escapeHtml(f.note || '') + '</td></tr>';
+        });
+        html += '<table class="ex-table"><thead><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الوقت</th><th>القاعة</th><th>ملاحظة</th></tr></thead><tbody>' + fRows + '</tbody></table>';
+    }
+    html += '</div>';
+
+    runPrint(html);
+}
+
+function printExtract() {
+    var host = document.getElementById('extractPreview');
+    if (typeof renderExtractPreview === 'function') renderExtractPreview();
+    var doc = host ? host.querySelector('.extract-doc') : null;
+    if (!doc) {
+        if (typeof showToast === 'function') showToast('⚠️ حدّد الفترة والخيارات أولاً');
+        return;
+    }
+    var clone = doc.cloneNode(true);
+    clone.id = 'extractDocPrint';
+    performPrintFill(function(area) {
+        area.innerHTML = '';
+        area.appendChild(clone);
+    });
+}
+

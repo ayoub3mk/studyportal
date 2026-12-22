@@ -57,7 +57,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/css/main.css?v=32">
+<link rel="stylesheet" href="/css/main.css?v=33">
 <link rel="stylesheet" href="/css/wael.css?v=6">
 </head>
 
@@ -761,6 +761,9 @@ tailwind.config = {
                             <button id="ttWeekB" onclick="setManualWeek('B')">B</button>
                             <button id="ttWeekAuto" onclick="setManualWeek('auto')">تلقائي</button>
                         </div>
+                        <button onclick="printTimetable()" class="text-[11px] font-bold text-brand-600 dark:text-brand-400 px-2 py-1 rounded-lg">
+                            <i class="fa-solid fa-print me-1"></i><span>طباعة</span>
+                        </button>
                         <button onclick="resetTimetable()" class="text-[11px] font-bold text-red-600 dark:text-red-400 px-2 py-1 rounded-lg">
                             <i class="fa-solid fa-rotate-left me-1"></i><span data-i18n="ttReset">استعادة</span>
                         </button>
@@ -1136,6 +1139,10 @@ tailwind.config = {
                     <p class="text-[11px] text-rose-100 mt-0.5" id="fardsCountText">0 فرض قادم</p>
                 </div>
             </div>
+            <button onclick="printExams()" class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-colors">
+                <i class="fa-solid fa-print"></i>
+                <span>طباعة</span>
+            </button>
             <button onclick="openFardModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-colors">
                 <i class="fa-solid fa-plus"></i>
                 <span>فرض جديد</span>
@@ -1183,6 +1190,7 @@ tailwind.config = {
             <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"><input type="checkbox" id="extractOptResults" checked onchange="renderExtractPreview()" class="accent-violet-600"> النتائج</label>
         </div>
         <div class="flex flex-wrap gap-2">
+            <button onclick="printExtract()" id="extractPrintBtn" class="px-4 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-print"></i><span>طباعة</span></button>
             <button onclick="exportExtractPDF()" id="extractPdfBtn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-file-pdf"></i><span>تصدير PDF</span></button>
             <button onclick="exportExtractImage()" id="extractImgBtn" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-image"></i><span>تصدير صورة</span></button>
         </div>
@@ -1276,6 +1284,10 @@ tailwind.config = {
                     <p class="text-[11px] text-cyan-100 mt-0.5" id="examsCountText">0 امتحان قادم</p>
                 </div>
             </div>
+            <button onclick="printExams()" class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-colors">
+                <i class="fa-solid fa-print"></i>
+                <span>طباعة</span>
+            </button>
             <button onclick="openAddExamModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-colors">
                 <i class="fa-solid fa-plus"></i>
                 <span>امتحان جديد</span>
@@ -1590,7 +1602,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=40"></script>
+<script src="/js/app.js?v=41"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -3260,6 +3272,6 @@ tailwind.config = {
         </div>
     </div>
 </div>
-
+<div id="printArea"></div>
 </body>
 </html>

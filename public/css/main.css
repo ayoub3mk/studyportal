@@ -2393,3 +2393,46 @@ html[data-theme="gray"] {
     font-size: 12px;
     font-weight: 700;
 }
+
+/* ============================================================
+   الطباعة (المرحلة 5)
+   ============================================================ */
+#printArea {
+    display: none;
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+    body.print-mode {
+        background: #ffffff !important;
+        color: #111827 !important;
+    }
+    body.print-mode > *:not(#printArea) {
+        display: none !important;
+    }
+    body.print-mode #printArea {
+        display: block !important;
+        background: #ffffff;
+    }
+    #printArea .extract-doc {
+        border: none !important;
+        border-radius: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+    }
+    #printArea .ex-sec,
+    #printArea .ex-table tr {
+        break-inside: avoid;
+    }
+    #printArea .ex-sec h2 {
+        break-after: avoid;
+    }
+    #printArea .ex-table thead {
+        display: table-header-group;
+    }
+}
