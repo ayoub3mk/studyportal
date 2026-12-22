@@ -2082,7 +2082,7 @@ function switchTab(tab) {
     }
     
     currentTab = tab;
-    ['checklist','timetable','homework','stats','tutoring','progress','results','fards','preparation','series','notes','exams','calculator'].forEach(function(x) {
+    ['checklist','timetable','homework','stats','tutoring','progress','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
      var el = document.getElementById('tab-'+x);
         if (el) el.classList.toggle('hidden', x !== tab);
     });
@@ -2099,6 +2099,7 @@ function switchTab(tab) {
     if (tab === 'tutoring') renderTutoringList();
     if (tab === 'progress') renderStats();
     if (tab === 'fards') { renderExamSchedule(); loadExamSchedule(); }
+    if (tab === 'extract') { renderExtractPreview(); loadExamSchedule(); loadResults(); }
 }
 
 /* ============================================================
@@ -4489,6 +4490,7 @@ function loadResults() {
         });
         
         renderResults();
+        if (currentTab === 'extract' && typeof renderExtractPreview === 'function') renderExtractPreview();
     })
     .catch(function(err) { console.error('Load results error:', err); });
 }
@@ -11256,6 +11258,7 @@ function loadExamSchedule() {
         renderExamSchedule();
         updateFardsBadge();
         checkFardNotifications();
+        if (currentTab === 'extract' && typeof renderExtractPreview === 'function') renderExtractPreview();
     })
     .catch(function(err) { console.error('Load exam schedule error:', err); });
 }
@@ -11535,4 +11538,278 @@ enterUserApp = function() {
     _origEnterUserAppForFards();
     loadExamSchedule();
 };
+
+/* ============================================================
+   الجزء 35: الاستخراج حسب المدة (تقرير PDF / صورة)
+   ============================================================ */
+var EXTRACT_SCRIPT_URLS = {
+    html2canvas: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
+};
+var extractBusy = false;
+
+function loadExtractScript(name) {
+    return new Promise(function(resolve, reject) {
+        if (name === 'html2canvas' && window.html2canvas) { resolve(); return; }
+        if (name === 'jspdf' && window.jspdf && window.jspdf.jsPDF) { resolve(); return; }
+        var existing = document.querySelector('script[data-extract-lib="' + name + '"]');
+        if (existing) {
+            existing.addEventListener('load', function() { resolve(); });
+            existing.addEventListener('error', function() { reject(new Error('load_failed')); });
+            return;
+        }
+        var s = document.createElement('script');
+        s.src = EXTRACT_SCRIPT_URLS[name];
+        s.setAttribute('data-extract-lib', name);
+        s.onload = function() { resolve(); };
+        s.onerror = function() { reject(new Error('load_failed')); };
+        document.head.appendChild(s);
+    });
+}
+
+function initExtractDates() {
+    var f = document.getElementById('extractFrom');
+    var t = document.getElementById('extractTo');
+    var today = new Date();
+    if (f && !f.value) f.value = toDateString(new Date(today.getFullYear(), today.getMonth(), 1));
+    if (t && !t.value) t.value = toDateString(today);
+}
+
+function formatExtractDate(d) {
+    var dt = parseLocalDate(String(d || '').slice(0, 10));
+    if (!dt) return String(d || '—');
+    return String(dt.getDate()).padStart(2, '0') + '/' + String(dt.getMonth() + 1).padStart(2, '0') + '/' + dt.getFullYear();
+}
+
+function extractInRange(dateStr, from, to) {
+    var d = String(dateStr || '').slice(0, 10);
+    if (!d) return false;
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+}
+
+function extractOpt(id) {
+    var el = document.getElementById(id);
+    return !!(el && el.checked);
+}
+
+function getSubjectProgress(s) {
+    var items = [];
+    if (s.sections && s.sections.length) {
+        s.sections.forEach(function(sec) { items = items.concat(sec.items || []); });
+    } else {
+        items = s.items || [];
+    }
+    var done = items.filter(function(it) { return it.checked; }).length;
+    return { total: items.length, done: done };
+}
+
+function renderExtractPreview() {
+    var host = document.getElementById('extractPreview');
+    if (!host) return;
+    initExtractDates();
+    var fromEl = document.getElementById('extractFrom');
+    var toEl = document.getElementById('extractTo');
+    var from = fromEl ? fromEl.value : '';
+    var to = toEl ? toEl.value : '';
+    if (from && to && from > to) {
+        host.innerHTML = '<div class="extract-error">تاريخ البداية يجب أن يكون قبل تاريخ النهاية.</div>';
+        return;
+    }
+    var optChecklist = extractOpt('extractOptChecklist');
+    var optHomework = extractOpt('extractOptHomework');
+    var optFards = extractOpt('extractOptFards');
+    var optExams = extractOpt('extractOptExams');
+    var optResults = extractOpt('extractOptResults');
+    if (!optChecklist && !optHomework && !optFards && !optExams && !optResults) {
+        host.innerHTML = '<div class="extract-error">اختر محتوى واحداً على الأقل للتصدير.</div>';
+        return;
+    }
+
+    var isAr = appState.lang === 'ar';
+    var dir = isAr ? 'rtl' : 'ltr';
+    var studentName = (CURRENT_USER && CURRENT_USER.name) ? CURRENT_USER.name : '';
+    var rangeTxt = (from ? formatExtractDate(from) : '…') + ' ← ' + (to ? formatExtractDate(to) : '…');
+    var html = '<div class="extract-doc" id="extractDoc" dir="' + dir + '">';
+    html += '<div class="ex-head">' +
+        '<h1>بوابة المساعد الدراسي — تقرير الفترة</h1>' +
+        (studentName ? '<p>الطالب: ' + escapeHtml(studentName) + '</p>' : '') +
+        '<p>الفترة: ' + escapeHtml(rangeTxt) + '</p>' +
+        '<p>تاريخ الإصدار: ' + formatExtractDate(toDateString(new Date())) + '</p>' +
+        '</div>';
+
+    /* 1) حالة المراجعة */
+    if (optChecklist) {
+        html += '<div class="ex-sec"><h2>حالة المراجعة</h2>';
+        var subjects = appState.subjects || [];
+        if (subjects.length === 0) {
+            html += '<p class="ex-empty">لا توجد مواد.</p>';
+        } else {
+            var totalItems = 0, totalDone = 0;
+            var rows = '';
+            subjects.forEach(function(s) {
+                var p = getSubjectProgress(s);
+                totalItems += p.total;
+                totalDone += p.done;
+                var pct = p.total > 0 ? Math.round((p.done / p.total) * 100) : 0;
+                rows += '<tr><td>' + escapeHtml(displayName(s)) + '</td><td>' + p.done + ' / ' + p.total + '</td>' +
+                    '<td><div class="ex-bar"><i style="width:' + pct + '%"></i></div></td><td>' + pct + '%</td></tr>';
+            });
+            var totalPct = totalItems > 0 ? Math.round((totalDone / totalItems) * 100) : 0;
+            html += '<table class="ex-table"><thead><tr><th>المادة</th><th>المنجز</th><th>التقدم</th><th>النسبة</th></tr></thead><tbody>' + rows +
+                '<tr><td><strong>المجموع</strong></td><td><strong>' + totalDone + ' / ' + totalItems + '</strong></td>' +
+                '<td><div class="ex-bar"><i style="width:' + totalPct + '%"></i></div></td><td><strong>' + totalPct + '%</strong></td></tr></tbody></table>';
+        }
+        html += '</div>';
+    }
+
+    /* 2) الواجبات */
+    if (optHomework) {
+        html += '<div class="ex-sec"><h2>الواجبات</h2>';
+        var hws = (appState.homework || []).filter(function(h) { return extractInRange(h.due, from, to); });
+        hws.sort(function(a, b) { return String(a.due || '').localeCompare(String(b.due || '')); });
+        if (hws.length === 0) {
+            html += '<p class="ex-empty">لا توجد واجبات في هذه الفترة.</p>';
+        } else {
+            var hRows = '';
+            hws.forEach(function(h) {
+                var sub = findSubjectById(h.subjectId);
+                var subName = sub ? displayName(sub) : '—';
+                hRows += '<tr><td>' + formatExtractDate(h.due) + '</td><td>' + escapeHtml(subName) + '</td><td>' + escapeHtml(h.title || '') +
+                    (h.details ? '<br><span class="ex-empty">' + escapeHtml(h.details) + '</span>' : '') + '</td><td>' +
+                    (h.completed ? 'مكتمل ✓' : 'غير مكتمل') + '</td></tr>';
+            });
+            html += '<table class="ex-table"><thead><tr><th>الموعد</th><th>المادة</th><th>الواجب</th><th>الحالة</th></tr></thead><tbody>' + hRows + '</tbody></table>';
+        }
+        html += '</div>';
+    }
+
+    /* 3) الفروض */
+    if (optFards) {
+        html += '<div class="ex-sec"><h2>الفروض</h2>';
+        var fards = (EXAM_SCHEDULE || []).filter(function(f) { return extractInRange(f.exam_date, from, to); });
+        fards.sort(function(a, b) { return String(a.exam_date || '').localeCompare(String(b.exam_date || '')); });
+        if (fards.length === 0) {
+            html += '<p class="ex-empty">لا توجد فروض في هذه الفترة.</p>';
+        } else {
+            var fRows = '';
+            fards.forEach(function(f) {
+                var t = (f.time_start || '') + (f.time_end ? ' - ' + f.time_end : '');
+                fRows += '<tr><td>' + formatExtractDate(f.exam_date) + '</td><td>' + escapeHtml(getFardSubjectName(f)) + '</td><td>' + escapeHtml(f.exam_type || 'فرض') +
+                    '</td><td>' + escapeHtml(t || '—') + '</td><td>' + escapeHtml(f.room || '—') + '</td><td>' + escapeHtml(f.note || '') + '</td></tr>';
+            });
+            html += '<table class="ex-table"><thead><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>الوقت</th><th>القاعة</th><th>ملاحظة</th></tr></thead><tbody>' + fRows + '</tbody></table>';
+        }
+        html += '</div>';
+    }
+
+    /* 4) الامتحانات */
+    if (optExams) {
+        html += '<div class="ex-sec"><h2>الامتحانات</h2>';
+        var exs = (typeof getAllExams === 'function' ? getAllExams() : []).filter(function(e) { return extractInRange(e.date, from, to); });
+        if (exs.length === 0) {
+            html += '<p class="ex-empty">لا توجد امتحانات في هذه الفترة.</p>';
+        } else {
+            var eRows = '';
+            exs.forEach(function(e) {
+                eRows += '<tr><td>' + formatExtractDate(e.date) + '</td><td>' + escapeHtml(e.title || '—') + '</td><td>' + escapeHtml(e.time || '—') + '</td></tr>';
+            });
+            html += '<table class="ex-table"><thead><tr><th>التاريخ</th><th>الامتحان</th><th>الوقت</th></tr></thead><tbody>' + eRows + '</tbody></table>';
+        }
+        html += '</div>';
+    }
+
+    /* 5) النتائج */
+    if (optResults) {
+        html += '<div class="ex-sec"><h2>النتائج</h2>';
+        var res = (CURRENT_RESULTS || []).filter(function(r) { return extractInRange(r.exam_date, from, to); });
+        res.sort(function(a, b) { return String(a.exam_date || '').localeCompare(String(b.exam_date || '')); });
+        if (res.length === 0) {
+            html += '<p class="ex-empty">لا توجد نتائج في هذه الفترة.</p>';
+        } else {
+            var rRows = '';
+            res.forEach(function(r) {
+                rRows += '<tr><td>' + formatExtractDate(r.exam_date) + '</td><td>' + escapeHtml(r.subject_name || '—') + '</td><td>' + escapeHtml(r.exam_type || '—') +
+                    '</td><td>' + escapeHtml(String(r.score)) + ' / ' + escapeHtml(String(r.max_score)) + '</td><td>' + escapeHtml(r.note || '') + '</td></tr>';
+            });
+            html += '<table class="ex-table"><thead><tr><th>التاريخ</th><th>المادة</th><th>النوع</th><th>النتيجة</th><th>ملاحظة</th></tr></thead><tbody>' + rRows + '</tbody></table>';
+        }
+        html += '</div>';
+    }
+
+    html += '<div class="ex-foot"><span>Study Portal</span><span>' + escapeHtml(studentName || '') + '</span></div>';
+    html += '</div>';
+    host.innerHTML = html;
+}
+
+function setExtractButtonsBusy(busy) {
+    extractBusy = busy;
+    ['extractPdfBtn', 'extractImgBtn'].forEach(function(id) {
+        var b = document.getElementById(id);
+        if (b) b.disabled = busy;
+    });
+}
+
+function exportExtractImage() {
+    if (extractBusy) return;
+    var doc = document.getElementById('extractDoc');
+    if (!doc) return;
+    setExtractButtonsBusy(true);
+    if (typeof showToast === 'function') showToast('⏳ جاري إنشاء الصورة...');
+    loadExtractScript('html2canvas').then(function() {
+        return window.html2canvas(doc, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+    }).then(function(canvas) {
+        var a = document.createElement('a');
+        a.download = 'study_portal_extract_' + toDateString(new Date()) + '.png';
+        a.href = canvas.toDataURL('image/png');
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        if (typeof showToast === 'function') showToast('✓ تم تصدير الصورة');
+    }).catch(function(err) {
+        console.error('Export image error:', err);
+        if (typeof showToast === 'function') showToast('❌ تعذّر إنشاء الصورة. تحقق من اتصالك بالإنترنت.');
+    }).then(function() {
+        setExtractButtonsBusy(false);
+    });
+}
+
+function exportExtractPDF() {
+    if (extractBusy) return;
+    var doc = document.getElementById('extractDoc');
+    if (!doc) return;
+    setExtractButtonsBusy(true);
+    if (typeof showToast === 'function') showToast('⏳ جاري إنشاء PDF...');
+    Promise.all([loadExtractScript('html2canvas'), loadExtractScript('jspdf')]).then(function() {
+        return window.html2canvas(doc, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+    }).then(function(canvas) {
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = new jsPDF('p', 'mm', 'a4');
+        var pageW = 190, pageH = 277, margin = 10;
+        var pxPerMm = canvas.width / pageW;
+        var slicePx = Math.floor(pageH * pxPerMm);
+        var pageCount = Math.max(1, Math.ceil(canvas.height / slicePx));
+        var temp = document.createElement('canvas');
+        var ctx = temp.getContext('2d');
+        for (var p = 0; p < pageCount; p++) {
+            var srcY = p * slicePx;
+            var hPx = Math.min(slicePx, canvas.height - srcY);
+            temp.width = canvas.width;
+            temp.height = hPx;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, temp.width, temp.height);
+            ctx.drawImage(canvas, 0, srcY, canvas.width, hPx, 0, 0, canvas.width, hPx);
+            if (p > 0) pdf.addPage();
+            pdf.addImage(temp.toDataURL('image/jpeg', 0.95), 'JPEG', margin, margin, pageW, hPx / pxPerMm);
+        }
+        pdf.save('study_portal_extract_' + toDateString(new Date()) + '.pdf');
+        if (typeof showToast === 'function') showToast('✓ تم تصدير PDF');
+    }).catch(function(err) {
+        console.error('Export PDF error:', err);
+        if (typeof showToast === 'function') showToast('❌ تعذّر إنشاء PDF. تحقق من اتصالك بالإنترنت.');
+    }).then(function() {
+        setExtractButtonsBusy(false);
+    });
+}
 

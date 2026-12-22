@@ -270,11 +270,13 @@
 | `2a0bef3` | **ثانياً/3-4 التمارين + الجدول:** مراجعة Drag & Drop/أسهم/بادج/Debounced؛ currentWeekLetter() ب parsing محلي؛ resetTimetable() clone؛ رفع SW إلى v8. |
 | (آخر commit) | **ثانياً/5 الواجبات:** purgeOldHomework (72h)، فرز (مكتمل/أولوية/موعد)، overdue highlighted، موعد ذكي افتراضي +3 أيام، formatDue ب parseLocalDate؛ رفع SW. |
 
-التقدم الحالي في `dev-plan.html`: **47 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 2/20).
+التقدم الحالي في `dev-plan.html`: **49 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 4/20).
 
 - **رابعاً/1 العطل المدرسية:** صفوف العطل في مودال الإعدادات (`addHolidayRow`/`collectHolidayRows`/`renderHolidayRows`)، حفظها في `extras.holidays` عبر `saveState()` (بدون تغيير السيرفر أو `db.js`، لا حاجة لجدول `school_holidays`)، وتجميد أسابيع A/B في `currentWeekLetter()`؛ مضمنة أيضاً في تصدير/استيراد الإعدادات.
 
 - **رابعاً/3 توزيع الفروض:** جدول `exam_schedule` (يُنشأ يدوياً) + `getExamSchedule`/`getExamScheduleById`/`createExamSchedule`/`updateExamSchedule`/`deleteExamSchedule` في `db.js` + مسارات `/api/exam-schedule` (GET/POST/PUT/DELETE، مع فحص الملكية ورسالة `table_missing`) + تبويب «الفروض» (`#tab-fards`) في الشريط الجانبي وشريط التبويبات مع شارة `#fardsBadge` + لافتة تذكير `#fardsReminder` للفروض اليوم/غداً + إشعار المتصفح قبل يوم في `checkFardNotifications()` + حذف صفوف `exam_schedule` مع `deleteUser`. `CACHE_NAME = study-portal-v42`، `app.js?v=39`.
+
+- **رابعاً/4 الاستخراج حسب المدة:** تبويب «الاستخراج» (`#tab-extract`) + نافذة اختيار الفترة (من/إلى) + 5 خيارات محتوى (حالة المراجعة، الواجبات، الفروض، الامتحانات، النتائج) + معاينة `#extractDoc` (`renderExtractPreview()`) + `exportExtractPDF()` (A4 متعدد الصفحات) و`exportExtractImage()` (PNG) عبر html2canvas وjspdf (يُحمّلان عند الطلب من cdnjs ضمن CSP الحالي). CSS التقرير `.extract-doc` في `main.css`. `CACHE_NAME = study-portal-v43`، `app.js?v=40`، `main.css?v=32`.
 
 - **رابعاً/2 الثلاثيات:** جدول `terms` (يُنشأ يدوياً) + `getTerms`/`setTerms` في `db.js` + `GET /api/terms` + `POST /api/admin/terms` + فلتر نتائج (الكل/1/2/3) + معدل سنوي (T1×1 + T2×2 + T3×2، تجاهل الفارغ) + تبويب مدير «الثلاثيات». `CACHE_NAME = study-portal-v41`، `app.js?v=38`.
 

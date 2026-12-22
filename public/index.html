@@ -57,7 +57,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/css/main.css?v=31">
+<link rel="stylesheet" href="/css/main.css?v=32">
 <link rel="stylesheet" href="/css/wael.css?v=6">
 </head>
 
@@ -359,6 +359,7 @@ tailwind.config = {
             <button class="wael-nav-btn" data-tab="progress" onclick="switchTab('progress')"><i class="fa-solid fa-trophy"></i><span>التقدم</span></button>
             <button class="wael-nav-btn" data-tab="results" onclick="switchTab('results')"><i class="fa-solid fa-graduation-cap"></i><span>النتائج</span></button>
             <button class="wael-nav-btn" data-tab="fards" onclick="switchTab('fards')"><i class="fa-solid fa-file-pen"></i><span>الفروض</span></button>
+            <button class="wael-nav-btn" data-tab="extract" onclick="switchTab('extract')"><i class="fa-solid fa-file-export"></i><span>الاستخراج</span></button>
             <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
             <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
             <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
@@ -696,6 +697,9 @@ tailwind.config = {
 <button onclick="switchTab('fards')" data-tab="fards" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-file-pen me-1"></i> <span>الفروض</span>
     <span id="fardsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+</button>
+<button onclick="switchTab('extract')" data-tab="extract" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-export me-1"></i> <span>الاستخراج</span>
 </button>
 <button onclick="switchTab('preparation')" data-tab="preparation" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-clipboard-check me-1"></i> <span>التحضير</span>
@@ -1145,6 +1149,47 @@ tailwind.config = {
     <!-- القائمة -->
     <div id="fardsList" class="space-y-3"></div>
 </section>
+<!-- ===== تبويب الاستخراج حسب المدة ===== -->
+<section id="tab-extract" class="hidden">
+    <div class="bg-gradient-to-r from-violet-500 to-purple-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">
+                <i class="fa-solid fa-file-export"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-black">📄 الاستخراج حسب المدة</h3>
+                <p class="text-[11px] text-violet-100 mt-0.5">اختر الفترة والخيارات ثم صدّر تقريرك PDF أو صورة</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">من</label>
+                <input id="extractFrom" type="date" onchange="renderExtractPreview()" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">إلى</label>
+                <input id="extractTo" type="date" onchange="renderExtractPreview()" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+            </div>
+        </div>
+        <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-2">المحتوى</p>
+        <div class="flex flex-wrap gap-2 mb-4">
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"><input type="checkbox" id="extractOptChecklist" checked onchange="renderExtractPreview()" class="accent-violet-600"> حالة المراجعة</label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"><input type="checkbox" id="extractOptHomework" checked onchange="renderExtractPreview()" class="accent-violet-600"> الواجبات</label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"><input type="checkbox" id="extractOptFards" checked onchange="renderExtractPreview()" class="accent-violet-600"> الفروض</label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"><input type="checkbox" id="extractOptExams" checked onchange="renderExtractPreview()" class="accent-violet-600"> الامتحانات</label>
+            <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer"><input type="checkbox" id="extractOptResults" checked onchange="renderExtractPreview()" class="accent-violet-600"> النتائج</label>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button onclick="exportExtractPDF()" id="extractPdfBtn" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-file-pdf"></i><span>تصدير PDF</span></button>
+            <button onclick="exportExtractImage()" id="extractImgBtn" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2"><i class="fa-solid fa-image"></i><span>تصدير صورة</span></button>
+        </div>
+    </div>
+
+    <div id="extractPreview"></div>
+</section>
 <!-- ============================================================
      تبويب التحضير
      ============================================================ -->
@@ -1545,7 +1590,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=39"></script>
+<script src="/js/app.js?v=40"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->

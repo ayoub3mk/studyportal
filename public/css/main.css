@@ -2296,3 +2296,100 @@ html[data-theme="gray"] {
         padding: 3px 8px;
     }
 }
+
+/* ============================================================
+   الاستخراج حسب المدة (تقرير PDF / صورة)
+   ============================================================ */
+.extract-doc {
+    background: #ffffff;
+    color: #111827;
+    direction: rtl;
+    text-align: right;
+    font-family: 'Cairo', 'Inter', sans-serif;
+    padding: 24px;
+    border-radius: 16px;
+    border: 1px solid #e5e7eb;
+    max-width: 820px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+.extract-doc * { box-sizing: border-box; }
+.extract-doc[dir="ltr"] { direction: ltr; text-align: left; }
+.extract-doc .ex-head {
+    border-bottom: 2px solid #1b2f5e;
+    padding-bottom: 12px;
+    margin-bottom: 16px;
+}
+.extract-doc .ex-head h1 {
+    font-size: 20px;
+    font-weight: 900;
+    color: #1b2f5e;
+    margin: 0 0 6px;
+}
+.extract-doc .ex-head p {
+    font-size: 12px;
+    color: #4b5563;
+    margin: 2px 0;
+}
+.extract-doc .ex-sec { margin-top: 18px; }
+.extract-doc .ex-sec h2 {
+    font-size: 15px;
+    font-weight: 800;
+    color: #1b2f5e;
+    margin: 0 0 8px;
+    padding-inline-start: 8px;
+    border-inline-start: 4px solid #ea580c;
+}
+.extract-doc .ex-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+.extract-doc .ex-table th,
+.extract-doc .ex-table td {
+    border: 1px solid #d1d5db;
+    padding: 6px 8px;
+    text-align: start;
+    vertical-align: top;
+}
+.extract-doc .ex-table th {
+    background: #f3f4f6;
+    font-weight: 800;
+    color: #111827;
+}
+.extract-doc .ex-empty {
+    font-size: 12px;
+    color: #6b7280;
+    padding: 6px 0;
+}
+.extract-doc .ex-bar {
+    height: 8px;
+    background: #e5e7eb;
+    border-radius: 99px;
+    overflow: hidden;
+    min-width: 80px;
+}
+.extract-doc .ex-bar > i {
+    display: block;
+    height: 100%;
+    background: #16a34a;
+    border-radius: 99px;
+}
+.extract-doc .ex-foot {
+    margin-top: 20px;
+    padding-top: 10px;
+    border-top: 1px solid #e5e7eb;
+    font-size: 11px;
+    color: #6b7280;
+    display: flex;
+    justify-content: space-between;
+}
+.extract-error {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 12px;
+    font-weight: 700;
+}
