@@ -42,6 +42,7 @@
 - `DATABASE_URL` — رابط Supabase (بدونه `db.js` يخرج فوراً).
 - `JWT_SECRET` — 32 حرفاً على الأقل (بدونه `server.js` يخرج فوراً).
 - اختيارية للذكاء الاصطناعي: `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_EMAIL`، `CLOUDFLARE_API_KEY`.
+- لرفع الملفات (المرحلة 6): `CLOUDINARY_CLOUD_NAME`، `CLOUDINARY_API_KEY`، `CLOUDINARY_API_SECRET` (أو `CLOUDINARY_URL`). بدونها يرجع `/api/upload` الرمز 503 بالخطأ `cloudinary_not_configured` والتطبيق يعمل عادياً.
 
 ### تشغيل محلي
 لا يمكن تشغيل التطبيق كاملاً محلياً بدون `DATABASE_URL` و`JWT_SECRET`.
@@ -98,6 +99,7 @@
 | `user_stats` | `user_id, points, current_streak, longest_streak, last_completed_day, repair_cost, repair_count, last_repair_day` |
 | `daily_progress` | `user_id, day, goal_type, goal_value, current_value, goal_met, completed_at` |
 | `exam_results` | `user_id, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note` |
+| (لا جدول جديد للمرفقات) | المرفقات تُخزَّن كـ `file: {url, publicId, resourceType, format, name, bytes}` داخل حقول `user_data` الموجودة (الواجبات/الملاحظات/السلاسل/عناصر المواد) |
 | `exam_schedule` | توزيع الفروض: `id, user_id, subject_id, subject_name, exam_type, exam_date (DATE), time_start, time_end, room, note, created_at, updated_at` (تُنشأ يدوياً) |
 | `subject_coefficients` | `user_id, subject_id, coefficient` |
 | `tutoring_sessions` | `user_id, subject_id, name, schedule_type, week_day, interval_days, start_date, end_date, time_start, time_end, room, add_to_timetable` |
@@ -270,11 +272,13 @@
 | `2a0bef3` | **ثانياً/3-4 التمارين + الجدول:** مراجعة Drag & Drop/أسهم/بادج/Debounced؛ currentWeekLetter() ب parsing محلي؛ resetTimetable() clone؛ رفع SW إلى v8. |
 | (آخر commit) | **ثانياً/5 الواجبات:** purgeOldHomework (72h)، فرز (مكتمل/أولوية/موعد)، overdue highlighted، موعد ذكي افتراضي +3 أيام، formatDue ب parseLocalDate؛ رفع SW. |
 
-التقدم الحالي في `dev-plan.html`: **50 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 5/20).
+التقدم الحالي في `dev-plan.html`: **51 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 6/20).
 
 - **رابعاً/1 العطل المدرسية:** صفوف العطل في مودال الإعدادات (`addHolidayRow`/`collectHolidayRows`/`renderHolidayRows`)، حفظها في `extras.holidays` عبر `saveState()` (بدون تغيير السيرفر أو `db.js`، لا حاجة لجدول `school_holidays`)، وتجميد أسابيع A/B في `currentWeekLetter()`؛ مضمنة أيضاً في تصدير/استيراد الإعدادات.
 
 - **رابعاً/3 توزيع الفروض:** جدول `exam_schedule` (يُنشأ يدوياً) + `getExamSchedule`/`getExamScheduleById`/`createExamSchedule`/`updateExamSchedule`/`deleteExamSchedule` في `db.js` + مسارات `/api/exam-schedule` (GET/POST/PUT/DELETE، مع فحص الملكية ورسالة `table_missing`) + تبويب «الفروض» (`#tab-fards`) في الشريط الجانبي وشريط التبويبات مع شارة `#fardsBadge` + لافتة تذكير `#fardsReminder` للفروض اليوم/غداً + إشعار المتصفح قبل يوم في `checkFardNotifications()` + حذف صفوف `exam_schedule` مع `deleteUser`. `CACHE_NAME = study-portal-v42`، `app.js?v=39`.
+
+- **رابعاً/6 رفع الملفات:** `POST /api/upload` (Multer ذاكرة، 10MB، صور/PDF فقط) و`DELETE /api/upload` في `server.js`، تستخدم `cloudinary.uploader.upload_stream` إلى مجلد `studyportal/<userId>/`. الواجهة: `triggerUpload(kind, meta)` + `uploadFileToServer(file)` + `applyUploadedFile` + عارض `openAttachmentViewer(file)` (`#attachmentViewerModal`). 5 أماكن: `hw.file` (الواجبات)، `note.file` (الملاحظات)، `series.file` (السلاسل)، `item.exercises.file` (ورقة التمارين)، `item.file` (عنصر قائمة المراجعة). CSP في `render.yaml` يسمح بـ `frame-src`/`media-src` لـ `res.cloudinary.com`. `CACHE_NAME = study-portal-v46`، `app.js?v=42`.
 
 - **رابعاً/5 الطباعة:** `#printArea` في `index.html` + أنماط `@media print` في `main.css` (إخفاء كل شيء إلا `#printArea` عبر `body.print-mode`) + `printTimetable()` و`printExams()` و`printExtract()` في `app.js` (تستخدم `performPrintFill` + تنظيف بعد `afterprint`). أزرار «طباعة» في تبويبات الجدول والامتحانات والفروض والاستخراج. `CACHE_NAME = study-portal-v44`، `app.js?v=41`، `main.css?v=33`.
 

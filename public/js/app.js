@@ -590,6 +590,9 @@ function renderItemRow(subjId, secKey, item, idx, search, filter) {
     var linkIcon = item.link
         ? '<a href="' + escapeHtml(item.link) + '" target="_blank" class="text-brand-600 dark:text-brand-400 text-xs px-1"><i class="fa-solid fa-link"></i></a>'
         : '<button onclick="openLinkModal(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="text-slate-300 dark:text-slate-600 hover:text-brand-500 text-xs px-1"><i class="fa-solid fa-link"></i></button>';
+    var fileIcon = item.file
+        ? '<button onclick="openItemFile(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" title="عرض المرفق" class="text-emerald-600 dark:text-emerald-400 text-xs px-1"><i class="fa-solid fa-paperclip"></i></button>'
+        : '<button onclick="triggerUpload(\'item\', {subjId:\'' + subjId + '\', secKey:\'' + sk + '\', idx:' + idx + '})" title="إرفاق ملف" class="text-slate-300 dark:text-slate-600 hover:text-emerald-500 text-xs px-1"><i class="fa-solid fa-paperclip"></i></button>';
     
     /* ضمان وجود الحقول الجديدة */
     var corrige = item.corrige || false;
@@ -613,6 +616,7 @@ function renderItemRow(subjId, secKey, item, idx, search, filter) {
     h += '<input type="text" value="' + escapeHtml(item.code) + '" onchange="updateItemCode(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', this.value)" class="w-16 sm:w-24 text-center text-xs font-extrabold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-700/80 border border-slate-200 dark:border-slate-600 rounded-lg py-1 px-1 font-mono">';
     h += '<input type="text" value="' + escapeHtml(item.note || '') + '" placeholder="' + t('notePlaceholder') + '" onchange="updateItemNote(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', this.value)" class="flex-1 min-w-0 text-[11px] text-slate-600 dark:text-slate-300 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1">';
     h += linkIcon;
+    h += fileIcon;
     h += '<button onclick="deleteItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="text-slate-300 dark:text-slate-600 hover:text-red-500 text-xs px-1 opacity-0 group-hover/item:opacity-100 transition-opacity"><i class="fa-solid fa-trash-can"></i></button>';
     h += '</div>';
     
@@ -1131,8 +1135,9 @@ function openExercisesModal(subjId, secKey, itemIdx) {
     document.getElementById('exercisesSubtitle').textContent = subjectName;
     
     /* حقل العنوان */
-    var labelInput = document.getElementById('exercisesLabelInput');
+    var labelInput =     document.getElementById('exercisesLabelInput');
     if (labelInput) labelInput.value = item.exercises.label || '';
+    renderExercisesFileArea();
     
     /* عرض القائمة */
     renderExercisesList();
@@ -1946,6 +1951,7 @@ function renderHomework() {
                 '</div>' +
                 '<h4 class="font-bold text-sm text-slate-900 dark:text-white">' + escapeHtml(hwItem.title) + '</h4>' +
                 (hwItem.details ? '<p class="text-xs text-slate-500 mt-1 whitespace-pre-wrap">' + escapeHtml(hwItem.details) + '</p>' : '') +
+                (hwItem.file ? '<button onclick="openHwFile(\'' + hwItem.id + '\')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold"><i class="fa-solid fa-paperclip"></i>' + escapeHtml(hwItem.file.name || 'مرفق') + '</button>' : '') +
             '</div>' +
             '<div class="flex gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">' +
                 '<button onclick="openEditHw(\'' + hwItem.id + '\')" class="w-6 h-6 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 text-[10px]"><i class="fa-solid fa-pen"></i></button>' +
@@ -1975,6 +1981,8 @@ function updateHwBadge() {
 }
 function openAddHomeworkModal() {
     editingHomeworkId = null;
+    pendingHomeworkFile = null;
+    renderPendingFileUI('hw');
     document.getElementById('homeworkModalTitle').textContent = 'واجب جديد';
     renderHomework();
     if (document.getElementById('hwSubjectSelect').options.length) document.getElementById('hwSubjectSelect').selectedIndex = 0;
@@ -1996,11 +2004,14 @@ function openEditHw(id) {
     document.getElementById('hwDetailsInput').value = h.details || '';
     document.getElementById('hwDueInput').value = h.due || '';
     document.getElementById('hwPriorityInput').value = h.priority || 'normal';
+    pendingHomeworkFile = h.file || null;
+    renderPendingFileUI('hw');
     document.getElementById('homeworkModal').classList.remove('hidden');
 }
 function closeHomeworkModal() {
     document.getElementById('homeworkModal').classList.add('hidden');
     editingHomeworkId = null;
+    pendingHomeworkFile = null;
     if (typeof checkTutorialCompletionAfterAdd === 'function') {
         checkTutorialCompletionAfterAdd();
     }
@@ -2015,9 +2026,9 @@ function saveHomework(e) {
     if (!subjectId || !title) return;
     if (editingHomeworkId) {
         var h = appState.homework.find(function(x){return x.id === editingHomeworkId;});
-        if (h) { h.subjectId = subjectId; h.title = title; h.details = details; h.due = due; h.priority = priority; }
+        if (h) { h.subjectId = subjectId; h.title = title; h.details = details; h.due = due; h.priority = priority; h.file = pendingHomeworkFile || null; }
     } else {
-        appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false});
+        appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false, file: pendingHomeworkFile || null});
     }
     closeHomeworkModal();
     renderHomework();
@@ -6691,11 +6702,14 @@ function openSeriesModal(id) {
     document.getElementById('serTitle').value = s ? s.title : '';
     document.getElementById('serRef').value = s ? (s.ref || '') : '';
     document.getElementById('serTotal').value = s ? (s.items ? s.items.length : (s.total || 10)) : 10;
+    pendingSeriesFile = s && s.file ? s.file : null;
+    renderPendingFileUI('series');
     document.getElementById('seriesModal').classList.remove('hidden');
 }
 
 function closeSeriesModal() {
     document.getElementById('seriesModal').classList.add('hidden');
+    pendingSeriesFile = null;
     if (typeof checkTutorialCompletionAfterAdd === 'function') {
         checkTutorialCompletionAfterAdd();
     }
@@ -6718,6 +6732,7 @@ function saveSeries() {
             s.subjectId = subjectId;
             s.title = title;
             s.ref = ref;
+            s.file = pendingSeriesFile || null;
             
             /* أعِد بناء items إذا تغير العدد */
             var oldItems = s.items || [];
@@ -6743,6 +6758,7 @@ function saveSeries() {
             subjectId: subjectId,
             title: title,
             ref: ref,
+            file: pendingSeriesFile || null,
             total: total,
             done: 0,
             items: items,
@@ -6845,6 +6861,7 @@ function renderSeries() {
             html += '<div class="flex items-start justify-between gap-2 mb-2">';
             html += '<div class="min-w-0 flex-1"><p class="text-sm font-bold text-slate-900 dark:text-white">' + escapeHtml(s.title) + '</p>';
             if (s.ref) html += '<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">' + escapeHtml(s.ref) + '</p>';
+            if (s.file) html += '<button onclick="openSeriesFile(\'' + s.id + '\')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold"><i class="fa-solid fa-paperclip"></i>' + escapeHtml(s.file.name || 'مرفق') + '</button>';
             html += '</div>' + badge + '</div>';
 
             /* شريط التقدم */
@@ -6915,11 +6932,14 @@ function openNoteModal(id) {
     document.getElementById('noteContent').value = n ? n.content : '';
     document.getElementById('noteColor').value = n ? (n.color || 'amber') : 'amber';
     document.getElementById('notePin').checked = n ? !!n.pinned : false;
+    pendingNoteFile = n && n.file ? n.file : null;
+    renderPendingFileUI('note');
     document.getElementById('noteModal').classList.remove('hidden');
 }
 
 function closeNoteModal() {
     document.getElementById('noteModal').classList.add('hidden');
+    pendingNoteFile = null;
     if (typeof checkTutorialCompletionAfterAdd === 'function') {
         checkTutorialCompletionAfterAdd();
     }
@@ -6935,6 +6955,7 @@ function saveNote() {
         content: content,
         color: document.getElementById('noteColor').value,
         pinned: document.getElementById('notePin').checked,
+        file: pendingNoteFile || null,
         updatedAt: Date.now()
     };
     if (!appState.notes) appState.notes = [];
@@ -7002,6 +7023,7 @@ function renderNotes() {
         html += '</div>';
         html += '<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">' + escapeHtml(subjectNameById(n.subjectId)) + '</p>';
         html += '<p class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">' + escapeHtml(n.content) + '</p>';
+        if (n.file) html += '<button onclick="openNoteFile(\'' + n.id + '\')" class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-bold"><i class="fa-solid fa-paperclip"></i>' + escapeHtml(n.file.name || 'مرفق') + '</button>';
         html += '</div>';
     });
     list.innerHTML = html;
@@ -11952,5 +11974,215 @@ function printExtract() {
         area.innerHTML = '';
         area.appendChild(clone);
     });
+}
+
+/* ============================================================
+   الجزء 37: رفع الملفات وعارض المرفقات (المرحلة 6)
+   ============================================================ */
+var uploadTarget = null;
+var pendingHomeworkFile = null;
+var pendingNoteFile = null;
+var pendingSeriesFile = null;
+
+function triggerUpload(kind, meta) {
+    uploadTarget = { kind: kind };
+    if (meta) Object.keys(meta).forEach(function(k) { uploadTarget[k] = meta[k]; });
+    var input = document.getElementById('globalUploadInput');
+    if (!input) return;
+    input.value = '';
+    input.click();
+}
+
+function uploadFileToServer(file) {
+    return new Promise(function(resolve, reject) {
+        if (!file) { reject(new Error('no_file')); return; }
+        if (file.size > 10 * 1024 * 1024) { reject(new Error('file_too_large')); return; }
+        var fd = new FormData();
+        fd.append('file', file);
+        fetch('/api/upload', { method: 'POST', credentials: 'include', body: fd })
+        .then(function(r) {
+            return r.json().then(function(d) { return { ok: r.ok, data: d }; })
+                .catch(function() { return { ok: false, data: {} }; });
+        })
+        .then(function(res) {
+            if (!res.ok || !res.data || !res.data.ok) {
+                reject(new Error((res.data && res.data.error) || 'upload_failed'));
+                return;
+            }
+            resolve({
+                url: res.data.url,
+                publicId: res.data.publicId,
+                resourceType: res.data.resourceType,
+                format: res.data.format,
+                name: file.name,
+                bytes: file.size
+            });
+        })
+        .catch(function() { reject(new Error('network')); });
+    });
+}
+
+function uploadErrorMessage(code) {
+    if (code === 'file_too_large') return 'الملف أكبر من 10 ميغابايت';
+    if (code === 'unsupported_type') return 'الملف يجب أن يكون صورة أو PDF';
+    if (code === 'cloudinary_not_configured') return 'خدمة رفع الملفات غير مهيأة بعد';
+    if (code === 'network') return 'تعذر الاتصال بالسيرفر';
+    return 'فشل رفع الملف';
+}
+
+function onGlobalUploadChange(e) {
+    var file = e.target.files && e.target.files[0];
+    var target = uploadTarget;
+    e.target.value = '';
+    if (!file || !target) return;
+    if (typeof showToast === 'function') showToast('⏳ جاري رفع الملف...');
+    uploadFileToServer(file).then(function(meta) {
+        applyUploadedFile(target, meta);
+        if (typeof showToast === 'function') showToast('✓ تم رفع الملف');
+    }).catch(function(err) {
+        console.error('Upload error:', err);
+        if (typeof showToast === 'function') showToast('❌ ' + uploadErrorMessage(err && err.message));
+    });
+}
+
+function applyUploadedFile(target, meta) {
+    if (!target) return;
+    if (target.kind === 'hw') {
+        pendingHomeworkFile = meta;
+        renderPendingFileUI('hw');
+    } else if (target.kind === 'note') {
+        pendingNoteFile = meta;
+        renderPendingFileUI('note');
+    } else if (target.kind === 'series') {
+        pendingSeriesFile = meta;
+        renderPendingFileUI('series');
+    } else if (target.kind === 'item') {
+        var arr = getItemsContainer(target.subjId, target.secKey || null);
+        if (arr && arr[target.idx]) {
+            arr[target.idx].file = meta;
+            renderSubjects();
+            saveState();
+        }
+    } else if (target.kind === 'exercise') {
+        var item = getCurrentExerciseItem();
+        if (item) {
+            if (!item.exercises) item.exercises = { label: '', items: [] };
+            item.exercises.file = meta;
+            renderExercisesFileArea();
+            saveExercisesImmediate();
+        }
+    }
+}
+
+function getPendingFile(kind) {
+    if (kind === 'hw') return pendingHomeworkFile;
+    if (kind === 'note') return pendingNoteFile;
+    if (kind === 'series') return pendingSeriesFile;
+    return null;
+}
+
+function renderPendingFileUI(kind) {
+    var f = getPendingFile(kind);
+    var nameEl = document.getElementById(kind + 'FileName');
+    var rmEl = document.getElementById(kind + 'FileRemove');
+    if (nameEl) nameEl.textContent = f ? (f.name || 'مرفق') : '';
+    if (rmEl) rmEl.classList.toggle('hidden', !f);
+}
+
+function clearPendingFile(kind) {
+    if (kind === 'hw') pendingHomeworkFile = null;
+    else if (kind === 'note') pendingNoteFile = null;
+    else if (kind === 'series') pendingSeriesFile = null;
+    renderPendingFileUI(kind);
+}
+
+function renderExercisesFileArea() {
+    var area = document.getElementById('exercisesFileArea');
+    if (!area) return;
+    var item = getCurrentExerciseItem();
+    if (!item) { area.innerHTML = ''; return; }
+    var f = item.exercises && item.exercises.file;
+    var html = '<label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1.5"><i class="fa-solid fa-paperclip text-amber-500 me-1"></i>مرفق الورقة (صورة أو PDF)</label><div class="flex items-center gap-2 flex-wrap">';
+    if (f) {
+        html += '<button onclick="openExerciseFile()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold"><i class="fa-solid fa-eye"></i>' + escapeHtml(f.name || 'عرض المرفق') + '</button>';
+        html += '<button onclick="removeExerciseFile()" class="text-[11px] font-bold text-red-500 px-1">إزالة</button>';
+        html += '<button onclick="triggerUpload(\'exercise\')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>';
+    } else {
+        html += '<button onclick="triggerUpload(\'exercise\')" class="px-2.5 py-1.5 rounded-lg border border-dashed border-amber-400 dark:border-amber-700 text-amber-600 dark:text-amber-400 text-[11px] font-bold"><i class="fa-solid fa-paperclip me-1"></i>إرفاق ملف</button>';
+    }
+    html += '</div>';
+    area.innerHTML = html;
+}
+
+function openExerciseFile() {
+    var item = getCurrentExerciseItem();
+    if (item && item.exercises && item.exercises.file) openAttachmentViewer(item.exercises.file);
+}
+
+function removeExerciseFile() {
+    var item = getCurrentExerciseItem();
+    if (!item || !item.exercises || !item.exercises.file) return;
+    if (!confirm('حذف مرفق الورقة؟')) return;
+    delete item.exercises.file;
+    renderExercisesFileArea();
+    saveExercisesImmediate();
+}
+
+function fileIsPdf(f) {
+    if (!f) return false;
+    if (f.format && String(f.format).toLowerCase() === 'pdf') return true;
+    return /\.pdf(\?|$)/i.test(String(f.url || '').split('?')[0]);
+}
+
+function openAttachmentViewer(file) {
+    if (!file || !file.url) return;
+    var modal = document.getElementById('attachmentViewerModal');
+    var body = document.getElementById('attachmentViewerBody');
+    var title = document.getElementById('attachmentViewerTitle');
+    var openLink = document.getElementById('attachmentViewerOpen');
+    if (!modal || !body) return;
+    if (title) title.textContent = file.name || 'مرفق';
+    if (openLink) openLink.href = file.url;
+    body.innerHTML = '';
+    if (fileIsPdf(file)) {
+        var ifr = document.createElement('iframe');
+        ifr.src = file.url;
+        ifr.title = file.name || 'PDF';
+        ifr.className = 'w-full h-[70vh] rounded-lg border-0 bg-white';
+        body.appendChild(ifr);
+    } else if (file.resourceType === 'image' || /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(String(file.url).split('?')[0])) {
+        var img = document.createElement('img');
+        img.src = file.url;
+        img.alt = file.name || 'مرفق';
+        img.className = 'max-w-full max-h-[75vh] rounded-lg object-contain';
+        body.appendChild(img);
+    } else {
+        body.innerHTML = '<div class="text-center p-6"><i class="fa-solid fa-file text-4xl text-slate-400 mb-2"></i><p class="text-xs text-slate-500 dark:text-slate-300">لا يمكن معاينة هذا النوع هنا. استخدم «فتح في نافذة».</p></div>';
+    }
+    modal.classList.remove('hidden');
+}
+
+function closeAttachmentViewer() {
+    var modal = document.getElementById('attachmentViewerModal');
+    var body = document.getElementById('attachmentViewerBody');
+    if (modal) modal.classList.add('hidden');
+    if (body) body.innerHTML = '';
+}
+
+function openHwFile(id) {
+    var h = (appState.homework || []).find(function(x) { return x.id === id; });
+    if (h && h.file) openAttachmentViewer(h.file);
+}
+function openNoteFile(id) {
+    var n = (appState.notes || []).find(function(x) { return x.id === id; });
+    if (n && n.file) openAttachmentViewer(n.file);
+}
+function openSeriesFile(id) {
+    var s = (appState.series || []).find(function(x) { return x.id === id; });
+    if (s && s.file) openAttachmentViewer(s.file);
+}
+function openItemFile(subjId, sk, idx) {
+    var arr = getItemsContainer(subjId, sk || null);
+    if (arr && arr[idx] && arr[idx].file) openAttachmentViewer(arr[idx].file);
 }
 

@@ -2497,6 +2497,105 @@ app.post('/api/users/copy-badges', accountAuthRequired, async function(req, res)
 });
 
 /* ============================================================
+   رفع الملفات (Cloudinary + Multer) — المرحلة 6
+   ============================================================ */
+var multer = require('multer');
+var cloudinary = require('cloudinary').v2;
+
+var upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter: function(req, file, cb) {
+        var ok = /^image\//i.test(file.mimetype || '') || file.mimetype === 'application/pdf';
+        if (!ok) return cb(new Error('unsupported_type'));
+        cb(null, true);
+    }
+});
+
+function isCloudinaryConfigured() {
+    return !!(process.env.CLOUDINARY_URL || (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET));
+}
+
+function ensureCloudinaryConfig() {
+    if (process.env.CLOUDINARY_URL) {
+        cloudinary.config({ secure: true });
+        return;
+    }
+    cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+        secure: true
+    });
+}
+
+app.post('/api/upload', userAuthRequired, function(req, res) {
+    if (!isCloudinaryConfigured()) {
+        return res.status(503).json({
+            error: 'cloudinary_not_configured',
+            message: 'رفع الملفات غير مهيأ. أضف CLOUDINARY_CLOUD_NAME وCLOUDINARY_API_KEY وCLOUDINARY_API_SECRET في Environment Variables.'
+        });
+    }
+    upload.single('file')(req, res, function(err) {
+        if (err) {
+            if (err.code === 'LIMIT_FILE_SIZE') {
+                return res.status(413).json({ error: 'file_too_large', message: 'الملف أكبر من 10 ميغابايت' });
+            }
+            if (err.message === 'unsupported_type') {
+                return res.status(400).json({ error: 'unsupported_type', message: 'الملف يجب أن يكون صورة أو PDF' });
+            }
+            console.error('Upload error:', err);
+            return res.status(400).json({ error: 'upload_failed' });
+        }
+        if (!req.file) {
+            return res.status(400).json({ error: 'no_file', message: 'لم يُرسل أي ملف' });
+        }
+        ensureCloudinaryConfig();
+        var stream = cloudinary.uploader.upload_stream({
+            folder: 'studyportal/' + req.userId,
+            resource_type: 'auto'
+        }, function(error, result) {
+            if (error || !result) {
+                console.error('Cloudinary upload error:', error);
+                return res.status(502).json({ error: 'upload_failed', message: 'فشل رفع الملف إلى خدمة التخزين' });
+            }
+            res.json({
+                ok: true,
+                url: result.secure_url,
+                publicId: result.public_id,
+                resourceType: result.resource_type,
+                format: result.format,
+                bytes: result.bytes
+            });
+        });
+        stream.end(req.file.buffer);
+    });
+});
+
+app.delete('/api/upload', userAuthRequired, async function(req, res) {
+    var publicId = req.query.publicId || (req.body && req.body.publicId);
+    var resourceType = req.query.resourceType || (req.body && req.body.resourceType) || 'raw';
+    if (!publicId) {
+        return res.status(400).json({ error: 'missing_public_id' });
+    }
+    var prefix = 'studyportal/' + req.userId + '/';
+    if (String(publicId).indexOf(prefix) !== 0) {
+        return res.status(403).json({ error: 'forbidden' });
+    }
+    if (!isCloudinaryConfigured()) {
+        return res.status(503).json({ error: 'cloudinary_not_configured' });
+    }
+    try {
+        ensureCloudinaryConfig();
+        await cloudinary.uploader.destroy(publicId, { resource_type: resourceType === 'image' ? 'image' : 'raw', invalidate: true });
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Cloudinary destroy error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* ============================================================
    نهاية الإضافات
    ============================================================ */
 app.get('*', function(req, res) {
