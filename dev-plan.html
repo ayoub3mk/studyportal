@@ -104,13 +104,13 @@
     <p class="sub">تطوير وظيفي وميزات فقط — التصميم الحالي يبقى كما هو.</p>
     <div class="meta">منجز سابقاً: تقسيم <code>index.html</code> إلى CSS و JS.</div>
     <div class="progress-wrap">
-      <div class="progress-top"><span>التقدم</span><span>47 من 56 بنداً منجز</span></div>
-      <div class="progress-bar"><div class="progress-fill" style="width:83.9%"></div></div>
+      <div class="progress-top"><span>التقدم</span><span>48 من 56 بنداً منجز</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:85.7%"></div></div>
     </div>
     <div class="legend">
       <span><b class="ok">✓</b> منجز</span>
       <span><b>○</b> بانتظار التنفيذ</span>
-      <span>آخر تحديث: 21 ديسمبر 2026</span>
+      <span>آخر تحديث: 22 ديسمبر 2026</span>
     </div>
   </header>
 
@@ -183,11 +183,11 @@
 
   <!-- رابعاً -->
   <section class="card">
-    <div class="sec-head"><h2>رابعاً: المراحل المتقدمة (خارطة الطريق — 20 مرحلة)</h2><span class="count">2 / 20</span></div>
+    <div class="sec-head"><h2>رابعاً: المراحل المتقدمة (خارطة الطريق — 20 مرحلة)</h2><span class="count">3 / 20</span></div>
     <ul class="items">
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> المرحلة 1: العطل المدرسية</div><div class="desc">جدول school_holidays + تخطي أسابيع A/B في currentWeekLetter().</div><div class="desc">تمّ: كل مستخدم يضيف فترات العطل (من/إلى + اسم) من الإعدادات وتُحفظ في extras.holidays، وcurrentWeekLetter() تطرح أيام العطل فتتجمّد أسابيع A/B خلالها (بدون جدول جديد لأن العطل لكل مستخدم).</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> المرحلة 2: الثلاثيات الثلاثة</div><div class="desc">جدول terms + فلتر النتائج حسب الثلاثي + معدل سنوي.</div><div class="desc">تمّ: جدول terms (يُنشأ يدوياً على Supabase) + GET/POST API (المدير يضبط التواريخ) + فلتر نتائج (الكل/ثلاثي 1/2/3) + معدل سنوي (T1×1 + T2×2 + T3×2) مع تجاهل الثلاثيات الفارغة. ربط النتائج بالثلاثي تلقائياً حسب تاريخ الامتحان.</div></div><span class="state ok">منجز</span></li>
-      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> المرحلة 3: توزيع الفروض</div><div class="desc">جدول exam_schedule + تبويب «الفروض» + تنبيه قبل يوم.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> المرحلة 3: توزيع الفروض</div><div class="desc">جدول exam_schedule + تبويب «الفروض» + تنبيه قبل يوم.</div><div class="desc">تمّ: جدول exam_schedule (يُنشأ يدوياً على Supabase) + مسارات GET/POST/PUT/DELETE /api/exam-schedule مع تحقق الملكية + تبويب «الفروض» في الشريط الجانبي وشريط التبويبات (إضافة/تعديل/حذف فرض: المادة، النوع، التاريخ، من/إلى، القاعة، ملاحظة) + تجميع القادمة/المنتهية + لافتة تذكير وشارة للفروض اليوم/غداً + إشعار المتصفح قبل يوم واحد عبر checkFardNotifications() + حذف فروض المستخدم مع deleteUser.</div></div><span class="state ok">منجز</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">4.</span> المرحلة 4: الاستخراج حسب المدة</div><div class="desc">من→إلى + خيارات + PDF/صورة (html2canvas + jspdf).</div></div><span class="state wait">بانتظار التنفيذ</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">5.</span> المرحلة 5: طباعة الجدول</div><div class="desc">@media print محسّن + دوال printTimetable/printExams/printExtract.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">6.</span> المرحلة 6: رفع الملفات ⭐</div><div class="desc">Cloudinary ×3 + Multer + Viewer + 5 أماكن رفع.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
@@ -237,7 +237,7 @@
   </div>
 
   <footer>
-    الحالة: 47 بنود منجزة — مرفوعة إلى GitHub.
+    الحالة: 48 بنداً منجزاً — مرفوعة إلى GitHub.
   </footer>
 
 </main>

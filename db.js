@@ -123,6 +123,7 @@ async function deleteUser(userId) {
         );
         await client.query('DELETE FROM tutoring_sessions WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM exam_results WHERE user_id = $1', [userId]);
+        await client.query('DELETE FROM exam_schedule WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM subject_coefficients WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM daily_progress WHERE user_id = $1', [userId]);
         await client.query('DELETE FROM user_stats WHERE user_id = $1', [userId]);
@@ -824,6 +825,82 @@ async function setTerms(terms) {
         ]);
     }
     return true;
+}
+
+/* ============================================================
+   نظام توزيع الفروض (Exam Schedule)
+   ============================================================ */
+
+/* جلب كل فروض المستخدم */
+async function getExamSchedule(userId) {
+    var result = await pool.query(
+        'SELECT * FROM exam_schedule WHERE user_id = $1 ORDER BY exam_date ASC, time_start ASC, created_at ASC',
+        [userId]
+    );
+    return result.rows;
+}
+
+/* جلب فرض واحد */
+async function getExamScheduleById(scheduleId, userId) {
+    var result = await pool.query(
+        'SELECT * FROM exam_schedule WHERE id = $1 AND user_id = $2',
+        [scheduleId, userId]
+    );
+    return result.rows[0] || null;
+}
+
+/* إضافة فرض */
+async function createExamSchedule(userId, data) {
+    var result = await pool.query(`
+        INSERT INTO exam_schedule
+        (user_id, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING *
+    `, [
+        userId,
+        data.subjectId || '',
+        data.subjectName || '',
+        data.examType || '',
+        data.examDate,
+        data.timeStart || '',
+        data.timeEnd || '',
+        data.room || '',
+        data.note || ''
+    ]);
+    return result.rows[0];
+}
+
+/* تحديث فرض */
+async function updateExamSchedule(scheduleId, userId, data) {
+    await pool.query(`
+        UPDATE exam_schedule SET
+            subject_id = $1,
+            subject_name = $2,
+            exam_type = $3,
+            exam_date = $4,
+            time_start = $5,
+            time_end = $6,
+            room = $7,
+            note = $8,
+            updated_at = NOW()
+        WHERE id = $9 AND user_id = $10
+    `, [
+        data.subjectId || '',
+        data.subjectName || '',
+        data.examType || '',
+        data.examDate,
+        data.timeStart || '',
+        data.timeEnd || '',
+        data.room || '',
+        data.note || '',
+        scheduleId,
+        userId
+    ]);
+}
+
+/* حذف فرض */
+async function deleteExamSchedule(scheduleId, userId) {
+    await pool.query('DELETE FROM exam_schedule WHERE id = $1 AND user_id = $2', [scheduleId, userId]);
 }
 /* ============================================================
    نظام لوحة ولي الأمر
@@ -1578,6 +1655,12 @@ module.exports = {
     setSubjectCoefficient: setSubjectCoefficient,
     getTerms: getTerms,
     setTerms: setTerms,
+    /* توزيع الفروض */
+    getExamSchedule: getExamSchedule,
+    getExamScheduleById: getExamScheduleById,
+    createExamSchedule: createExamSchedule,
+    updateExamSchedule: updateExamSchedule,
+    deleteExamSchedule: deleteExamSchedule,
     /* لوحة ولي الأمر */
     createParent: createParent,
     findParentByEmail: findParentByEmail,

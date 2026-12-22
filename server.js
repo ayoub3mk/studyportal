@@ -1502,6 +1502,110 @@ app.post('/api/admin/terms', adminRequired, async function(req, res) {
         res.status(500).json({ error: 'server_error' });
     }
 });
+
+/* ============================================================
+   نظام توزيع الفروض (Exam Schedule)
+   ============================================================ */
+var EXAM_SCHEDULE_TABLE_MSG = 'جدول exam_schedule غير موجود. أنشئه في Supabase أولاً.';
+
+function isExamScheduleTableMissing(err) {
+    return err && /exam_schedule/i.test(err.message || '') && /does not exist/i.test(err.message || '');
+}
+
+function cleanScheduleDate(v) {
+    var s = String(v || '').slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+/* جلب توزيع الفروض للمستخدم */
+app.get('/api/exam-schedule', userAuthRequired, async function(req, res) {
+    try {
+        var schedule = await db.getExamSchedule(req.userId);
+        res.json({ ok: true, schedule: schedule });
+    } catch (err) {
+        console.error('Get exam schedule error:', err);
+        if (isExamScheduleTableMissing(err)) {
+            return res.status(400).json({ error: 'table_missing', message: EXAM_SCHEDULE_TABLE_MSG });
+        }
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* إضافة فرض */
+app.post('/api/exam-schedule', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+        var examDate = cleanScheduleDate(body.examDate);
+        if (!examDate || !body.examType) {
+            return res.status(400).json({ error: 'missing_fields', message: 'حدد النوع والتاريخ' });
+        }
+        var row = await db.createExamSchedule(req.userId, {
+            subjectId: body.subjectId || '',
+            subjectName: String(body.subjectName || '').slice(0, 120),
+            examType: String(body.examType).slice(0, 60),
+            examDate: examDate,
+            timeStart: String(body.timeStart || '').slice(0, 10),
+            timeEnd: String(body.timeEnd || '').slice(0, 10),
+            room: String(body.room || '').slice(0, 60),
+            note: String(body.note || '').slice(0, 300)
+        });
+        res.json({ ok: true, item: row });
+    } catch (err) {
+        console.error('Create exam schedule error:', err);
+        if (isExamScheduleTableMissing(err)) {
+            return res.status(400).json({ error: 'table_missing', message: EXAM_SCHEDULE_TABLE_MSG });
+        }
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* تحديث فرض */
+app.put('/api/exam-schedule/:id', userAuthRequired, async function(req, res) {
+    try {
+        var scheduleId = parseInt(req.params.id, 10);
+        if (!scheduleId) return res.status(400).json({ error: 'invalid_id' });
+        var existing = await db.getExamScheduleById(scheduleId, req.userId);
+        if (!existing) return res.status(404).json({ error: 'not_found' });
+        var body = req.body || {};
+        var examDate = cleanScheduleDate(body.examDate);
+        if (!examDate || !body.examType) {
+            return res.status(400).json({ error: 'missing_fields', message: 'حدد النوع والتاريخ' });
+        }
+        await db.updateExamSchedule(scheduleId, req.userId, {
+            subjectId: body.subjectId || '',
+            subjectName: String(body.subjectName || '').slice(0, 120),
+            examType: String(body.examType).slice(0, 60),
+            examDate: examDate,
+            timeStart: String(body.timeStart || '').slice(0, 10),
+            timeEnd: String(body.timeEnd || '').slice(0, 10),
+            room: String(body.room || '').slice(0, 60),
+            note: String(body.note || '').slice(0, 300)
+        });
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Update exam schedule error:', err);
+        if (isExamScheduleTableMissing(err)) {
+            return res.status(400).json({ error: 'table_missing', message: EXAM_SCHEDULE_TABLE_MSG });
+        }
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* حذف فرض */
+app.delete('/api/exam-schedule/:id', userAuthRequired, async function(req, res) {
+    try {
+        var scheduleId = parseInt(req.params.id, 10);
+        if (!scheduleId) return res.status(400).json({ error: 'invalid_id' });
+        await db.deleteExamSchedule(scheduleId, req.userId);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Delete exam schedule error:', err);
+        if (isExamScheduleTableMissing(err)) {
+            return res.status(400).json({ error: 'table_missing', message: EXAM_SCHEDULE_TABLE_MSG });
+        }
+        res.status(500).json({ error: 'server_error' });
+    }
+});
 /* ============================================================
    نظام لوحة ولي الأمر
    ============================================================ */

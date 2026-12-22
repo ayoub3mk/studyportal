@@ -98,6 +98,7 @@
 | `user_stats` | `user_id, points, current_streak, longest_streak, last_completed_day, repair_cost, repair_count, last_repair_day` |
 | `daily_progress` | `user_id, day, goal_type, goal_value, current_value, goal_met, completed_at` |
 | `exam_results` | `user_id, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note` |
+| `exam_schedule` | توزيع الفروض: `id, user_id, subject_id, subject_name, exam_type, exam_date (DATE), time_start, time_end, room, note, created_at, updated_at` (تُنشأ يدوياً) |
 | `subject_coefficients` | `user_id, subject_id, coefficient` |
 | `tutoring_sessions` | `user_id, subject_id, name, schedule_type, week_day, interval_days, start_date, end_date, time_start, time_end, room, add_to_timetable` |
 | `tutoring_items` | `session_id, session_date, label, checked, note` |
@@ -228,7 +229,7 @@
   الأيقونات، `css/main.css`، و5 ملفات JS) ويستخدم **cache-first** للملفات
   الساكنة و**network-first** للتنقل.
 - **قاعدة إلزامية:** عند أي تعديل على ملفات `public/` الساكنة ارفع
-  `CACHE_NAME` (حالياً `study-portal-v41`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
+  `CACHE_NAME` (حالياً `study-portal-v42`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
 - بعد الرفع: Hard Refresh / إعادة تحميل الصفحة مرتين.
 
 ---
@@ -272,6 +273,8 @@
 التقدم الحالي في `dev-plan.html`: **47 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 2/20).
 
 - **رابعاً/1 العطل المدرسية:** صفوف العطل في مودال الإعدادات (`addHolidayRow`/`collectHolidayRows`/`renderHolidayRows`)، حفظها في `extras.holidays` عبر `saveState()` (بدون تغيير السيرفر أو `db.js`، لا حاجة لجدول `school_holidays`)، وتجميد أسابيع A/B في `currentWeekLetter()`؛ مضمنة أيضاً في تصدير/استيراد الإعدادات.
+
+- **رابعاً/3 توزيع الفروض:** جدول `exam_schedule` (يُنشأ يدوياً) + `getExamSchedule`/`getExamScheduleById`/`createExamSchedule`/`updateExamSchedule`/`deleteExamSchedule` في `db.js` + مسارات `/api/exam-schedule` (GET/POST/PUT/DELETE، مع فحص الملكية ورسالة `table_missing`) + تبويب «الفروض» (`#tab-fards`) في الشريط الجانبي وشريط التبويبات مع شارة `#fardsBadge` + لافتة تذكير `#fardsReminder` للفروض اليوم/غداً + إشعار المتصفح قبل يوم في `checkFardNotifications()` + حذف صفوف `exam_schedule` مع `deleteUser`. `CACHE_NAME = study-portal-v42`، `app.js?v=39`.
 
 - **رابعاً/2 الثلاثيات:** جدول `terms` (يُنشأ يدوياً) + `getTerms`/`setTerms` في `db.js` + `GET /api/terms` + `POST /api/admin/terms` + فلتر نتائج (الكل/1/2/3) + معدل سنوي (T1×1 + T2×2 + T3×2، تجاهل الفارغ) + تبويب مدير «الثلاثيات». `CACHE_NAME = study-portal-v41`، `app.js?v=38`.
 

@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v41';
+var CACHE_NAME = 'study-portal-v42';
 var urlsToCache = [
     '/',
     '/devplan.html',

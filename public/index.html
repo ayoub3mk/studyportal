@@ -358,6 +358,7 @@ tailwind.config = {
             <button class="wael-nav-btn" data-tab="tutoring" onclick="switchTab('tutoring')"><i class="fa-solid fa-chalkboard-user"></i><span>دروس خصوصية</span></button>
             <button class="wael-nav-btn" data-tab="progress" onclick="switchTab('progress')"><i class="fa-solid fa-trophy"></i><span>التقدم</span></button>
             <button class="wael-nav-btn" data-tab="results" onclick="switchTab('results')"><i class="fa-solid fa-graduation-cap"></i><span>النتائج</span></button>
+            <button class="wael-nav-btn" data-tab="fards" onclick="switchTab('fards')"><i class="fa-solid fa-file-pen"></i><span>الفروض</span></button>
             <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
             <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
             <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
@@ -691,6 +692,10 @@ tailwind.config = {
 </button>
 <button onclick="switchTab('results')" data-tab="results" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-graduation-cap me-1"></i> <span>النتائج</span>
+</button>
+<button onclick="switchTab('fards')" data-tab="fards" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-pen me-1"></i> <span>الفروض</span>
+    <span id="fardsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
 </button>
 <button onclick="switchTab('preparation')" data-tab="preparation" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-clipboard-check me-1"></i> <span>التحضير</span>
@@ -1112,7 +1117,34 @@ tailwind.config = {
             <div id="resultsList" class="space-y-2"></div>
         </div>
         
-    </section>    <!-- تبويب النتائج -->
+    </section>
+<!-- ===== تبويب الفروض ===== -->
+<section id="tab-fards" class="hidden">
+    <!-- رأس الصفحة -->
+    <div class="bg-gradient-to-r from-rose-500 to-red-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
+        <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">
+                    <i class="fa-solid fa-file-pen"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-black">📝 توزيع الفروض</h3>
+                    <p class="text-[11px] text-rose-100 mt-0.5" id="fardsCountText">0 فرض قادم</p>
+                </div>
+            </div>
+            <button onclick="openFardModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold transition-colors">
+                <i class="fa-solid fa-plus"></i>
+                <span>فرض جديد</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- تذكير الفروض القريبة -->
+    <div id="fardsReminder" class="hidden space-y-2 mb-4"></div>
+
+    <!-- القائمة -->
+    <div id="fardsList" class="space-y-3"></div>
+</section>
 <!-- ============================================================
      تبويب التحضير
      ============================================================ -->
@@ -1513,7 +1545,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=38"></script>
+<script src="/js/app.js?v=39"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -2255,6 +2287,66 @@ tailwind.config = {
                 <i class="fa-solid fa-paper-plane"></i>
                 <span class="hidden sm:inline">إرسال</span>
             </button>
+        </form>
+    </div>
+</div>
+    <!-- ============================================================
+     نافذة إضافة/تعديل فرض
+     ============================================================ -->
+<div id="fardModal" class="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-700">
+            <h3 id="fardModalTitle" class="text-base font-bold text-slate-900 dark:text-white">
+                <i class="fa-solid fa-file-pen text-rose-500 me-2"></i>
+                <span>فرض جديد</span>
+            </h3>
+            <button onclick="closeFardModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form onsubmit="submitFard(event)" class="space-y-3">
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">المادة</label>
+                <select id="fardSubjectSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">النوع</label>
+                    <select id="fardTypeSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                        <option value="فرض 1">فرض 1</option>
+                        <option value="فرض 2">فرض 2</option>
+                        <option value="اختبار الفصل">اختبار الفصل</option>
+                        <option value="أخرى">أخرى</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">التاريخ</label>
+                    <input type="date" id="fardDateInput" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">من (اختياري)</label>
+                    <input type="time" id="fardStartInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">إلى (اختياري)</label>
+                    <input type="time" id="fardEndInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                </div>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">القاعة (اختياري)</label>
+                <input type="text" id="fardRoomInput" placeholder="مثال: القاعة 5" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">ملاحظة (اختياري)</label>
+                <input type="text" id="fardNoteInput" placeholder="مثال: من 1 إلى 3" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+            </div>
+            <p id="fardError" class="text-xs font-semibold text-red-500 text-center hidden"></p>
+            <div class="flex gap-2 justify-end pt-3 border-t border-slate-200 dark:border-slate-700">
+                <button type="button" onclick="closeFardModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
+                <button type="submit" id="fardSubmitBtn" class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">حفظ</button>
+            </div>
         </form>
     </div>
 </div>

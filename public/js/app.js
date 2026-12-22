@@ -2082,7 +2082,7 @@ function switchTab(tab) {
     }
     
     currentTab = tab;
-    ['checklist','timetable','homework','stats','tutoring','progress','results','preparation','series','notes','exams','calculator'].forEach(function(x) {
+    ['checklist','timetable','homework','stats','tutoring','progress','results','fards','preparation','series','notes','exams','calculator'].forEach(function(x) {
      var el = document.getElementById('tab-'+x);
         if (el) el.classList.toggle('hidden', x !== tab);
     });
@@ -2098,6 +2098,7 @@ function switchTab(tab) {
     if (tab === 'checklist') renderSubjects();
     if (tab === 'tutoring') renderTutoringList();
     if (tab === 'progress') renderStats();
+    if (tab === 'fards') { renderExamSchedule(); loadExamSchedule(); }
 }
 
 /* ============================================================
@@ -11224,4 +11225,314 @@ function closeWheelModal() {
         spinBtn.innerHTML = '<i class="fa-solid fa-rotate me-2"></i> أدر العجلة';
     }
 }
+
+/* ============================================================
+   الجزء 34: توزيع الفروض (جدول الفروض)
+   ============================================================ */
+
+var EXAM_SCHEDULE = [];
+var editingFardId = null;
+var AR_MONTHS = ['جانفي','فيفري','مارس','أفريل','ماي','جوان','جويلية','أوت','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+
+function getFardSubjectName(f) {
+    var subs = appState.subjects || [];
+    for (var i = 0; i < subs.length; i++) {
+        if (String(subs[i].id) === String(f.subject_id)) return displayName(subs[i]);
+    }
+    return f.subject_name || '—';
+}
+
+function loadExamSchedule() {
+    fetch('/api/exam-schedule', { credentials: 'include', cache: 'no-store' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (!data || !data.ok) {
+            if (data && data.error === 'table_missing' && typeof showToast === 'function') {
+                showToast('⚠️ ' + (data.message || 'جدول exam_schedule غير موجود'));
+            }
+            return;
+        }
+        EXAM_SCHEDULE = data.schedule || [];
+        renderExamSchedule();
+        updateFardsBadge();
+        checkFardNotifications();
+    })
+    .catch(function(err) { console.error('Load exam schedule error:', err); });
+}
+
+/* تذكير المتصفح قبل يوم (يُمنع التكرار عبر appState.notifications.lastExamSent) */
+function checkFardNotifications() {
+    var n = appState.notifications;
+    if (!n || !n.enabled || !n.examEnabled) return;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    if (!n.lastExamSent) n.lastExamSent = {};
+    var changed = false;
+    EXAM_SCHEDULE.forEach(function(f) {
+        var d = parseLocalDate(f.exam_date);
+        if (!d) return;
+        d.setHours(0, 0, 0, 0);
+        var diff = Math.round((d - today) / 86400000);
+        if (diff !== 1) return;
+        var key = 'fard_' + f.id + '_' + String(f.exam_date).slice(0, 10);
+        if (n.lastExamSent[key]) return;
+        showNotification(
+            '⏰ فرض غداً',
+            'غداً: ' + (f.exam_type || 'فرض') + ' في ' + getFardSubjectName(f) + (f.room ? ' — القاعة ' + f.room : ''),
+            'fard-' + f.id
+        );
+        n.lastExamSent[key] = Date.now();
+        changed = true;
+    });
+    if (changed) saveState();
+}
+
+function renderExamSchedule() {
+    var list = document.getElementById('fardsList');
+    var banner = document.getElementById('fardsReminder');
+    if (!list) return;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var upcoming = [], past = [];
+    (EXAM_SCHEDULE || []).forEach(function(f) {
+        var d = parseLocalDate(f.exam_date);
+        if (!d) return;
+        d.setHours(0, 0, 0, 0);
+        var item = { f: f, d: d, diff: Math.round((d - today) / 86400000) };
+        if (item.diff >= 0) upcoming.push(item); else past.push(item);
+    });
+    upcoming.sort(function(a, b) { return a.d - b.d; });
+    past.sort(function(a, b) { return b.d - a.d; });
+
+    /* لافتة التذكير: اليوم أو غداً */
+    if (banner) {
+        var due = upcoming.filter(function(x) { return x.diff <= 1; });
+        if (due.length > 0) {
+            banner.classList.remove('hidden');
+            banner.innerHTML = due.map(function(x) {
+                var f = x.f;
+                var when = x.diff === 0 ? 'اليوم' : 'غداً';
+                return '<div class="flex items-center gap-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200">' +
+                    '<i class="fa-solid fa-bell text-lg flex-shrink-0"></i>' +
+                    '<p class="text-xs font-bold leading-relaxed">' +
+                        '<span class="font-black">' + when + ':</span> ' +
+                        escapeHtml(f.exam_type || 'فرض') + ' — ' + escapeHtml(getFardSubjectName(f)) +
+                        (f.time_start ? ' · ' + escapeHtml(f.time_start) + (f.time_end ? ' - ' + escapeHtml(f.time_end) : '') : '') +
+                        (f.room ? ' · القاعة ' + escapeHtml(f.room) : '') +
+                    '</p>' +
+                '</div>';
+            }).join('');
+        } else {
+            banner.classList.add('hidden');
+            banner.innerHTML = '';
+        }
+    }
+
+    if (upcoming.length === 0 && past.length === 0) {
+        list.innerHTML =
+            '<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
+                '<i class="fa-solid fa-file-pen text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
+                '<p class="font-bold text-slate-700 dark:text-slate-300">لا توجد فروض مسجلة</p>' +
+                '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">أضف فرضاً جديداً للبدء</p>' +
+            '</div>';
+        return;
+    }
+
+    var html = '';
+    if (upcoming.length > 0) {
+        html += '<h3 class="font-black text-sm text-slate-900 dark:text-white"><i class="fa-solid fa-hourglass-half text-rose-500 me-1"></i> القادمة</h3><div class="space-y-2">';
+        upcoming.forEach(function(x) { html += renderFardCard(x); });
+        html += '</div>';
+    }
+    if (past.length > 0) {
+        html += '<h3 class="font-black text-sm text-slate-900 dark:text-white mt-4"><i class="fa-solid fa-clock-rotate-left text-slate-400 me-1"></i> المنتهية</h3><div class="space-y-2">';
+        past.forEach(function(x) { html += renderFardCard(x); });
+        html += '</div>';
+    }
+    list.innerHTML = html;
+}
+
+function renderFardCard(x) {
+    var f = x.f;
+    var d = x.d;
+    var dayNum = d.getDate();
+    var monthName = AR_MONTHS[d.getMonth()];
+    var isPast = x.diff < 0;
+    var whenTxt = isPast ? 'منتهي' : (x.diff === 0 ? 'اليوم!' : (x.diff === 1 ? 'غداً' : 'بعد ' + x.diff + ' يوم'));
+    var chip = isPast
+        ? 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'
+        : (x.diff <= 1
+            ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
+            : (x.diff <= 3
+                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'));
+    var timeTxt = '';
+    if (f.time_start || f.time_end) timeTxt = (f.time_start || '') + (f.time_end ? ' - ' + f.time_end : '');
+    return '<div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3' + (isPast ? ' opacity-70' : '') + '">' +
+        '<div class="flex items-start gap-3">' +
+            '<div class="w-14 h-14 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex flex-col items-center justify-center flex-shrink-0">' +
+                '<span class="text-lg font-black leading-none">' + dayNum + '</span>' +
+                '<span class="text-[9px] font-bold">' + monthName + '</span>' +
+            '</div>' +
+            '<div class="flex-1 min-w-0">' +
+                '<div class="flex items-center gap-2 flex-wrap mb-1">' +
+                    '<h4 class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(getFardSubjectName(f)) + '</h4>' +
+                    '<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300">' + escapeHtml(f.exam_type || 'فرض') + '</span>' +
+                    '<span class="text-[10px] font-black px-2 py-0.5 rounded-md ' + chip + '">' + whenTxt + '</span>' +
+                '</div>' +
+                '<p class="text-[11px] text-slate-500 dark:text-slate-400">' +
+                    '<i class="fa-regular fa-calendar me-1"></i>' + escapeHtml(String(f.exam_date).slice(0, 10)) +
+                    (timeTxt ? ' <i class="fa-regular fa-clock ms-2 me-1"></i>' + escapeHtml(timeTxt) : '') +
+                    (f.room ? ' <i class="fa-solid fa-location-dot ms-2 me-1"></i>' + escapeHtml(f.room) : '') +
+                '</p>' +
+                (f.note ? '<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1">' + escapeHtml(f.note) + '</p>' : '') +
+            '</div>' +
+            '<div class="flex items-center gap-1 flex-shrink-0">' +
+                '<button onclick="openFardModal(\'' + f.id + '\')" title="تعديل" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 flex items-center justify-center"><i class="fa-solid fa-pen text-xs"></i></button>' +
+                '<button onclick="deleteFard(\'' + f.id + '\')" title="حذف" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-red-100 dark:hover:bg-red-900/40 hover:text-red-600 flex items-center justify-center"><i class="fa-solid fa-trash-can text-xs"></i></button>' +
+            '</div>' +
+        '</div>' +
+    '</div>';
+}
+
+function populateFardSubjects() {
+    var sel = document.getElementById('fardSubjectSelect');
+    if (!sel) return;
+    sel.innerHTML = '';
+    (appState.subjects || []).forEach(function(s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = displayName(s);
+        sel.appendChild(o);
+    });
+}
+
+function openFardModal(id) {
+    editingFardId = null;
+    populateFardSubjects();
+    var f = null;
+    if (id != null) {
+        f = (EXAM_SCHEDULE || []).find(function(x) { return String(x.id) === String(id); });
+        if (!f) return;
+        editingFardId = f.id;
+    }
+    document.getElementById('fardModalTitle').textContent = f ? 'تعديل الفرض' : 'فرض جديد';
+    var firstSub = (appState.subjects && appState.subjects.length > 0) ? appState.subjects[0] : null;
+    document.getElementById('fardSubjectSelect').value = f ? String(f.subject_id || '') : (firstSub ? String(firstSub.id) : '');
+    document.getElementById('fardTypeSelect').value = f ? (f.exam_type || 'فرض 1') : 'فرض 1';
+    document.getElementById('fardDateInput').value = f ? String(f.exam_date).slice(0, 10) : toDateString(new Date());
+    document.getElementById('fardStartInput').value = f ? (f.time_start || '') : '';
+    document.getElementById('fardEndInput').value = f ? (f.time_end || '') : '';
+    document.getElementById('fardRoomInput').value = f ? (f.room || '') : '';
+    document.getElementById('fardNoteInput').value = f ? (f.note || '') : '';
+    document.getElementById('fardError').classList.add('hidden');
+    document.getElementById('fardModal').classList.remove('hidden');
+}
+
+function closeFardModal() {
+    document.getElementById('fardModal').classList.add('hidden');
+    editingFardId = null;
+}
+
+function submitFard(e) {
+    e.preventDefault();
+    var err = document.getElementById('fardError');
+    var btn = document.getElementById('fardSubmitBtn');
+    err.classList.add('hidden');
+    var subjectId = document.getElementById('fardSubjectSelect').value;
+    var subjectName = '';
+    (appState.subjects || []).forEach(function(s) {
+        if (String(s.id) === String(subjectId)) subjectName = displayName(s);
+    });
+    var body = {
+        subjectId: subjectId,
+        subjectName: subjectName,
+        examType: document.getElementById('fardTypeSelect').value,
+        examDate: document.getElementById('fardDateInput').value,
+        timeStart: document.getElementById('fardStartInput').value,
+        timeEnd: document.getElementById('fardEndInput').value,
+        room: document.getElementById('fardRoomInput').value.trim(),
+        note: document.getElementById('fardNoteInput').value.trim()
+    };
+    if (!body.examDate) {
+        err.textContent = 'حدد التاريخ';
+        err.classList.remove('hidden');
+        return;
+    }
+    if (body.timeStart && body.timeEnd && body.timeStart >= body.timeEnd) {
+        err.textContent = 'وقت البداية يجب أن يكون قبل النهاية';
+        err.classList.remove('hidden');
+        return;
+    }
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    var url = editingFardId ? '/api/exam-schedule/' + editingFardId : '/api/exam-schedule';
+    var method = editingFardId ? 'PUT' : 'POST';
+    fetch(url, {
+        method: method,
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(body)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        btn.disabled = false;
+        btn.innerHTML = 'حفظ';
+        if (!data || !data.ok) {
+            err.textContent = (data && data.message) || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        closeFardModal();
+        loadExamSchedule();
+        if (typeof showToast === 'function') showToast('✓ تم حفظ الفرض');
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = 'حفظ';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
+}
+
+function deleteFard(id) {
+    if (!confirm('حذف هذا الفرض؟')) return;
+    fetch('/api/exam-schedule/' + id, {
+        method: 'DELETE',
+        credentials: 'include'
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data && data.ok) loadExamSchedule();
+    })
+    .catch(function(err) { console.error(err); });
+}
+
+function updateFardsBadge() {
+    var badge = document.getElementById('fardsBadge');
+    var countText = document.getElementById('fardsCountText');
+    if (!badge && !countText) return;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var soon = 0, total = 0;
+    (EXAM_SCHEDULE || []).forEach(function(f) {
+        var d = parseLocalDate(f.exam_date);
+        if (!d) return;
+        d.setHours(0, 0, 0, 0);
+        var diff = Math.round((d - today) / 86400000);
+        if (diff >= 0) {
+            total++;
+            if (diff <= 1) soon++;
+        }
+    });
+    if (badge) {
+        if (soon > 0) { badge.textContent = soon; badge.classList.remove('hidden'); }
+        else badge.classList.add('hidden');
+    }
+    if (countText) countText.textContent = total + ' فرض قادم';
+}
+
+/* دمج مع enterUserApp */
+var _origEnterUserAppForFards = enterUserApp;
+enterUserApp = function() {
+    _origEnterUserAppForFards();
+    loadExamSchedule();
+};
 
