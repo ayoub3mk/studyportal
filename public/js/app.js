@@ -5141,6 +5141,7 @@ var FOCUS = {
     timerInterval: null,
     secondsRemaining: 0,
     totalSeconds: 0,
+    endTime: null,
     isPaused: false,
     isMinimized: false,
     sessionType: 'focus',   /* focus أو break */
@@ -5306,34 +5307,10 @@ function startFocusSession() {
     .catch(function() { alert('خطأ في الاتصال'); });
 }
 
-/* مؤقت aflipclock (iframe) */
-function ensureFocusFlipFrame() {
-    var frame = document.getElementById('focusFlipFrame');
-    if (!frame) return;
-    if (!frame.getAttribute('srcdoc')) {
-        var doc = '<!doctype html><html lang="ar"><head><meta charset="utf-8"><style>'
-            + 'html,body{margin:0;height:100%;background:transparent;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;}'
-            + '.clock{display:flex;gap:12px;direction:ltr;}'
-            + '.card{position:relative;background:#111827;color:#fff;font-size:64px;font-weight:900;line-height:1;padding:18px 22px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);min-width:94px;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden;perspective:400px;}'
-            + '.card::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:rgba(0,0,0,.5);}'
-            + '.flip{animation:flip .35s ease;}'
-            + '@keyframes flip{0%{transform:rotateX(0deg);}50%{transform:rotateX(90deg);}100%{transform:rotateX(0deg);}}'
-            + '.paused{opacity:.45;}'
-            + '</style></head><body><div class="clock" id="clock"><div class="card" id="m">25</div><div class="card" id="s">00</div></div>'
-            + '<script>function setTime(t){var p=t.split(":");var m=document.getElementById("m"),s=document.getElementById("s");'
-            + 'if(m.textContent!==p[0]){m.textContent=p[0];m.classList.remove("flip");void m.offsetWidth;m.classList.add("flip");}'
-            + 'if(s.textContent!==p[1]){s.textContent=p[1];s.classList.remove("flip");void s.offsetWidth;s.classList.add("flip");}}'
-            + 'window.addEventListener("message",function(e){var d=e.data||{};if(d.type==="time")setTime(d.value);if(d.type==="paused"){document.getElementById("clock").classList.toggle("paused",!!d.value);}});'
-            + '<\/script></body></html>';
-        frame.setAttribute('srcdoc', doc);
-    }
-}
-
 /* عرض شاشة التشغيل */
 function showFocusRunning() {
     document.getElementById('focusSetupStage').classList.add('hidden');
     document.getElementById('focusRunningStage').classList.remove('hidden');
-    ensureFocusFlipFrame();
     
     var label = FOCUS.sessionType === 'focus' ? 'جاري التركيز' : 'استراحة';
     document.getElementById('focusTimerLabel').textContent = label;
@@ -5355,19 +5332,31 @@ function showFocusRunning() {
 function startFocusTimer() {
     if (FOCUS.timerInterval) clearInterval(FOCUS.timerInterval);
     
+    /* وقت دقيق: نحسب المتبقي من الطابع الزمني لا من العد التنازلي */
+    if (!FOCUS.isPaused && !FOCUS.endTime) {
+        FOCUS.endTime = Date.now() + FOCUS.secondsRemaining * 1000;
+    }
+    
     FOCUS.timerInterval = setInterval(function() {
         if (FOCUS.isPaused) return;
         
-        if (FOCUS.secondsRemaining > 0) {
-            FOCUS.secondsRemaining--;
-            updateFocusDisplay();
+        var remaining = Math.max(0, Math.round((FOCUS.endTime - Date.now()) / 1000));
+        
+        if (remaining > 0) {
+            if (remaining !== FOCUS.secondsRemaining) {
+                FOCUS.secondsRemaining = remaining;
+                updateFocusDisplay();
+            }
         } else {
             /* انتهى الوقت */
+            FOCUS.secondsRemaining = 0;
+            updateFocusDisplay();
             clearInterval(FOCUS.timerInterval);
             FOCUS.timerInterval = null;
+            FOCUS.endTime = null;
             onFocusComplete();
         }
-    }, 1000);
+    }, 250);
 }
 
 /* تحديث العرض */
@@ -5375,13 +5364,6 @@ function updateFocusDisplay() {
     var m = Math.floor(FOCUS.secondsRemaining / 60);
     var s = FOCUS.secondsRemaining % 60;
     var timeStr = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-    
-    /* مؤقت aflipclock (iframe) */
-    var frame = document.getElementById('focusFlipFrame');
-    if (frame && frame.contentWindow) {
-        frame.contentWindow.postMessage({ type: 'time', value: timeStr }, '*');
-        frame.contentWindow.postMessage({ type: 'paused', value: !!FOCUS.isPaused }, '*');
-    }
     
     /* في الشريط العائم */
     var floatTimer = document.getElementById('focusFloatTimer');
@@ -5403,6 +5385,11 @@ function updateFocusDisplay() {
 /* إيقاف مؤقت */
 function pauseFocusSession() {
     FOCUS.isPaused = !FOCUS.isPaused;
+    if (FOCUS.isPaused) {
+        FOCUS.endTime = null;
+    } else {
+        FOCUS.endTime = Date.now() + FOCUS.secondsRemaining * 1000;
+    }
     var btn = document.getElementById('focusPauseBtn');
     if (FOCUS.isPaused) {
         btn.innerHTML = '<i class="fa-solid fa-play me-1"></i> استئناف';
@@ -5450,11 +5437,8 @@ function onFocusComplete() {
     /* أعد ضبط */
     FOCUS.currentSession = null;
     FOCUS.timerInterval = null;
+    FOCUS.endTime = null;
     FOCUS.secondsRemaining = 0;
-    var flipFrame = document.getElementById('focusFlipFrame');
-    if (flipFrame) { flipFrame.setAttribute('srcdoc', ''); flipFrame.srcdoc = ''; }
-    document.getElementById('focusRunningStage').classList.add('hidden');
-    document.getElementById('focusSetupStage').classList.remove('hidden');
     document.title = 'Study Portal - بوابة المساعد الدراسي';
     
     /* اقترح استراحة أو إغلاق */
@@ -5541,6 +5525,7 @@ function stopFocusSession() {
         
         FOCUS.currentSession = null;
         FOCUS.timerInterval = null;
+        FOCUS.endTime = null;
         document.title = 'Study Portal - بوابة المساعد الدراسي';
         closeFocusModal();
         document.getElementById('focusFloat').classList.add('hidden');
