@@ -459,7 +459,7 @@ function renderSubjects() {
         ch += '<div class="wael-subject-head p-3">';
         ch += '<div class="flex items-center justify-between gap-2">';
         ch += '<div class="flex items-center gap-2 min-w-0">';
-        ch += '<span class="wael-subject-icon"><i class="fa-solid ' + (isMem ? 'fa-brain' : 'fa-book') + '"></i></span>';
+        ch += '<span class="wael-face" aria-hidden="true"><span class="wael-eye"><span class="wael-pupil"></span></span><span class="wael-eye"><span class="wael-pupil"></span></span></span>';
         ch += '<h3 class="font-bold text-sm text-white truncate">' + escapeHtml(nm) + '</h3>';
         ch += '</div>';
         ch += '<div class="flex items-center gap-1 flex-shrink-0">';
@@ -475,6 +475,62 @@ function renderSubjects() {
         c.appendChild(card);
     });
     initSubjectItemDragDrop();
+    initWaelEyeTracking();
+    waelScheduleEyes();
+}
+
+/* ============================================================
+   عيون المادة: تتبع مؤشر الفأرة دائماً
+   ============================================================ */
+var _waelPointer = { x: null, y: null, scheduled: false };
+function waelUpdateEyes() {
+    _waelPointer.scheduled = false;
+    var eyes = document.querySelectorAll('.wael-eye');
+    if (!eyes.length) return;
+    var px = _waelPointer.x, py = _waelPointer.y;
+    if (px === null || py === null) {
+        px = window.innerWidth / 2;
+        py = window.innerHeight / 2;
+    }
+    for (var i = 0; i < eyes.length; i++) {
+        var eye = eyes[i];
+        var pupil = eye.firstElementChild;
+        if (!pupil) continue;
+        var r = eye.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        var dx = px - (r.left + r.width / 2);
+        var dy = py - (r.top + r.height / 2);
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        var maxMove = Math.max(0.5, (eye.clientWidth - pupil.offsetWidth) / 2 - 0.5);
+        if (dist < 0.01) {
+            pupil.style.transform = 'translate(0px, 0px)';
+            continue;
+        }
+        var move = Math.min(maxMove, dist);
+        pupil.style.transform = 'translate(' + (dx / dist * move).toFixed(2) + 'px, ' + (dy / dist * move).toFixed(2) + 'px)';
+    }
+}
+function waelScheduleEyes() {
+    if (_waelPointer.scheduled) return;
+    _waelPointer.scheduled = true;
+    if (window.requestAnimationFrame) requestAnimationFrame(waelUpdateEyes);
+    else setTimeout(waelUpdateEyes, 30);
+}
+function initWaelEyeTracking() {
+    if (initWaelEyeTracking.done) return;
+    initWaelEyeTracking.done = true;
+    var onMove = function(e) {
+        _waelPointer.x = e.clientX;
+        _waelPointer.y = e.clientY;
+        waelScheduleEyes();
+    };
+    if (window.PointerEvent) {
+        document.addEventListener('pointermove', onMove, { passive: true });
+    } else {
+        document.addEventListener('mousemove', onMove, { passive: true });
+    }
+    window.addEventListener('scroll', waelScheduleEyes, { passive: true, capture: true });
+    window.addEventListener('resize', waelScheduleEyes, { passive: true });
 }
 
 function itemMatchesFilter(item, search, filter) {

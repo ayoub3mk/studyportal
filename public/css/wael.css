@@ -227,8 +227,42 @@ body {
 }
 .wael-subject-card {
     border: 1px solid var(--wael-line) !important;
-    border-radius: 18px !important;
+    border-radius: 22px !important;
     box-shadow: 0 6px 20px rgba(22, 38, 77, .07) !important;
+}
+
+/* وجه المادة: دائرة فاتحة فيها عينان تتبعان مؤشر الفأرة */
+.wael-face {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #dbe7fb 70%, #b9cdea 100%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .22), inset 0 0 0 2px rgba(255, 255, 255, .55);
+}
+.wael-eye {
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #ffffff;
+    border: 1.5px solid var(--wael-navy);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: inset 0 1px 2px rgba(22, 38, 77, .18);
+}
+.wael-pupil {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--wael-navy);
+    flex-shrink: 0;
+    will-change: transform;
 }
 
 /* رأس المادة: شريط كحلي + أيقونة دائرية بيضاء + شريط تقدم أخضر */
@@ -250,26 +284,37 @@ body {
     box-shadow: 0 2px 6px rgba(0, 0, 0, .15);
 }
 .wael-subject-head h3 { color: #ffffff !important; }
+/* شارة الامتحان: كبسولة بيضاء مثل كبسولات Wael */
+.wael-subject-head span[class*="rounded-md"] {
+    border-radius: 9999px !important;
+    padding: 3px 10px !important;
+}
 .wael-subject-head .bg-slate-100,
-.wael-subject-head .bg-amber-100,
+.wael-subject-head .bg-amber-100 {
+    background: #ffffff !important;
+    color: var(--wael-navy) !important;
+}
 .wael-subject-head .bg-red-100 {
-    background: rgba(255, 255, 255, .16) !important;
-    color: #ffffff !important;
+    background: #fee2e2 !important;
+    color: #b91c1c !important;
 }
 .wael-head-btn {
     border-radius: 9999px;
-    background: rgba(255, 255, 255, .14);
-    color: #ffffff;
+    background: #ffffff;
+    color: var(--wael-navy);
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
 }
-.wael-head-btn:hover { background: rgba(255, 255, 255, .30); }
+.wael-head-btn:hover { background: #e6eefb; }
 .wael-count-pill {
-    background: rgba(255, 255, 255, .16);
-    color: #ffffff;
+    background: #ffffff;
+    color: var(--wael-navy);
     border-radius: 9999px;
-    padding: 2px 9px;
+    padding: 2px 10px;
+    font-weight: 900;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .18);
 }
 .wael-progress {
     height: 6px;
@@ -308,17 +353,25 @@ body {
     box-shadow: 0 3px 8px rgba(111, 212, 74, .35);
 }
 
-/* صفوف الأوراق: بطاقات صغيرة ناعمة */
+/* حاوية الأوراق: خلفية فاتحة تُبرز الكبسولات البيضاء */
+.wael-subject-card > div.p-2 {
+    background: #f4f7fb;
+}
+.dark .wael-subject-card > div.p-2 { background: #1a2638; }
+
+/* صفوف الأوراق: كبسولات بيضاء مثل قوائم Wael */
 .wael-subject-card .subject-item-row {
-    background: #f7f9fd;
-    border: 1px solid #e6ecf5 !important;
-    border-radius: 14px !important;
-    margin-bottom: 6px !important;
+    background: #ffffff;
+    border: 1px solid #e3e8f0 !important;
+    border-radius: 18px !important;
+    margin-bottom: 7px !important;
     padding-bottom: 2px;
+    box-shadow: 0 2px 6px rgba(22, 38, 77, .05);
 }
 .wael-subject-card .subject-item-row:hover {
-    background: #eef3fa !important;
-    border-color: #d5e0f0 !important;
+    background: #f8fbff !important;
+    border-color: #cfdcee !important;
+    box-shadow: 0 4px 12px rgba(22, 38, 77, .08);
 }
 .dark .wael-subject-card .subject-item-row {
     background: #223148;
@@ -328,18 +381,38 @@ body {
     background: #2a3b55 !important;
 }
 
-/* زر إضافة ورقة: كبسولة منقطة كحلية */
+/* مربع الإنجاز: دائرة كحلية الإطار مثل قوائم الترتيب في Wael */
+.wael-subject-card .subject-item-row button[onclick*="toggleItem"] {
+    border-radius: 9999px !important;
+    border: 2px solid var(--wael-navy) !important;
+    background: #ffffff !important;
+    color: var(--wael-navy) !important;
+}
+.wael-subject-card .subject-item-row button[onclick*="toggleItem"].bg-emerald-500 {
+    background: var(--wael-navy) !important;
+    border-color: var(--wael-navy) !important;
+    color: #ffffff !important;
+}
+
+/* الكبسولات الصغيرة داخل الصف (حل، الأستاذ، التمارين) */
+.wael-subject-card .subject-item-row .rounded-md {
+    border-radius: 9999px !important;
+}
+
+/* زر إضافة ورقة: كبسولة بيضاء بإطار كحلي */
 .wael-subject-card button[onclick*="quickAddItem"] {
     border-radius: 9999px !important;
-    border-color: #b9c6dc !important;
+    border: 1.5px solid #b9c6dc !important;
+    background: #ffffff !important;
     color: var(--wael-navy) !important;
     font-weight: 800;
 }
 .wael-subject-card button[onclick*="quickAddItem"]:hover {
-    background: #eef2f9 !important;
+    background: #eef3fb !important;
     border-color: var(--wael-navy) !important;
 }
 .dark .wael-subject-card button[onclick*="quickAddItem"] {
+    background: #223148 !important;
     color: #cbd5e1 !important;
     border-color: #475569 !important;
 }
