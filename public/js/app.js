@@ -510,12 +510,6 @@ function renderSubjects() {
         ch += '<button class="wael-pick-btn' + (filter === 'completed' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'completed\')">' + t('filterCompleted') + '</button>';
         ch += '</div>';
         ch += '</div>';
-        /* فازات المادة (عدد الأوراق / المنجز / النسبة) */
-        ch += '<div class="wael-vases">';
-        ch += '<div class="wael-vase"><span class="wael-vase-val">' + total + '</span><span class="wael-vase-dot"></span><span class="wael-vase-pill"><i class="fa-regular fa-file-lines"></i>' + (isMem ? 'دروس' : 'أوراق') + '</span></div>';
-        ch += '<div class="wael-vase"><span class="wael-vase-val">' + done + '</span><span class="wael-vase-dot"></span><span class="wael-vase-pill"><i class="fa-solid fa-check"></i>منجز</span></div>';
-        ch += '<div class="wael-vase"><span class="wael-vase-val">' + subPct + '%</span><span class="wael-vase-dot"></span><span class="wael-vase-pill"><i class="fa-solid fa-arrow-trend-up"></i>تقدم</span></div>';
-        ch += '</div>';
         ch += '<div class="p-2 space-y-1 custom-scrollbar max-h-[400px] overflow-y-auto">' + itemsHtml + '</div>';
         card.innerHTML = ch;
         c.appendChild(card);
