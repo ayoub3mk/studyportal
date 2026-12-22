@@ -42,7 +42,7 @@
 - `DATABASE_URL` — رابط Supabase (بدونه `db.js` يخرج فوراً).
 - `JWT_SECRET` — 32 حرفاً على الأقل (بدونه `server.js` يخرج فوراً).
 - اختيارية للذكاء الاصطناعي: `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_EMAIL`، `CLOUDFLARE_API_KEY`.
-- لرفع الملفات (المرحلة 6): `CLOUDINARY_CLOUD_NAME`، `CLOUDINARY_API_KEY`، `CLOUDINARY_API_SECRET` (أو `CLOUDINARY_URL`). بدونها يرجع `/api/upload` الرمز 503 بالخطأ `cloudinary_not_configured` والتطبيق يعمل عادياً.
+- لرفع الملفات (المرحلة 6): حتى 3 حسابات Cloudinary عبر `CLOUDINARY_CLOUD_NAME_1`/`CLOUDINARY_API_KEY_1`/`CLOUDINARY_API_SECRET_1` ثم `_2` ثم `_3` (والأسماء المفردة القديمة `CLOUDINARY_CLOUD_NAME`... ما زالت مدعومة كحساب إضافي). `getCloudinaryAccounts()` تبني القائمة، والرفع بالتناوب (round-robin) مع الانتقال للحساب التالي عند الفشل، والبيانات تُمرَّر لكل طلب في options (بدون تغيير config العام)؛ الحذف يجرب الحسابات واحداً واحداً. بعضوية حساب واحد فقط على الأقل يعمل الرفع. بدون أي حساب يرجع `/api/upload` الرمز 503 بالخطأ `cloudinary_not_configured`.
 
 ### تشغيل محلي
 لا يمكن تشغيل التطبيق كاملاً محلياً بدون `DATABASE_URL` و`JWT_SECRET`.

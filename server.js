@@ -2512,28 +2512,56 @@ var upload = multer({
     }
 });
 
-function isCloudinaryConfigured() {
-    return !!(process.env.CLOUDINARY_URL || (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET));
+/* حسابات Cloudinary: حتى 3 حسابات عبر CLOUDINARY_*_1 و _2 و _3 (والاسم المفرد القديم يبقى مدعوماً) */
+function getCloudinaryAccounts() {
+    var list = [];
+    [1, 2, 3].forEach(function(i) {
+        var name = process.env['CLOUDINARY_CLOUD_NAME_' + i];
+        var key = process.env['CLOUDINARY_API_KEY_' + i];
+        var secret = process.env['CLOUDINARY_API_SECRET_' + i];
+        if (name && key && secret) {
+            list.push({ label: 'account_' + i, cloud_name: name, api_key: key, api_secret: secret });
+        }
+    });
+    if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
+        list.push({
+            label: 'account_default',
+            cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+            api_key: process.env.CLOUDINARY_API_KEY,
+            api_secret: process.env.CLOUDINARY_API_SECRET
+        });
+    }
+    return list;
 }
 
-function ensureCloudinaryConfig() {
-    if (process.env.CLOUDINARY_URL) {
-        cloudinary.config({ secure: true });
-        return;
-    }
-    cloudinary.config({
-        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-        api_key: process.env.CLOUDINARY_API_KEY,
-        api_secret: process.env.CLOUDINARY_API_SECRET,
-        secure: true
+/* توزيع الطلبات بالتناوب بين الحسابات المتاحة */
+var cloudinaryNextIndex = 0;
+
+function uploadBufferToAccount(account, buffer, folder) {
+    return new Promise(function(resolve, reject) {
+        var stream = cloudinary.uploader.upload_stream({
+            folder: folder,
+            resource_type: 'auto',
+            cloud_name: account.cloud_name,
+            api_key: account.api_key,
+            api_secret: account.api_secret
+        }, function(error, result) {
+            if (error || !result) {
+                reject(error || new Error('empty_result'));
+                return;
+            }
+            resolve(result);
+        });
+        stream.end(buffer);
     });
 }
 
 app.post('/api/upload', userAuthRequired, function(req, res) {
-    if (!isCloudinaryConfigured()) {
+    var accounts = getCloudinaryAccounts();
+    if (accounts.length === 0) {
         return res.status(503).json({
             error: 'cloudinary_not_configured',
-            message: 'رفع الملفات غير مهيأ. أضف CLOUDINARY_CLOUD_NAME وCLOUDINARY_API_KEY وCLOUDINARY_API_SECRET في Environment Variables.'
+            message: 'رفع الملفات غير مهيأ. أضف مفاتيح Cloudinary في Environment Variables (مثل CLOUDINARY_CLOUD_NAME_1 وCLOUDINARY_API_KEY_1 وCLOUDINARY_API_SECRET_1).'
         });
     }
     upload.single('file')(req, res, function(err) {
@@ -2550,25 +2578,34 @@ app.post('/api/upload', userAuthRequired, function(req, res) {
         if (!req.file) {
             return res.status(400).json({ error: 'no_file', message: 'لم يُرسل أي ملف' });
         }
-        ensureCloudinaryConfig();
-        var stream = cloudinary.uploader.upload_stream({
-            folder: 'studyportal/' + req.userId,
-            resource_type: 'auto'
-        }, function(error, result) {
-            if (error || !result) {
-                console.error('Cloudinary upload error:', error);
+        var folder = 'studyportal/' + req.userId;
+        /* ابدأ من الحساب التالي في الدورة، وإن فشل انتقل إلى الحساب الموالي */
+        var startIdx = cloudinaryNextIndex % accounts.length;
+        cloudinaryNextIndex = (startIdx + 1) % accounts.length;
+        var lastError = null;
+        var tryAccount = function(offset) {
+            if (offset >= accounts.length) {
+                console.error('Cloudinary upload failed on all accounts:', accounts.length, lastError && lastError.message);
                 return res.status(502).json({ error: 'upload_failed', message: 'فشل رفع الملف إلى خدمة التخزين' });
             }
-            res.json({
-                ok: true,
-                url: result.secure_url,
-                publicId: result.public_id,
-                resourceType: result.resource_type,
-                format: result.format,
-                bytes: result.bytes
+            var account = accounts[(startIdx + offset) % accounts.length];
+            uploadBufferToAccount(account, req.file.buffer, folder).then(function(result) {
+                res.json({
+                    ok: true,
+                    url: result.secure_url,
+                    publicId: result.public_id,
+                    resourceType: result.resource_type,
+                    format: result.format,
+                    bytes: result.bytes,
+                    cloudName: account.cloud_name
+                });
+            }).catch(function(uploadErr) {
+                lastError = uploadErr;
+                console.error('Cloudinary upload error (' + account.label + '):', uploadErr && (uploadErr.message || uploadErr));
+                tryAccount(offset + 1);
             });
-        });
-        stream.end(req.file.buffer);
+        };
+        tryAccount(0);
     });
 });
 
@@ -2582,17 +2619,28 @@ app.delete('/api/upload', userAuthRequired, async function(req, res) {
     if (String(publicId).indexOf(prefix) !== 0) {
         return res.status(403).json({ error: 'forbidden' });
     }
-    if (!isCloudinaryConfigured()) {
+    var accounts = getCloudinaryAccounts();
+    if (accounts.length === 0) {
         return res.status(503).json({ error: 'cloudinary_not_configured' });
     }
-    try {
-        ensureCloudinaryConfig();
-        await cloudinary.uploader.destroy(publicId, { resource_type: resourceType === 'image' ? 'image' : 'raw', invalidate: true });
-        res.json({ ok: true });
-    } catch (err) {
-        console.error('Cloudinary destroy error:', err);
-        res.status(500).json({ error: 'server_error' });
+    var rt = resourceType === 'image' ? 'image' : 'raw';
+    var destroyed = false;
+    for (var i = 0; i < accounts.length; i++) {
+        var acc = accounts[i];
+        try {
+            var r = await cloudinary.uploader.destroy(publicId, {
+                resource_type: rt,
+                invalidate: true,
+                cloud_name: acc.cloud_name,
+                api_key: acc.api_key,
+                api_secret: acc.api_secret
+            });
+            if (r && r.result === 'ok') { destroyed = true; break; }
+        } catch (destroyErr) {
+            console.error('Cloudinary destroy error (' + acc.label + '):', destroyErr && (destroyErr.message || destroyErr));
+        }
     }
+    res.json({ ok: true, destroyed: destroyed });
 });
 
 /* ============================================================
