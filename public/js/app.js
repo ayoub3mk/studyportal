@@ -5142,6 +5142,7 @@ var FOCUS = {
     secondsRemaining: 0,
     totalSeconds: 0,
     endTime: null,
+    completedGuard: false,
     isPaused: false,
     isMinimized: false,
     sessionType: 'focus',   /* focus أو break */
@@ -5331,6 +5332,7 @@ function showFocusRunning() {
 /* بدء المؤقت */
 function startFocusTimer() {
     if (FOCUS.timerInterval) clearInterval(FOCUS.timerInterval);
+    FOCUS.completedGuard = false;
     
     /* وقت دقيق: نحسب المتبقي من الطابع الزمني لا من العد التنازلي */
     if (!FOCUS.isPaused && !FOCUS.endTime) {
@@ -5409,6 +5411,10 @@ function pauseFocusSession() {
 
 /* انتهى الوقت */
 function onFocusComplete() {
+    /* منع تكرار النافذة المنبثقة */
+    if (FOCUS.completedGuard) return;
+    FOCUS.completedGuard = true;
+    
     /* احسب الوقت الفعلي */
     var actualMinutes = Math.round(FOCUS.totalSeconds / 60);
     
