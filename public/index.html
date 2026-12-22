@@ -57,7 +57,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/css/main.css?v=28">
+<link rel="stylesheet" href="/css/main.css?v=29">
 </head>
 
 
@@ -1456,7 +1456,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=28"></script>
+<script src="/js/app.js?v=29"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -2188,6 +2188,10 @@ tailwind.config = {
                 maxlength="2000"
                 autocomplete="off"
                 class="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+            <button type="button" id="aiMicBtn" onclick="toggleAIVoice()" title="إدخال صوتي"
+                class="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-purple-600 transition-colors">
+                <i class="fa-solid fa-microphone"></i>
+            </button>
             <button type="submit" 
                 id="aiSendBtn"
                 class="px-4 py-2.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-sm font-bold flex items-center gap-1.5 transition-all">

@@ -8799,6 +8799,46 @@ function renderAIMessages() {
     container.scrollTop = container.scrollHeight;
 }
 
+/* -- إدخال صوتي (Web Speech API) -- */
+var aiVoiceRec = null;
+var aiVoiceListening = false;
+function toggleAIVoice() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var btn = document.getElementById('aiMicBtn');
+    if (!SR) {
+        showToast('⚠️ الإدخال الصوتي غير مدعوم في هذا المتصفح');
+        return;
+    }
+    if (aiVoiceListening && aiVoiceRec) {
+        aiVoiceRec.stop();
+        return;
+    }
+    aiVoiceRec = new SR();
+    aiVoiceRec.lang = (appState.lang === 'fr') ? 'fr-FR' : (appState.lang === 'en' ? 'en-US' : 'ar-DZ');
+    aiVoiceRec.interimResults = false;
+    aiVoiceRec.maxAlternatives = 1;
+    aiVoiceRec.onstart = function() {
+        aiVoiceListening = true;
+        if (btn) btn.classList.add('text-red-600', 'animate-pulse');
+    };
+    aiVoiceRec.onresult = function(ev) {
+        var txt = '';
+        for (var i = ev.resultIndex; i < ev.results.length; i++) {
+            txt += ev.results[i][0].transcript;
+        }
+        var input = document.getElementById('aiInput');
+        if (input && txt) input.value = (input.value + ' ' + txt).trim();
+    };
+    aiVoiceRec.onerror = function() {
+        showToast('⚠️ خطأ في الإدخال الصوتي');
+    };
+    aiVoiceRec.onend = function() {
+        aiVoiceListening = false;
+        if (btn) btn.classList.remove('text-red-600', 'animate-pulse');
+    };
+    try { aiVoiceRec.start(); } catch (e) {}
+}
+
 /* -- إرسال سؤال جاهز -- */
 function sendAIPreset(text) {
     var input = document.getElementById('aiInput');
