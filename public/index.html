@@ -1063,6 +1063,25 @@ tailwind.config = {
             </div>
         </div>
         
+        <!-- المعدل السنوي -->
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-3 mb-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                    <p class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">المعدل السنوي (T1×1 + T2×2 + T3×2)</p>
+                    <p class="text-2xl font-black text-slate-900 dark:text-white" id="resAnnual">—</p>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400" id="resAnnualParts">—</p>
+            </div>
+        </div>
+        
+        <!-- فلتر الثلاثيات -->
+        <div class="mb-4 flex flex-wrap gap-2">
+            <button id="resFilterBtn_all" onclick="setResultsTermFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white">الكل</button>
+            <button id="resFilterBtn_1" onclick="setResultsTermFilter(1)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">الثلاثي 1</button>
+            <button id="resFilterBtn_2" onclick="setResultsTermFilter(2)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">الثلاثي 2</button>
+            <button id="resFilterBtn_3" onclick="setResultsTermFilter(3)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">الثلاثي 3</button>
+        </div>
+        
         <!-- أزرار -->
         <div class="mb-4 flex flex-wrap gap-2">
             <button onclick="openAddResultModal()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold flex items-center gap-1 shadow">
@@ -1494,7 +1513,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=37"></script>
+<script src="/js/app.js?v=38"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -2898,6 +2917,9 @@ tailwind.config = {
             </button>
             <button onclick="switchAdminTab('announcement')" data-admin-tab="announcement" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
                 <i class="fa-solid fa-bullhorn me-1"></i> إعلان عام
+            </button>
+            <button onclick="switchAdminTab('terms')" data-admin-tab="terms" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
+                <i class="fa-solid fa-calendar-week me-1"></i> الثلاثيات
             </button>
         </div>
 

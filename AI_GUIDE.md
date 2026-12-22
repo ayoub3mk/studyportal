@@ -2,7 +2,7 @@
 
 > اقرأ هذا الملف كاملاً قبل أي تعديل. يشرح المشروع، طريقة العمل، ما أُنجز،
 > ما لم يُنجز، والقواعد التي يجب اتباعها.
-> آخر تحديث: 21 ديسمبر 2026.
+> آخر تحديث: 22 ديسمبر 2026.
 
 ---
 
@@ -108,6 +108,7 @@
 | `user_badges` | `user_id, badge_id, unlocked_at` (قيد فريد `(user_id, badge_id)`) |
 | `messages` | `user_id, sender ('user'/'admin'), body, is_read, created_at` |
 | `app_settings` | مفاتيح عامة، حالياً `announcement` فقط |
+| `terms` | الثلاثيات: `id, term_number (UNIQUE), name, start_date, end_date, updated_at` (تُنشأ يدوياً) |
 
 ### شكل البيانات داخل `user_data`
 - `subjects`: مصفوفة مواد. كل مادة:
@@ -227,7 +228,7 @@
   الأيقونات، `css/main.css`، و5 ملفات JS) ويستخدم **cache-first** للملفات
   الساكنة و**network-first** للتنقل.
 - **قاعدة إلزامية:** عند أي تعديل على ملفات `public/` الساكنة ارفع
-  `CACHE_NAME` (حالياً `study-portal-v8`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
+  `CACHE_NAME` (حالياً `study-portal-v41`). بدون ذلك سيبقى المستخدم على النسخة القديمة.
 - بعد الرفع: Hard Refresh / إعادة تحميل الصفحة مرتين.
 
 ---
@@ -268,9 +269,11 @@
 | `2a0bef3` | **ثانياً/3-4 التمارين + الجدول:** مراجعة Drag & Drop/أسهم/بادج/Debounced؛ currentWeekLetter() ب parsing محلي؛ resetTimetable() clone؛ رفع SW إلى v8. |
 | (آخر commit) | **ثانياً/5 الواجبات:** purgeOldHomework (72h)، فرز (مكتمل/أولوية/موعد)، overdue highlighted، موعد ذكي افتراضي +3 أيام، formatDue ب parseLocalDate؛ رفع SW. |
 
-التقدم الحالي في `dev-plan.html`: **46 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 1/20).
+التقدم الحالي في `dev-plan.html`: **47 من 56** (أولاً 4/4، ثانياً 30/30، ثالثاً 1/2 مع تخطي بكجات، رابعاً 2/20).
 
 - **رابعاً/1 العطل المدرسية:** صفوف العطل في مودال الإعدادات (`addHolidayRow`/`collectHolidayRows`/`renderHolidayRows`)، حفظها في `extras.holidays` عبر `saveState()` (بدون تغيير السيرفر أو `db.js`، لا حاجة لجدول `school_holidays`)، وتجميد أسابيع A/B في `currentWeekLetter()`؛ مضمنة أيضاً في تصدير/استيراد الإعدادات.
+
+- **رابعاً/2 الثلاثيات:** جدول `terms` (يُنشأ يدوياً) + `getTerms`/`setTerms` في `db.js` + `GET /api/terms` + `POST /api/admin/terms` + فلتر نتائج (الكل/1/2/3) + معدل سنوي (T1×1 + T2×2 + T3×2، تجاهل الفارغ) + تبويب مدير «الثلاثيات». `CACHE_NAME = study-portal-v41`، `app.js?v=38`.
 
 ---
 
@@ -283,7 +286,7 @@
 
 **ثالثاً — إضافي (2):** 1 وحدة «بكجات» (Packs)، 2 تحسين تجربة المحمول وسرعة التحميل + RTL/LTR.
 
-**رابعاً — 20 مرحلة متقدمة (المتبقي 19):** 2 الثلاثيات (`terms` + فلتر + معدل سنوي) — 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) — 8 Background Sync — 9 تحسين AI (مكرر) — 10 المكافآت — 11 الاجتماعية (WebSocket) — 12 تحسينات سريعة (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
+**رابعاً — 20 مرحلة متقدمة (المتبقي 18):** 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) — 8 Background Sync — 9 تحسين AI (مكرر) — 10 المكافآت — 11 الاجتماعية (WebSocket) — 12 تحسينات سريعة (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
 
 **الترتيب المقترح في القائمة:** بعد الميزات الوظيفية (ثانياً/1-7، 10، 14، 15، 23-24)
 ثم ثالثاً، ثم المراحل: 1 → 2 → 3 → 5 → 4 → 12 → 9 → 10 → 6 → 7 → 8 → 14 → 19 → 16 → 17 → 15 → 18 → 13 → 11 → 20.

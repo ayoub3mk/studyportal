@@ -787,6 +787,44 @@ async function setSubjectCoefficient(userId, subjectId, coefficient) {
         DO UPDATE SET coefficient = $3
     `, [userId, subjectId, coefficient]);
 }
+
+/* ============================================================
+   نظام الثلاثيات (Terms)
+   ============================================================ */
+
+/* جلب كل الثلاثيات (مرتبة حسب term_number) */
+async function getTerms() {
+    try {
+        var result = await pool.query(
+            'SELECT * FROM terms ORDER BY term_number ASC'
+        );
+        return result.rows;
+    } catch (e) {
+        return [];
+    }
+}
+
+/* حفظ/تحديث الثلاثيات */
+async function setTerms(terms) {
+    var list = terms || [];
+    for (var i = 0; i < list.length; i++) {
+        var t = list[i] || {};
+        var num = parseInt(t.term_number, 10);
+        if (!num) continue;
+        await pool.query(`
+            INSERT INTO terms (term_number, name, start_date, end_date, updated_at)
+            VALUES ($1, $2, $3, $4, NOW())
+            ON CONFLICT (term_number) DO UPDATE
+            SET name = $2, start_date = $3, end_date = $4, updated_at = NOW()
+        `, [
+            num,
+            (t.name || '').trim() || ('الثلاثي ' + num),
+            t.start_date || null,
+            t.end_date || null
+        ]);
+    }
+    return true;
+}
 /* ============================================================
    نظام لوحة ولي الأمر
    ============================================================ */
@@ -1538,6 +1576,8 @@ module.exports = {
     deleteExamResult: deleteExamResult,
     getSubjectCoefficients: getSubjectCoefficients,
     setSubjectCoefficient: setSubjectCoefficient,
+    getTerms: getTerms,
+    setTerms: setTerms,
     /* لوحة ولي الأمر */
     createParent: createParent,
     findParentByEmail: findParentByEmail,

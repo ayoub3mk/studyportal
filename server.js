@@ -1469,6 +1469,39 @@ app.post('/api/results/coefficient', userAuthRequired, async function(req, res) 
         res.status(500).json({ error: 'server_error' });
     }
 });
+
+/* جلب الثلاثيات (للمستخدم) */
+app.get('/api/terms', userAuthRequired, async function(req, res) {
+    try {
+        var terms = await db.getTerms();
+        res.json({ ok: true, terms: terms });
+    } catch (err) {
+        console.error('Get terms error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* حفظ الثلاثيات (للمدير) */
+app.post('/api/admin/terms', adminRequired, async function(req, res) {
+    try {
+        var terms = (req.body && req.body.terms) || [];
+        /* تحقق من صحة التواريخ */
+        for (var i = 0; i < terms.length; i++) {
+            var t = terms[i] || {};
+            if (t.start_date && t.end_date && String(t.start_date) > String(t.end_date)) {
+                return res.status(400).json({ error: 'invalid_dates', message: 'تاريخ البداية بعد النهاية في الثلاثي ' + (t.term_number || (i + 1)) });
+            }
+        }
+        await db.setTerms(terms);
+        res.json({ ok: true, message: 'تم حفظ الثلاثيات' });
+    } catch (err) {
+        console.error('Set terms error:', err);
+        if (err && /terms/i.test(err.message || '') && /does not exist/i.test(err.message || '')) {
+            return res.status(400).json({ error: 'table_missing', message: 'جدول terms غير موجود. أنشئه في Supabase أولاً.' });
+        }
+        res.status(500).json({ error: 'server_error' });
+    }
+});
 /* ============================================================
    نظام لوحة ولي الأمر
    ============================================================ */

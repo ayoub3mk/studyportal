@@ -4461,6 +4461,7 @@ var _originalEnterUserApp = enterUserApp;
 enterUserApp = function() {
     _originalEnterUserApp();
     loadTutoring();
+    loadTerms();
 };
 /* ============================================================
    الجزء 33: نظام تسجيل النتائج
@@ -4468,6 +4469,8 @@ enterUserApp = function() {
 
 var CURRENT_RESULTS = [];
 var CURRENT_COEFFICIENTS = {};
+var CURRENT_TERMS = [];
+var CURRENT_RESULTS_TERM = 'all';
 var editingResultId = null;
 
 /* تحميل النتائج من السيرفر */
@@ -4536,10 +4539,83 @@ function calculateSubjectAverages(results) {
     return bySubject;
 }
 
+/* جلب الثلاثي المطابق لتاريخ */
+function getTermForDate(dateStr) {
+    if (!dateStr) return null;
+    var d = String(dateStr).slice(0, 10);
+    for (var i = 0; i < CURRENT_TERMS.length; i++) {
+        var t = CURRENT_TERMS[i];
+        var s = t.start_date ? String(t.start_date).slice(0, 10) : null;
+        var e = t.end_date ? String(t.end_date).slice(0, 10) : null;
+        if (s && e && d >= s && d <= e) return parseInt(t.term_number, 10);
+    }
+    return null;
+}
+
+/* نتائج مفلترة حسب الثلاثي المختار */
+function getFilteredResults() {
+    if (CURRENT_RESULTS_TERM === 'all') return CURRENT_RESULTS;
+    var tn = parseInt(CURRENT_RESULTS_TERM, 10);
+    return CURRENT_RESULTS.filter(function(r) {
+        return getTermForDate(r.exam_date) === tn;
+    });
+}
+
+/* حساب المعدل السنوي (T1×1 + T2×2 + T3×2) مع تجاهل الثلاثيات الفارغة */
+function calculateAnnualAverage() {
+    var weights = { 1: 1, 2: 2, 3: 2 };
+    var total = 0;
+    var wsum = 0;
+    var parts = [];
+    [1, 2, 3].forEach(function(tn) {
+        var tr = CURRENT_RESULTS.filter(function(r) { return getTermForDate(r.exam_date) === tn; });
+        var avg = calculateWeightedAverage(tr);
+        if (avg === null) return;
+        var w = weights[tn];
+        total += avg * w;
+        wsum += w;
+        parts.push('T' + tn + ': ' + avg.toFixed(2));
+    });
+    if (wsum === 0) return { annual: null, parts: parts };
+    return { annual: total / wsum, parts: parts };
+}
+
+/* تحميل Threeيات */
+function loadTerms() {
+    fetch('/api/terms', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (!data || !data.ok) return;
+        CURRENT_TERMS = data.terms || [];
+        renderResults();
+    })
+    .catch(function(err) { console.error('Load terms error:', err); });
+}
+
+/* تعيين فلتر الثلاثي */
+function setResultsTermFilter(v) {
+    CURRENT_RESULTS_TERM = v;
+    updateResultsTermFilterButtons();
+    renderResults();
+}
+
+function updateResultsTermFilterButtons() {
+    ['all','1','2','3'].forEach(function(v) {
+        var btn = document.getElementById('resFilterBtn_' + v);
+        if (!btn) return;
+        var active = String(CURRENT_RESULTS_TERM) === String(v);
+        btn.className = active
+            ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white'
+            : 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200';
+    });
+}
+
 /* عرض النتائج */
 function renderResults() {
+    var filtered = getFilteredResults();
+    
     /* المعدل العام */
-    var avg = calculateWeightedAverage(CURRENT_RESULTS);
+    var avg = calculateWeightedAverage(filtered);
     var avgEl = document.getElementById('resAverage');
     if (avgEl) {
         if (avg === null) {
@@ -4555,10 +4631,26 @@ function renderResults() {
     
     /* عدد الامتحانات */
     var countEl = document.getElementById('resCount');
-    if (countEl) countEl.textContent = CURRENT_RESULTS.length;
+    if (countEl) countEl.textContent = filtered.length;
+    
+    /* المعدل السنوي */
+    var ann = calculateAnnualAverage();
+    var annEl = document.getElementById('resAnnual');
+    if (annEl) {
+        if (ann.annual === null) {
+            annEl.textContent = '—';
+        } else {
+            annEl.textContent = ann.annual.toFixed(2);
+            if (ann.annual >= 14) annEl.className = 'text-2xl font-black text-emerald-600 dark:text-emerald-400';
+            else if (ann.annual >= 10) annEl.className = 'text-2xl font-black text-amber-600 dark:text-amber-400';
+            else annEl.className = 'text-2xl font-black text-red-600 dark:text-red-400';
+        }
+    }
+    var partsEl = document.getElementById('resAnnualParts');
+    if (partsEl) partsEl.textContent = ann.parts.length ? ann.parts.join('  •  ') : 'حدد تواريخ الثلاثيات من لوحة المدير';
     
     /* الأفضل والأضعف */
-    var subjectAvgs = calculateSubjectAverages(CURRENT_RESULTS);
+    var subjectAvgs = calculateSubjectAverages(filtered);
     var subjectsArr = Object.keys(subjectAvgs).map(function(sid) {
         return {
             id: sid,
@@ -4593,6 +4685,8 @@ function renderResults() {
     
     /* قائمة النتائج */
     renderResultsList();
+    
+    updateResultsTermFilterButtons();
 }
 
 /* عرض معدلات المواد */
@@ -4639,12 +4733,13 @@ function renderResultsList() {
     if (!c) return;
     c.innerHTML = '';
     
-    if (CURRENT_RESULTS.length === 0) {
+    var filtered = getFilteredResults();
+    if (filtered.length === 0) {
         c.innerHTML = '<p class="text-xs text-slate-400 text-center py-6">لا توجد نتائج مسجلة بعد. انقر "إضافة نتيجة" للبدء.</p>';
         return;
     }
     
-    CURRENT_RESULTS.forEach(function(r) {
+    filtered.forEach(function(r) {
         var normalized = (parseFloat(r.score) / parseFloat(r.max_score)) * 20;
         var scoreColor = normalized >= 14 ? 'text-emerald-600 dark:text-emerald-400' 
                        : normalized >= 10 ? 'text-amber-600 dark:text-amber-400' 
@@ -7030,6 +7125,7 @@ function switchAdminTab(tab) {
     else if (tab === 'users') renderAdminUsersTab(box);
     else if (tab === 'messages') renderAdminMessagesTab(box);
     else if (tab === 'announcement') renderAdminAnnouncementTab(box);
+    else if (tab === 'terms') renderAdminTermsTab(box);
 }
 
 /* ---------- تبويب: نظرة عامة ---------- */
@@ -7308,6 +7404,89 @@ function renderAdminAnnouncementTab(box) {
             `;
         })
         .catch(function(err) { console.error(err); });
+}
+
+/* ---------- تبويب: الثلاثيات ---------- */
+function renderAdminTermsTab(box) {
+    box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm"><i class="fa-solid fa-spinner fa-spin me-2"></i> جارٍ التحميل...</p>';
+    
+    fetch('/api/terms', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+            var terms = (d && d.terms) || [];
+            var byNum = {};
+            terms.forEach(function(t) { byNum[t.term_number] = t; });
+            
+            var html = '<form onsubmit="submitTerms(event)">';
+            html += '<p class="text-xs text-slate-500 dark:text-slate-400 mb-3"><i class="fa-solid fa-info-circle me-1"></i> حدد تواريخ بداية ونهاية كل ثلاثي. تُستخدم لربط النتائج بالثلاثي تلقائياً حسب تاريخ الامتحان.</p>';
+            for (var n = 1; n <= 3; n++) {
+                var t = byNum[n] || {};
+                var sVal = t.start_date ? String(t.start_date).slice(0, 10) : '';
+                var eVal = t.end_date ? String(t.end_date).slice(0, 10) : '';
+                var nameVal = t.name ? String(t.name) : ('الثلاثي ' + n);
+                html += '<div class="mb-3 p-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/40">';
+                html += '<p class="font-bold text-sm text-slate-900 dark:text-white mb-2">الثلاثي ' + n + '</p>';
+                html += '<label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الاسم</label>';
+                html += '<input id="termName' + n + '" type="text" value="' + escapeHtml(nameVal) + '" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm mb-2">';
+                html += '<div class="grid grid-cols-2 gap-2">';
+                html += '<div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">البداية</label>';
+                html += '<input id="termStart' + n + '" type="date" value="' + sVal + '" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>';
+                html += '<div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">النهاية</label>';
+                html += '<input id="termEnd' + n + '" type="date" value="' + eVal + '" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>';
+                html += '</div></div>';
+            }
+            html += '<p id="termsError" class="text-xs font-semibold text-red-500 mt-2 hidden"></p>';
+            html += '<div class="flex gap-2 justify-end pt-3 mt-3 border-t border-slate-200 dark:border-slate-700">';
+            html += '<button type="submit" id="termsBtn" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"><i class="fa-solid fa-floppy-disk me-1"></i> حفظ</button>';
+            html += '</div></form>';
+            box.innerHTML = html;
+        })
+        .catch(function(err) { console.error(err); box.innerHTML = '<p class="text-xs text-red-500 text-center py-4">خطأ في التحميل</p>'; });
+}
+
+function submitTerms(e) {
+    e.preventDefault();
+    var err = document.getElementById('termsError');
+    err.classList.add('hidden');
+    var terms = [];
+    for (var n = 1; n <= 3; n++) {
+        var name = (document.getElementById('termName' + n).value || '').trim();
+        if (!name) name = 'الثلاثي ' + n;
+        var s = document.getElementById('termStart' + n).value;
+        var en = document.getElementById('termEnd' + n).value;
+        if (s && en && s > en) {
+            err.textContent = 'تاريخ البداية بعد النهاية في الثلاثي ' + n;
+            err.classList.remove('hidden');
+            return;
+        }
+        terms.push({ term_number: n, name: name, start_date: s || null, end_date: en || null });
+    }
+    var btn = document.getElementById('termsBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    fetch('/api/admin/terms', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ terms: terms })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> حفظ';
+        if (!d || !d.ok) {
+            err.textContent = (d && d.message) || 'خطأ';
+            err.classList.remove('hidden');
+            return;
+        }
+        if (typeof showToast === 'function') showToast('✓ تم حفظ الثلاثيات');
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-floppy-disk me-1"></i> حفظ';
+        err.textContent = 'خطأ في الاتصال';
+        err.classList.remove('hidden');
+    });
 }
 
 /* ---------- إجراءات ---------- */
