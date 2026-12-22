@@ -293,7 +293,7 @@ function loadUserData() {
         appState.tutorial = (u.extras && u.extras.tutorial) || null;
         appState.notifications = (u.extras && u.extras.notifications) || null;
         appState.exams = (u.extras && u.extras.exams) || [];
-        appState.theme = (u.extras && u.extras.theme) || 'orange';
+        appState.theme = (u.extras && u.extras.theme) || 'navy';
         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
@@ -1987,6 +1987,9 @@ function switchTab(tab) {
         if (el) el.classList.toggle('hidden', x !== tab);
     });
     document.querySelectorAll('.tab-btn').forEach(function(b){
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    document.querySelectorAll('.wael-nav-btn[data-tab]').forEach(function(b){
         b.classList.toggle('active', b.dataset.tab === tab);
     });
     if (tab === 'timetable') renderTimetable();
@@ -10848,7 +10851,7 @@ function closeThemeModal() {
 }
 
 function setTheme(theme) {
-    appState.theme = theme || 'orange';
+    appState.theme = theme || 'navy';
     applyThemeColor();
     updateThemeModalUI();
     saveState();
@@ -10858,8 +10861,8 @@ function setTheme(theme) {
 }
 
 function applyThemeColor() {
-    var theme = appState.theme || 'orange';
-    if (theme === 'orange') {
+    var theme = appState.theme || 'navy';
+    if (theme === 'navy' || theme === 'orange') {
         document.documentElement.removeAttribute('data-theme');
     } else {
         document.documentElement.setAttribute('data-theme', theme);
@@ -10867,7 +10870,7 @@ function applyThemeColor() {
 }
 
 function updateThemeModalUI() {
-    var current = appState.theme || 'orange';
+    var current = appState.theme || 'navy';
     document.querySelectorAll('.theme-option').forEach(function(btn) {
         var t = btn.getAttribute('data-theme');
         var isActive = t === current;

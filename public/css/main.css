@@ -186,8 +186,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     position: relative;
     transition: all .2s;
 }
-.tab-btn.active { color: #ea580c; }
-.dark .tab-btn.active { color: #fb923c; }
+.tab-btn.active { color: var(--brand-600); }
+.dark .tab-btn.active { color: var(--brand-300); }
 .tab-btn.active::after {
     content: '';
     position: absolute;
@@ -220,7 +220,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 .dark .week-toggle button { color: #cbd5e1; }
 .week-toggle button.active {
-    background: #ea580c;
+    background: var(--brand-600);
     color: #fff;
 }
 
@@ -1002,6 +1002,26 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 /* ============================================================
+   حاسبة علمية داخلية
+   ============================================================ */
+.calc-btn {
+    padding: 10px 4px;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #e2e8f0;
+    transition: background 0.12s, transform 0.08s;
+    border: 1px solid #334155;
+}
+.calc-btn:active { transform: scale(0.94); }
+.calc-btn.num { background: #334155; color: #fff; }
+.calc-btn.op { background: #f59e0b; color: #fff; border-color: #d97706; }
+.calc-btn.fn { background: #475569; color: #e2e8f0; font-size: 10px; }
+.calc-btn.mem { background: #0f172a; color: #94a3b8; font-size: 10px; }
+.calc-btn.del { background: #dc2626; color: #fff; border-color: #b91c1c; }
+.calc-btn.eq { background: #10b981; color: #fff; border-color: #059669; }
+.calc-btn:hover { filter: brightness(1.15); }
+
+/* ============================================================
    حقول الورقة الإضافية (حل / أستاذ / تمارين)
    ============================================================ */
 
@@ -1478,16 +1498,16 @@ input[type="time"]::-webkit-calendar-picker-indicator {
    🎨 المظهرات (Themes) — 6 ألوان
    ============================================================ */
 :root {
-    --brand-50:  #fff7ed;
-    --brand-100: #ffedd5;
-    --brand-200: #fed7aa;
-    --brand-300: #fdba74;
-    --brand-400: #fb923c;
-    --brand-500: #f97316;
-    --brand-600: #ea580c;
-    --brand-700: #c2410c;
-    --brand-800: #9a3412;
-    --brand-900: #7c2d12;
+    --brand-50:  #f4f6fb;
+    --brand-100: #e6ebf5;
+    --brand-200: #c8d3e8;
+    --brand-300: #9cadcf;
+    --brand-400: #6a80b0;
+    --brand-500: #3c5590;
+    --brand-600: #1b2f5e;
+    --brand-700: #142347;
+    --brand-800: #0f1b38;
+    --brand-900: #0a1328;
 }
 
 html[data-theme="blue"] {
@@ -1836,7 +1856,7 @@ html[data-theme="gray"] {
     .badge-name { font-size: 10px; }
     .badge-desc { font-size: 8px; }
 }
-.theme-orange { background: linear-gradient(135deg, #f97316, #ea580c); }
+.theme-orange { background: linear-gradient(135deg, #1b2f5e, #16264d); }
 .theme-blue   { background: linear-gradient(135deg, #3b82f6, #2563eb); }
 .theme-green  { background: linear-gradient(135deg, #10b981, #059669); }
 .theme-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }

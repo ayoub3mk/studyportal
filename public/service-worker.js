@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v33';
+var CACHE_NAME = 'study-portal-v34';
 var urlsToCache = [
     '/',
     '/devplan.html',
@@ -6,6 +6,7 @@ var urlsToCache = [
     '/icon-192.png',
     '/icon-512.png',
     '/css/main.css',
+    '/css/wael.css',
     '/js/i18n.js',
     '/js/defaults.js',
     '/js/state.js',

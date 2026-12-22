@@ -33,9 +33,9 @@ tailwind.config = {
         extend: {
             colors: {
                 brand: {
-                    50: '#fff7ed', 100: '#ffedd5', 200: '#fed7aa',
-                    300: '#fdba74', 400: '#fb923c', 500: '#f97316',
-                    600: '#ea580c', 700: '#c2410c'
+                    50: '#f4f6fb', 100: '#e6ebf5', 200: '#c8d3e8',
+                    300: '#9cadcf', 400: '#6a80b0', 500: '#3c5590',
+                    600: '#1b2f5e', 700: '#142347'
                 }
             },
             fontFamily: { sans: ['Inter', 'Cairo', 'sans-serif'] }
@@ -49,7 +49,7 @@ tailwind.config = {
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 <!-- PWA -->
 <link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#f97316">
+<meta name="theme-color" content="#16264d">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -57,7 +57,8 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="/css/main.css?v=30">
+<link rel="stylesheet" href="/css/main.css?v=31">
+<link rel="stylesheet" href="/css/wael.css?v=1">
 </head>
 
 
@@ -83,7 +84,7 @@ tailwind.config = {
 <!-- ============================================================
      الشاشة 1: تسجيل دخول الحساب الرئيسي
      ============================================================ -->
-<div id="accountScreen" class="fixed inset-0 z-[100] overflow-y-auto" style="background: linear-gradient(135deg, #f97316 0%, #f59e0b 50%, #ea580c 100%);">
+<div id="accountScreen" class="fixed inset-0 z-[100] overflow-y-auto" style="background: linear-gradient(135deg, #16264d 0%, #24407a 50%, #0f6b7d 100%);">
     
     <div class="absolute inset-0 overflow-hidden pointer-events-none">
         <div class="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-white/10 blur-3xl"></div>
@@ -142,7 +143,7 @@ tailwind.config = {
                         
                         <p id="accLoginError" class="text-xs font-bold text-red-500 text-center hidden"></p>
                         
-                        <button type="submit" id="accLoginBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-500 to-amber-500 hover:from-brand-600 hover:to-amber-600 text-white text-sm font-black shadow-lg transition-all">
+                        <button type="submit" id="accLoginBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-500 to-teal-500 hover:from-brand-700 hover:to-teal-700 text-white text-sm font-black shadow-lg transition-all">
                             <i class="fa-solid fa-right-to-bracket me-2"></i> دخول
                         </button>
                     </form>
@@ -180,7 +181,7 @@ tailwind.config = {
                         
                         <p id="accRegisterError" class="text-xs font-bold text-red-500 text-center hidden"></p>
                         
-                        <button type="submit" id="accRegisterBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-500 to-amber-500 hover:from-brand-600 hover:to-amber-600 text-white text-sm font-black shadow-lg transition-all">
+                        <button type="submit" id="accRegisterBtn" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-500 to-teal-500 hover:from-brand-700 hover:to-teal-700 text-white text-sm font-black shadow-lg transition-all">
                             <i class="fa-solid fa-user-plus me-2"></i> إنشاء الحساب
                         </button>
                     </form>
@@ -211,7 +212,7 @@ tailwind.config = {
     <header class="sticky top-0 z-10 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 text-white flex items-center justify-center shadow-md">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center shadow-md">
                     <i class="fa-solid fa-graduation-cap text-lg"></i>
                 </div>
                 <div>
@@ -343,12 +344,42 @@ tailwind.config = {
      ============================================================ -->
 <div id="app" class="min-h-screen flex flex-col hidden">
 
+    <!-- الشريط الجانبي (سطح المكتب) -->
+    <aside id="waelSidebar" aria-label="التنقل الرئيسي">
+        <div class="wael-logo">
+            <div class="wael-logo-badge"><i class="fa-solid fa-graduation-cap"></i></div>
+            <div class="wael-logo-name">Study Portal</div>
+        </div>
+        <nav class="wael-nav">
+            <button class="wael-nav-btn active" data-tab="checklist" onclick="switchTab('checklist')"><i class="fa-solid fa-house"></i><span>الرئيسية</span></button>
+            <button class="wael-nav-btn" data-tab="timetable" onclick="switchTab('timetable')"><i class="fa-solid fa-table-cells"></i><span>جدول الأوقات</span></button>
+            <button class="wael-nav-btn" data-tab="homework" onclick="switchTab('homework')"><i class="fa-solid fa-book-bookmark"></i><span>الواجبات</span></button>
+            <button class="wael-nav-btn" data-tab="stats" onclick="switchTab('stats')"><i class="fa-solid fa-chart-line"></i><span>الإحصائيات</span></button>
+            <button class="wael-nav-btn" data-tab="tutoring" onclick="switchTab('tutoring')"><i class="fa-solid fa-chalkboard-user"></i><span>دروس خصوصية</span></button>
+            <button class="wael-nav-btn" data-tab="progress" onclick="switchTab('progress')"><i class="fa-solid fa-trophy"></i><span>التقدم</span></button>
+            <button class="wael-nav-btn" data-tab="results" onclick="switchTab('results')"><i class="fa-solid fa-graduation-cap"></i><span>النتائج</span></button>
+            <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
+            <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
+            <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
+            <button class="wael-nav-btn" data-tab="exams" onclick="switchTab('exams')"><i class="fa-solid fa-calendar-days"></i><span>الامتحانات</span></button>
+            <button class="wael-nav-btn" data-tab="calculator" onclick="switchTab('calculator')"><i class="fa-solid fa-calculator"></i><span>الآلة الحاسبة</span></button>
+        </nav>
+        <div class="wael-nav-sep"></div>
+        <nav class="wael-nav">
+            <button class="wael-nav-btn" onclick="openBadgesModal()"><i class="fa-solid fa-medal"></i><span>الشارات</span></button>
+            <button class="wael-nav-btn" onclick="openFocusModal()"><i class="fa-solid fa-hourglass-half"></i><span>جلسة تركيز</span></button>
+            <button class="wael-nav-btn" onclick="openSettingsModal()"><i class="fa-solid fa-gear"></i><span>الإعدادات</span></button>
+            <button class="wael-nav-btn" onclick="toggleDarkMode()"><i class="fa-solid fa-moon"></i><span>الوضع الليلي</span></button>
+            <button class="wael-nav-btn" onclick="confirmLogout()"><i class="fa-solid fa-right-from-bracket"></i><span>خروج</span></button>
+        </nav>
+    </aside>
+
     <!-- هيدر التطبيق -->
     <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
             
             <button onclick="backToUsers()" class="flex items-center gap-2 group text-start">
-                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 text-white flex items-center justify-center shadow-md">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center shadow-md">
                     <i class="fa-solid fa-graduation-cap text-base"></i>
                 </div>
                 <div class="hidden sm:block">
@@ -526,7 +557,7 @@ tailwind.config = {
     <main class="max-w-7xl w-full mx-auto p-3 sm:p-4">
 
         <!-- المساعد الذكي -->
-        <div id="smartAssistant" class="rounded-2xl p-4 mb-4 text-white shadow-xl relative overflow-hidden" style="background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #d946ef 100%);">
+        <div id="smartAssistant" class="rounded-2xl p-4 mb-4 text-white shadow-xl relative overflow-hidden" style="background: linear-gradient(120deg, #0c3b55 0%, #14395f 45%, #16264d 100%);">
     <div class="relative z-10">
         
         <!-- الصف الأول: الأيقونة + الترحيب + الساعة -->
@@ -585,7 +616,7 @@ tailwind.config = {
 </div>
 
         <!-- بانر المستخدم -->
-        <div class="rounded-2xl p-4 text-white shadow-xl mb-4 relative overflow-hidden" style="background: linear-gradient(135deg, #ea580c 0%, #d97706 50%, #f97316 100%);">
+        <div class="rounded-2xl p-4 text-white shadow-xl mb-4 relative overflow-hidden" style="background: linear-gradient(120deg, #14395f 0%, #16264d 60%, #0f6b7d 100%);">
             <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
                     <div class="relative">
@@ -637,7 +668,7 @@ tailwind.config = {
         </div>
 
         <!-- التبويبات -->
-        <div class="flex flex-wrap items-center gap-1 mb-4 border-b border-slate-200 dark:border-slate-700 pb-2 overflow-x-auto">
+        <div id="tabsBar" class="flex flex-wrap items-center gap-1 mb-4 border-b border-slate-200 dark:border-slate-700 pb-2 overflow-x-auto">
             <button onclick="switchTab('checklist')" data-tab="checklist" class="tab-btn active px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
                 <i class="fa-solid fa-list-check me-1"></i> <span data-i18n="tabChecklist">قائمة المراجعة</span>
             </button>
@@ -942,7 +973,7 @@ tailwind.config = {
                     <span class="text-brand-600 dark:text-brand-400"><span id="goalCurrent">0</span> / <span id="goalTarget">0</span></span>
                 </div>
                 <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-3 overflow-hidden">
-                    <div id="goalProgressBar" class="h-3 rounded-full transition-all duration-500 bg-gradient-to-r from-brand-500 to-amber-500" style="width: 0%"></div>
+                    <div id="goalProgressBar" class="h-3 rounded-full transition-all duration-500 bg-gradient-to-r from-brand-500 to-teal-500" style="width: 0%"></div>
                 </div>
             </div>
             
@@ -1456,7 +1487,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=30"></script>
+<script src="/js/app.js?v=31"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -1924,9 +1955,9 @@ tailwind.config = {
         <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">اختر اللون الذي يناسبك</p>
         
         <div class="grid grid-cols-3 gap-3 mb-4">
-            <button onclick="setTheme('orange')" data-theme="orange" class="theme-option flex flex-col items-center gap-2 p-3 rounded-xl border-2 border-transparent hover:border-slate-300 dark:hover:border-slate-600 transition-all">
+            <button onclick="setTheme('navy')" data-theme="navy" class="theme-option flex flex-col items-center gap-2 p-3 rounded-xl border-2 border-transparent hover:border-slate-300 dark:hover:border-slate-600 transition-all">
                 <div class="theme-btn theme-orange"></div>
-                <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">برتقالي</span>
+                <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">كحلي</span>
             </button>
             <button onclick="setTheme('blue')" data-theme="blue" class="theme-option flex flex-col items-center gap-2 p-3 rounded-xl border-2 border-transparent hover:border-slate-300 dark:hover:border-slate-600 transition-all">
                 <div class="theme-btn theme-blue"></div>
@@ -2596,7 +2627,7 @@ tailwind.config = {
         <!-- شريط العنوان -->
         <div class="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
             <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 text-white flex items-center justify-center shadow">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center shadow">
                     <i class="fa-solid fa-hourglass-half"></i>
                 </div>
                 <div>
@@ -2658,7 +2689,7 @@ tailwind.config = {
                 </div>
 
                 <!-- زر البدء -->
-                <button onclick="startFocusSession()" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-600 to-amber-500 hover:from-brand-700 hover:to-amber-600 text-white text-base font-black shadow-lg transition-all">
+                <button onclick="startFocusSession()" class="w-full py-4 rounded-xl bg-gradient-to-r from-brand-600 to-teal-500 hover:from-brand-800 hover:to-teal-700 text-white text-base font-black shadow-lg transition-all">
                     <i class="fa-solid fa-play me-2"></i> ابدأ الجلسة
                 </button>
                 
@@ -2703,7 +2734,7 @@ tailwind.config = {
      ============================================================ -->
 <div id="focusFloat" class="fixed z-[150] bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-3 hidden" style="cursor: move; top: 100px; right: 20px; min-width: 220px;">
     <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-amber-500 text-white flex items-center justify-center flex-shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center flex-shrink-0">
             <i class="fa-solid fa-hourglass-half"></i>
         </div>
         <div class="flex-1 min-w-0">
