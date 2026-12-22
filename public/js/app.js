@@ -294,6 +294,7 @@ function loadUserData() {
         appState.notifications = (u.extras && u.extras.notifications) || null;
         appState.exams = (u.extras && u.extras.exams) || [];
         appState.theme = (u.extras && u.extras.theme) || 'orange';
+        appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
@@ -2467,7 +2468,8 @@ function saveState() {
             tutorial: appState.tutorial || null,
             notifications: appState.notifications || null,
             exams: appState.exams || [],
-            theme: appState.theme || 'orange'
+            theme: appState.theme || 'orange',
+            tutoringAttendance: appState.tutoringAttendance || {}
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -3894,6 +3896,31 @@ function loadTutoring() {
     .catch(function(err) { console.error(err); });
 }
 
+/* ============================================================
+   حضور الدروس الخصوصية
+   ============================================================ */
+function getTutoringAttendance(sessionId, dateStr) {
+    var todayStr = toDateString(new Date());
+    var key = String(sessionId) + '|' + dateStr;
+    var map = appState.tutoringAttendance || {};
+    if (map[key]) return map[key];
+    /* الحضور الأوتوماتيكي: أي حصة اليوم أو في الماضي = حضر */
+    return dateStr <= todayStr ? 'present' : 'upcoming';
+}
+
+function setTutoringAttendance(sessionId, dateStr, status) {
+    if (!appState.tutoringAttendance) appState.tutoringAttendance = {};
+    appState.tutoringAttendance[String(sessionId) + '|' + dateStr] = status;
+    saveState();
+    renderTutoringList();
+    renderTutoringDetail();
+}
+
+function toggleTutoringAttendance(sessionId, dateStr) {
+    var cur = getTutoringAttendance(sessionId, dateStr);
+    setTutoringAttendance(sessionId, dateStr, cur === 'present' ? 'absent' : 'present');
+}
+
 /* عرض قائمة التدارك */
 function renderTutoringList() {
     var c = document.getElementById('tutoringList');
@@ -3915,6 +3942,10 @@ function renderTutoringList() {
         var nm = subj ? displayName(subj) : '—';
         var dates = computeTutoringDates(s);
         var count = dates.length;
+        var presentCount = 0;
+        dates.forEach(function(d) {
+            if (getTutoringAttendance(s.id, toDateString(d)) === 'present') presentCount++;
+        });
         
         var card = document.createElement('div');
         card.className = 'border border-slate-200 dark:border-slate-700 rounded-xl p-3 bg-white dark:bg-slate-800 hover:shadow-md transition-shadow';
@@ -3926,6 +3957,7 @@ function renderTutoringList() {
         html += '<div class="flex flex-wrap items-center gap-1.5 mt-1">';
         html += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">' + escapeHtml(nm) + '</span>';
         html += '<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">' + count + ' حصة</span>';
+        html += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">حضر ' + presentCount + '/' + count + '</span>';
         html += '<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">' + (s.schedule_type === 'weekly' ? 'أسبوعي' : 'كل ' + s.interval_days + ' أيام') + '</span>';
         html += '</div>';
         html += '<p class="text-[10px] text-slate-400 mt-1">' + s.start_date + ' → ' + s.end_date + '</p>';
@@ -4188,8 +4220,16 @@ function renderTutoringDetail() {
             html += '<div class="flex items-center gap-2">';
             html += '<i class="fa-solid fa-calendar-day text-brand-500 text-xs"></i>';
             html += '<span class="font-bold text-xs text-slate-900 dark:text-white">' + formatDateAr(d) + '</span>';
+            var att = getTutoringAttendance(s.id, dateStr);
+            var attLabel = att === 'present' ? 'حضر' : (att === 'absent' ? 'غائب' : 'قادم');
+            var attClass = att === 'present'
+                ? 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                : (att === 'absent' ? 'bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300' : 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400');
             html += '</div>';
+            html += '<div class="flex items-center gap-1.5">';
+            html += '<button onclick="toggleTutoringAttendance(\'' + s.id + '\', \'' + dateStr + '\')" title="تعديل الحضور" class="text-[10px] font-bold px-2 py-0.5 rounded-md ' + attClass + '">' + attLabel + '</button>';
             html += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-brand-100 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300">' + dayItems.length + ' تمرين</span>';
+            html += '</div>';
             html += '</div>';
             html += '<div class="p-2 space-y-1">';
             

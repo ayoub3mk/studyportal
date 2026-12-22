@@ -18,7 +18,8 @@ var appState = {
     },
     tutorial: null,         /* حالة الإرشادات */
     notifications: null,    /* إعدادات الإشعارات */
-    exams: []               /* الامتحانات المخصصة */
+    exams: [],              /* الامتحانات المخصصة */
+    tutoringAttendance: {}  /* حضور الدروس الخصوصية: sessionId|date => present/absent */
 };
 
 var AUTH_TOKEN = null;
