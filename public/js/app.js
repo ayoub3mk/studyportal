@@ -5306,10 +5306,34 @@ function startFocusSession() {
     .catch(function() { alert('خطأ في الاتصال'); });
 }
 
+/* مؤقت aflipclock (iframe) */
+function ensureFocusFlipFrame() {
+    var frame = document.getElementById('focusFlipFrame');
+    if (!frame) return;
+    if (!frame.getAttribute('srcdoc')) {
+        var doc = '<!doctype html><html lang="ar"><head><meta charset="utf-8"><style>'
+            + 'html,body{margin:0;height:100%;background:transparent;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;}'
+            + '.clock{display:flex;gap:12px;direction:ltr;}'
+            + '.card{position:relative;background:#111827;color:#fff;font-size:64px;font-weight:900;line-height:1;padding:18px 22px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);min-width:94px;text-align:center;font-variant-numeric:tabular-nums;overflow:hidden;perspective:400px;}'
+            + '.card::before{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:rgba(0,0,0,.5);}'
+            + '.flip{animation:flip .35s ease;}'
+            + '@keyframes flip{0%{transform:rotateX(0deg);}50%{transform:rotateX(90deg);}100%{transform:rotateX(0deg);}}'
+            + '.paused{opacity:.45;}'
+            + '</style></head><body><div class="clock" id="clock"><div class="card" id="m">25</div><div class="card" id="s">00</div></div>'
+            + '<script>function setTime(t){var p=t.split(":");var m=document.getElementById("m"),s=document.getElementById("s");'
+            + 'if(m.textContent!==p[0]){m.textContent=p[0];m.classList.remove("flip");void m.offsetWidth;m.classList.add("flip");}'
+            + 'if(s.textContent!==p[1]){s.textContent=p[1];s.classList.remove("flip");void s.offsetWidth;s.classList.add("flip");}}'
+            + 'window.addEventListener("message",function(e){var d=e.data||{};if(d.type==="time")setTime(d.value);if(d.type==="paused"){document.getElementById("clock").classList.toggle("paused",!!d.value);}});'
+            + '<\/script></body></html>';
+        frame.setAttribute('srcdoc', doc);
+    }
+}
+
 /* عرض شاشة التشغيل */
 function showFocusRunning() {
     document.getElementById('focusSetupStage').classList.add('hidden');
     document.getElementById('focusRunningStage').classList.remove('hidden');
+    ensureFocusFlipFrame();
     
     var label = FOCUS.sessionType === 'focus' ? 'جاري التركيز' : 'استراحة';
     document.getElementById('focusTimerLabel').textContent = label;
@@ -5352,9 +5376,12 @@ function updateFocusDisplay() {
     var s = FOCUS.secondsRemaining % 60;
     var timeStr = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
     
-    /* في النافذة الكبيرة */
-    var display = document.getElementById('focusTimerDisplay');
-    if (display) display.textContent = timeStr;
+    /* مؤقت aflipclock (iframe) */
+    var frame = document.getElementById('focusFlipFrame');
+    if (frame && frame.contentWindow) {
+        frame.contentWindow.postMessage({ type: 'time', value: timeStr }, '*');
+        frame.contentWindow.postMessage({ type: 'paused', value: !!FOCUS.isPaused }, '*');
+    }
     
     /* في الشريط العائم */
     var floatTimer = document.getElementById('focusFloatTimer');
@@ -5424,6 +5451,10 @@ function onFocusComplete() {
     FOCUS.currentSession = null;
     FOCUS.timerInterval = null;
     FOCUS.secondsRemaining = 0;
+    var flipFrame = document.getElementById('focusFlipFrame');
+    if (flipFrame) { flipFrame.setAttribute('srcdoc', ''); flipFrame.srcdoc = ''; }
+    document.getElementById('focusRunningStage').classList.add('hidden');
+    document.getElementById('focusSetupStage').classList.remove('hidden');
     document.title = 'Study Portal - بوابة المساعد الدراسي';
     
     /* اقترح استراحة أو إغلاق */
