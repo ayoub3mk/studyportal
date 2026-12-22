@@ -12045,21 +12045,37 @@ function onGlobalUploadChange(e) {
     });
 }
 
+/* حذف ملف قديم من Cloudinary (أفضل جهد، لا يوقف العملية عند الفشل) */
+function deleteCloudFileBestEffort(meta) {
+    if (!meta || !meta.publicId) return;
+    try {
+        fetch('/api/upload?publicId=' + encodeURIComponent(meta.publicId) + '&resourceType=' + encodeURIComponent(meta.resourceType || 'raw'), { method: 'DELETE', credentials: 'include' }).catch(function() {});
+    } catch (e) {}
+}
+
 function applyUploadedFile(target, meta) {
     if (!target) return;
     if (target.kind === 'hw') {
+        var oldHw = pendingHomeworkFile;
         pendingHomeworkFile = meta;
+        if (oldHw && oldHw.publicId && oldHw.publicId !== meta.publicId) deleteCloudFileBestEffort(oldHw);
         renderPendingFileUI('hw');
     } else if (target.kind === 'note') {
+        var oldNote = pendingNoteFile;
         pendingNoteFile = meta;
+        if (oldNote && oldNote.publicId && oldNote.publicId !== meta.publicId) deleteCloudFileBestEffort(oldNote);
         renderPendingFileUI('note');
     } else if (target.kind === 'series') {
+        var oldSeries = pendingSeriesFile;
         pendingSeriesFile = meta;
+        if (oldSeries && oldSeries.publicId && oldSeries.publicId !== meta.publicId) deleteCloudFileBestEffort(oldSeries);
         renderPendingFileUI('series');
     } else if (target.kind === 'item') {
         var arr = getItemsContainer(target.subjId, target.secKey || null);
         if (arr && arr[target.idx]) {
+            var oldItemFile = arr[target.idx].file;
             arr[target.idx].file = meta;
+            if (oldItemFile && oldItemFile.publicId && oldItemFile.publicId !== meta.publicId) deleteCloudFileBestEffort(oldItemFile);
             renderSubjects();
             saveState();
         }
@@ -12067,7 +12083,9 @@ function applyUploadedFile(target, meta) {
         var item = getCurrentExerciseItem();
         if (item) {
             if (!item.exercises) item.exercises = { label: '', items: [] };
+            var oldExFile = item.exercises.file;
             item.exercises.file = meta;
+            if (oldExFile && oldExFile.publicId && oldExFile.publicId !== meta.publicId) deleteCloudFileBestEffort(oldExFile);
             renderExercisesFileArea();
             saveExercisesImmediate();
         }
@@ -12085,8 +12103,10 @@ function renderPendingFileUI(kind) {
     var f = getPendingFile(kind);
     var nameEl = document.getElementById(kind + 'FileName');
     var rmEl = document.getElementById(kind + 'FileRemove');
+    var rpEl = document.getElementById(kind + 'FileReplace');
     if (nameEl) nameEl.textContent = f ? (f.name || 'مرفق') : '';
     if (rmEl) rmEl.classList.toggle('hidden', !f);
+    if (rpEl) rpEl.classList.toggle('hidden', !f);
 }
 
 function clearPendingFile(kind) {
@@ -12116,14 +12136,16 @@ function renderExercisesFileArea() {
 
 function openExerciseFile() {
     var item = getCurrentExerciseItem();
-    if (item && item.exercises && item.exercises.file) openAttachmentViewer(item.exercises.file);
+    if (item && item.exercises && item.exercises.file) openAttachmentViewer(item.exercises.file, { kind: 'exercise' });
 }
 
 function removeExerciseFile() {
     var item = getCurrentExerciseItem();
     if (!item || !item.exercises || !item.exercises.file) return;
     if (!confirm('حذف مرفق الورقة؟')) return;
+    var oldEx = item.exercises.file;
     delete item.exercises.file;
+    deleteCloudFileBestEffort(oldEx);
     renderExercisesFileArea();
     saveExercisesImmediate();
 }
@@ -12134,13 +12156,18 @@ function fileIsPdf(f) {
     return /\.pdf(\?|$)/i.test(String(f.url || '').split('?')[0]);
 }
 
-function openAttachmentViewer(file) {
+var attachmentContext = null;
+
+function openAttachmentViewer(file, ctx) {
     if (!file || !file.url) return;
     var modal = document.getElementById('attachmentViewerModal');
     var body = document.getElementById('attachmentViewerBody');
     var title = document.getElementById('attachmentViewerTitle');
     var openLink = document.getElementById('attachmentViewerOpen');
+    var replaceBtn = document.getElementById('attachmentViewerReplace');
     if (!modal || !body) return;
+    attachmentContext = ctx || null;
+    if (replaceBtn) replaceBtn.classList.toggle('hidden', !attachmentContext);
     if (title) title.textContent = file.name || 'مرفق';
     if (openLink) openLink.href = file.url;
     body.innerHTML = '';
@@ -12167,22 +12194,30 @@ function closeAttachmentViewer() {
     var body = document.getElementById('attachmentViewerBody');
     if (modal) modal.classList.add('hidden');
     if (body) body.innerHTML = '';
+    attachmentContext = null;
+}
+
+function replaceCurrentAttachment() {
+    if (!attachmentContext) return;
+    var ctx = attachmentContext;
+    closeAttachmentViewer();
+    triggerUpload(ctx.kind, ctx);
 }
 
 function openHwFile(id) {
     var h = (appState.homework || []).find(function(x) { return x.id === id; });
-    if (h && h.file) openAttachmentViewer(h.file);
+    if (h && h.file) openAttachmentViewer(h.file, { kind: 'hw' });
 }
 function openNoteFile(id) {
     var n = (appState.notes || []).find(function(x) { return x.id === id; });
-    if (n && n.file) openAttachmentViewer(n.file);
+    if (n && n.file) openAttachmentViewer(n.file, { kind: 'note' });
 }
 function openSeriesFile(id) {
     var s = (appState.series || []).find(function(x) { return x.id === id; });
-    if (s && s.file) openAttachmentViewer(s.file);
+    if (s && s.file) openAttachmentViewer(s.file, { kind: 'series' });
 }
 function openItemFile(subjId, sk, idx) {
     var arr = getItemsContainer(subjId, sk || null);
-    if (arr && arr[idx] && arr[idx].file) openAttachmentViewer(arr[idx].file);
+    if (arr && arr[idx] && arr[idx].file) openAttachmentViewer(arr[idx].file, { kind: 'item', subjId: subjId, secKey: sk, idx: idx });
 }
 

@@ -1596,6 +1596,7 @@ tailwind.config = {
                 <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" onclick="triggerUpload('hw')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold"><i class="fa-solid fa-paperclip me-1"></i>إرفاق ملف</button>
                     <span id="hwFileName" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[150px]"></span>
+                    <button type="button" id="hwFileReplace" onclick="triggerUpload('hw')" class="hidden text-[11px] font-bold text-brand-600 dark:text-brand-400">استبدال</button>
                     <button type="button" id="hwFileRemove" onclick="clearPendingFile('hw')" class="hidden text-[11px] font-bold text-red-500">إزالة</button>
                 </div>
             </div>
@@ -1610,7 +1611,7 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app.js?v=42"></script>
+<script src="/js/app.js?v=43"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -3022,6 +3023,7 @@ tailwind.config = {
                 <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" onclick="triggerUpload('series')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold"><i class="fa-solid fa-paperclip me-1"></i>إرفاق ملف</button>
                     <span id="seriesFileName" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[150px]"></span>
+                    <button type="button" id="seriesFileReplace" onclick="triggerUpload('series')" class="hidden text-[11px] font-bold text-brand-600 dark:text-brand-400">استبدال</button>
                     <button type="button" id="seriesFileRemove" onclick="clearPendingFile('series')" class="hidden text-[11px] font-bold text-red-500">إزالة</button>
                 </div>
             </div>
@@ -3057,6 +3059,7 @@ tailwind.config = {
                 <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" onclick="triggerUpload('note')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold"><i class="fa-solid fa-paperclip me-1"></i>إرفاق ملف</button>
                     <span id="noteFileName" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[150px]"></span>
+                    <button type="button" id="noteFileReplace" onclick="triggerUpload('note')" class="hidden text-[11px] font-bold text-brand-600 dark:text-brand-400">استبدال</button>
                     <button type="button" id="noteFileRemove" onclick="clearPendingFile('note')" class="hidden text-[11px] font-bold text-red-500">إزالة</button>
                 </div>
             </div>
@@ -3307,6 +3310,7 @@ tailwind.config = {
         <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-200 dark:border-slate-700">
             <h3 id="attachmentViewerTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">مرفق</h3>
             <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="attachmentViewerReplace" onclick="replaceCurrentAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>
                 <a id="attachmentViewerOpen" href="#" target="_blank" rel="noopener" class="text-[11px] font-bold text-brand-600 dark:text-brand-400"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح في نافذة</a>
                 <button onclick="closeAttachmentViewer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
             </div>
