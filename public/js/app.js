@@ -357,6 +357,13 @@ function updateProgress() {
 /* ============================================================
    الجزء 9: المواد
    ============================================================ */
+/* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
+function waelQuickFilter(val) {
+    var s = document.getElementById('filterSelect');
+    if (s) s.value = val;
+    renderSubjects();
+}
+
 function renderSubjects() {
     var c = document.getElementById('subjectsContainer');
     if (!c) return;
@@ -453,6 +460,26 @@ function renderSubjects() {
     itemsHtml += '</button>';
 }
 
+        /* الورقة الجاية (أول ورقة غير منجزة) + كبسولة الفلتر */
+        var nextItem = null;
+        if (subj.sections) {
+            for (var nx = 0; nx < subj.sections.length && !nextItem; nx++) {
+                var nxs = subj.sections[nx].items || [];
+                for (var nk = 0; nk < nxs.length; nk++) {
+                    if (!nxs[nk].checked) { nextItem = nxs[nk]; break; }
+                }
+            }
+        } else if (subj.items) {
+            for (var nk2 = 0; nk2 < subj.items.length; nk2++) {
+                if (!subj.items[nk2].checked) { nextItem = subj.items[nk2]; break; }
+            }
+        }
+        var nextText = 'كلش منجز 🎉';
+        if (nextItem) {
+            var nextMain = nextItem.code || nextItem.label || nextItem.title || nextItem.name || nextItem.note || 'ورقة';
+            nextText = nextMain + ((nextItem.code && nextItem.note) ? (' — ' + nextItem.note) : '');
+        }
+
         var card = document.createElement('div');
         card.className = 'wael-subject-card bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
         var ch = '';
@@ -469,6 +496,19 @@ function renderSubjects() {
         ch += '</div></div>';
         if (examBadge) ch += '<div class="mt-1.5">' + examBadge + '</div>';
         ch += '<div class="wael-progress"><div style="width:' + subPct + '%"></div></div>';
+        ch += '</div>';
+        /* بلوك «نقراو مع بعضنا»: حلقة النسبة + الفازة الكحلية الكبيرة + كبسولات الاختيار */
+        ch += '<div class="wael-together">';
+        ch += '<div class="wael-together-top">';
+        ch += '<div class="wael-ring"><span class="wael-ring-val">' + subPct + '<small>%</small></span><span class="wael-ring-lbl">تقدم</span></div>';
+        ch += '<div class="wael-together-txt"><b>اختار مهمة، وابدأ</b><span>حاجة وحدة واضحة، بطريقة تخدم، والتليفون على جنب.</span></div>';
+        ch += '</div>';
+        ch += '<div class="wael-big-vase"><span class="wael-big-vase-kicker"><i class="fa-solid fa-book-open-reader"></i>ورقتك الجاية</span><b class="wael-big-vase-next">' + escapeHtml(nextText) + '</b></div>';
+        ch += '<div class="wael-pick">';
+        ch += '<button class="wael-pick-btn' + (filter === 'all' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'all\')">' + t('filterAll') + '</button>';
+        ch += '<button class="wael-pick-btn' + (filter === 'pending' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'pending\')">' + t('filterPending') + '</button>';
+        ch += '<button class="wael-pick-btn' + (filter === 'completed' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'completed\')">' + t('filterCompleted') + '</button>';
+        ch += '</div>';
         ch += '</div>';
         /* فازات المادة (عدد الأوراق / المنجز / النسبة) */
         ch += '<div class="wael-vases">';
