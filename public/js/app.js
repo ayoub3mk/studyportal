@@ -2657,6 +2657,162 @@ function confirmExport() {
         btn.innerHTML = '<i class="fa-solid fa-download me-1"></i> تصدير';
     }, 100);
 }   
+function applyImportedData(parsed) {
+    var imported = [];
+
+    /* المواد */
+    if (Array.isArray(parsed.subjects)) {
+        appState.subjects = parsed.subjects;
+        imported.push('المواد (' + parsed.subjects.length + ')');
+    }
+    /* الجدول */
+    if (parsed.timetable && typeof parsed.timetable === 'object') {
+        appState.timetable = parsed.timetable;
+        imported.push('الجدول');
+    }
+    /* الواجبات */
+    if (Array.isArray(parsed.homework)) {
+        appState.homework = parsed.homework;
+        imported.push('الواجبات (' + parsed.homework.length + ')');
+    }
+    /* التحضير */
+    if (parsed.preparation && typeof parsed.preparation === 'object') {
+        appState.preparation = parsed.preparation;
+        imported.push('التحضير');
+    }
+    if (parsed.prepChecked && typeof parsed.prepChecked === 'object') {
+        appState.prepChecked = parsed.prepChecked;
+    }
+    /* السلاسل */
+    if (Array.isArray(parsed.series)) {
+        appState.series = parsed.series;
+        imported.push('السلاسل (' + parsed.series.length + ')');
+    } else if (parsed.extras && Array.isArray(parsed.extras.series)) {
+        appState.series = parsed.extras.series;
+        imported.push('السلاسل (' + parsed.extras.series.length + ')');
+    }
+    /* الملاحظات */
+    if (Array.isArray(parsed.notes)) {
+        appState.notes = parsed.notes;
+        imported.push('الملاحظات (' + parsed.notes.length + ')');
+    } else if (parsed.extras && Array.isArray(parsed.extras.notes)) {
+        appState.notes = parsed.extras.notes;
+        imported.push('الملاحظات (' + parsed.extras.notes.length + ')');
+    }
+    /* الامتحانات */
+    if (Array.isArray(parsed.exams)) {
+        appState.exams = parsed.exams;
+        imported.push('الامتحانات (' + parsed.exams.length + ')');
+    }
+    /* النتائج والمعاملات (تُرسل للخادم) */
+    var resList = null, coefs = null;
+    if (parsed.results) {
+        if (Array.isArray(parsed.results)) {
+            resList = parsed.results;
+        } else if (typeof parsed.results === 'object') {
+            if (Array.isArray(parsed.results.results)) resList = parsed.results.results;
+            if (parsed.results.coefficients) coefs = parsed.results.coefficients;
+        }
+    }
+    if (parsed.coefficients) coefs = parsed.coefficients;
+    if (resList) {
+        CURRENT_RESULTS = resList;
+        imported.push('النتائج (' + resList.length + ')');
+        resList.forEach(function(r) {
+            var body = {
+                subjectId: r.subject_id || r.subjectId,
+                subjectName: r.subject_name || r.subjectName || '',
+                examType: r.exam_type || r.examType,
+                examDate: (r.exam_date || r.examDate || '').slice(0, 10),
+                score: r.score,
+                maxScore: r.max_score || r.maxScore || 20,
+                coefficient: r.coefficient || 1,
+                note: r.note || ''
+            };
+            if (body.subjectId && body.examType && body.examDate && body.score != null) {
+                fetch('/api/results', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(body) }).catch(function(){});
+            }
+        });
+        setTimeout(function(){ if (typeof loadResults === 'function') loadResults(); }, 800);
+    }
+    if (coefs && typeof coefs === 'object') {
+        CURRENT_COEFFICIENTS = coefs;
+        Object.keys(coefs).forEach(function(sid) {
+            fetch('/api/results/coefficient', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ subjectId: sid, coefficient: coefs[sid] }) }).catch(function(){});
+        });
+        imported.push('المعاملات');
+    }
+    /* النقاط والإحصائيات (عرض فقط) */
+    if (parsed.stats && typeof parsed.stats === 'object') {
+        if (typeof parsed.stats.points === 'number') CURRENT_STATS.points = parsed.stats.points;
+        if (parsed.stats.currentStreak != null) CURRENT_STATS.currentStreak = parsed.stats.currentStreak;
+        if (parsed.stats.longestStreak != null) CURRENT_STATS.longestStreak = parsed.stats.longestStreak;
+        imported.push('النقاط والإحصائيات');
+    }
+    /* الشارات */
+    if (parsed.badges && typeof parsed.badges === 'object') {
+        badgesState.unlocked = parsed.badges;
+        imported.push('الشارات (' + Object.keys(parsed.badges).length + ')');
+    }
+    /* دروس خصوصية (تُرسل للخادم) */
+    if (Array.isArray(parsed.tutoring)) {
+        imported.push('دروس خصوصية (' + parsed.tutoring.length + ')');
+        parsed.tutoring.forEach(function(t) {
+            var body = {
+                subjectId: t.subject_id || t.subjectId,
+                name: t.name,
+                scheduleType: t.schedule_type || t.scheduleType || 'weekly',
+                weekDay: t.week_day || t.weekDay || '',
+                intervalDays: t.interval_days || t.intervalDays || 7,
+                startDate: (t.start_date || t.startDate || '').slice(0, 10),
+                endDate: (t.end_date || t.endDate || '').slice(0, 10),
+                timeStart: t.time_start || t.timeStart || '',
+                timeEnd: t.time_end || t.timeEnd || '',
+                room: t.room || '',
+                addToTimetable: false
+            };
+            if (body.subjectId && body.startDate && body.endDate) {
+                fetch('/api/tutoring', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify(body) }).catch(function(){});
+            }
+        });
+        setTimeout(function(){ if (typeof loadTutoring === 'function') loadTutoring(); }, 800);
+    }
+    /* الإعدادات */
+    if (parsed.settings && typeof parsed.settings === 'object') {
+        if (parsed.settings.lang) appState.lang = parsed.settings.lang;
+        if (typeof parsed.settings.darkMode !== 'undefined') appState.darkMode = parsed.settings.darkMode;
+        if (parsed.settings.theme) appState.theme = parsed.settings.theme;
+        if (parsed.settings.weekAStart) appState.weekAStart = parsed.settings.weekAStart;
+        imported.push('الإعدادات');
+    }
+    /* الملف الشخصي */
+    if (parsed.profile && typeof parsed.profile === 'object' && CURRENT_USER) {
+        ['name', 'grade', 'term', 'examType', 'schoolYear', 'avatar'].forEach(function(k) {
+            if (typeof parsed.profile[k] !== 'undefined') CURRENT_USER[k] = parsed.profile[k];
+        });
+        imported.push('الملف الشخصي');
+    }
+    /* دعم البنية القديمة */
+    if (parsed.lang) appState.lang = parsed.lang;
+    if (typeof parsed.darkMode !== 'undefined') appState.darkMode = parsed.darkMode;
+
+    /* Migration */
+    try { migrateSubjectItems(); } catch (e) {}
+    try { if (typeof migrateSeriesItems === 'function') migrateSeriesItems(); } catch (e) {}
+
+    /* إعادة العرض */
+    applyDirection();
+    applyTheme();
+    applyThemeColor();
+    applyLanguage();
+    renderApp();
+
+    /* حفظ على السيرفر */
+    saveState();
+
+    return { imported: imported };
+}
+
 function importJSON() {
     var inp = document.createElement('input');
     inp.type = 'file';
@@ -2664,122 +2820,33 @@ function importJSON() {
     inp.onchange = function(e) {
         var f = e.target.files[0];
         if (!f) return;
-        
+
         /* تحقق من الحجم */
         if (f.size > 10 * 1024 * 1024) {
             alert('❌ الملف كبير جداً (الحد الأقصى 10 MB)');
             return;
         }
-        
+
         var r = new FileReader();
         r.onload = function(ev) {
             try {
                 var parsed = JSON.parse(ev.target.result);
-                
-                /* --- استيراد بالبنية الجديدة (v3) --- */
-                var imported = [];
-                var skipped = [];
-                
-                /* المواد */
-                if (parsed.subjects) {
-                    appState.subjects = parsed.subjects;
-                    imported.push('المواد (' + parsed.subjects.length + ')');
-                }
-                /* الجدول */
-                if (parsed.timetable) {
-                    appState.timetable = parsed.timetable;
-                    imported.push('الجدول');
-                }
-                /* الواجبات */
-                if (parsed.homework) {
-                    appState.homework = parsed.homework;
-                    imported.push('الواجبات (' + parsed.homework.length + ')');
-                }
-                /* التحضير */
-                if (parsed.preparation) {
-                    appState.preparation = parsed.preparation;
-                    imported.push('التحضير');
-                }
-                if (parsed.prepChecked) {
-                    appState.prepChecked = parsed.prepChecked;
-                }
-                /* السلاسل */
-                if (parsed.series) {
-                    appState.series = parsed.series;
-                    imported.push('السلاسل (' + parsed.series.length + ')');
-                } else if (parsed.extras && parsed.extras.series) {
-                    appState.series = parsed.extras.series;
-                    imported.push('السلاسل (' + parsed.extras.series.length + ')');
-                }
-                /* الملاحظات */
-                if (parsed.notes) {
-                    appState.notes = parsed.notes;
-                    imported.push('الملاحظات (' + parsed.notes.length + ')');
-                } else if (parsed.extras && parsed.extras.notes) {
-                    appState.notes = parsed.extras.notes;
-                    imported.push('الملاحظات (' + parsed.extras.notes.length + ')');
-                }
-                /* الامتحانات */
-                if (parsed.exams) {
-                    appState.exams = parsed.exams;
-                    imported.push('الامتحانات (' + parsed.exams.length + ')');
-                }
-                /* النتائج */
-                if (parsed.results && Array.isArray(parsed.results)) {
-                    CURRENT_RESULTS = parsed.results;
-                    imported.push('النتائج (' + parsed.results.length + ')');
-                }
-                if (parsed.coefficients) {
-                    CURRENT_COEFFICIENTS = parsed.coefficients;
-                }
-                /* الشارات */
-                if (parsed.badges && typeof parsed.badges === 'object') {
-                    badgesState.unlocked = parsed.badges;
-                    imported.push('الشارات (' + Object.keys(parsed.badges).length + ')');
-                }
-                /* الإعدادات */
-                if (parsed.settings) {
-                    if (parsed.settings.lang) appState.lang = parsed.settings.lang;
-                    if (typeof parsed.settings.darkMode !== 'undefined') appState.darkMode = parsed.settings.darkMode;
-                    if (parsed.settings.theme) appState.theme = parsed.settings.theme;
-                    if (parsed.settings.weekAStart) appState.weekAStart = parsed.settings.weekAStart;
-                    imported.push('الإعدادات');
-                }
-                /* دعم البنية القديمة */
-                if (parsed.lang) appState.lang = parsed.lang;
-                if (typeof parsed.darkMode !== 'undefined') appState.darkMode = parsed.darkMode;
-                
-                /* Migration */
-                try { migrateSubjectItems(); } catch (e) {}
-                try { if (typeof migrateSeriesItems === 'function') migrateSeriesItems(); } catch (e) {}
-                
-                /* إعادة العرض */
-                applyDirection();
-                applyTheme();
-                applyThemeColor();
-                applyLanguage();
-                renderApp();
-                
-                /* حفظ على السيرفر */
-                saveState();
-                
-                /* رسالة نجاح */
+                var res = applyImportedData(parsed);
+
                 var msg = '✅ تم الاستيراد بنجاح!\n\n';
-                if (imported.length > 0) {
-                    msg += '📦 العناصر المُستوردة:\n' + imported.map(function(x) { return '  • ' + x; }).join('\n');
+                if (res.imported.length > 0) {
+                    msg += '📦 العناصر المُستوردة:\n' + res.imported.map(function(x) { return '  • ' + x; }).join('\n');
                 } else {
                     msg += '⚠️ لم يتم استيراد أي عنصر جديد.';
                 }
-                
                 alert(msg);
-                
+
                 /* حدّث الشارات إذا كانت مستوردة */
                 if (parsed.badges) {
                     setTimeout(function() {
                         if (typeof updateBadgesCounters === 'function') updateBadgesCounters();
                     }, 500);
                 }
-                
             } catch (err) {
                 console.error('Import error:', err);
                 alert('❌ ملف غير صالح\n\n' + err.message);
@@ -2789,6 +2856,7 @@ function importJSON() {
     };
     inp.click();
 }
+
 /* ============================================================
    الجزء 25: ترجمة تلقائية
    ============================================================ */
