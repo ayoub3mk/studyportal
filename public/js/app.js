@@ -51,6 +51,7 @@ function submitAccLogin(e) {
         AUTH_TOKEN = res.data.token;
         CURRENT_ACCOUNT = res.data.account;
         try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+        offlineCacheAccount();
         enterAccountPanel();
     })
     .catch(function() {
@@ -90,6 +91,7 @@ function submitAccRegister(e) {
         AUTH_TOKEN = res.data.token;
         CURRENT_ACCOUNT = res.data.account;
         try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+        offlineCacheAccount();
         enterAccountPanel();
     })
     .catch(function() {
@@ -119,10 +121,16 @@ function loadUsers() {
     .then(function(r) { return r.json(); })
     .then(function(data) {
         CURRENT_USERS = data.users || [];
+        try { if (CURRENT_ACCOUNT) localStorage.setItem('sp_users_' + CURRENT_ACCOUNT.id, JSON.stringify(CURRENT_USERS)); } catch (e) {}
         renderUsersList();
     })
     .catch(function(err) {
         console.error('Load users error:', err);
+        /* وضع عدم الاتصال: استخدام قائمة المستخدمين المحفوظة */
+        try {
+            var cached = CURRENT_ACCOUNT ? JSON.parse(localStorage.getItem('sp_users_' + CURRENT_ACCOUNT.id) || '[]') : [];
+            if (cached && cached.length) { CURRENT_USERS = cached; renderUsersList(); }
+        } catch (e) {}
     });
 }
 
@@ -253,6 +261,17 @@ function submitUserPassword(e) {
         enterUserApp();
     })
     .catch(function() {
+        /* وضع عدم الاتصال: الدخول من آخر نسخة محفوظة على الجهاز */
+        if (navigator.onLine === false && selectedUserId) {
+            offlineEnterUserFromSnapshot(selectedUserId).then(function(ok) {
+                if (ok) { closeUserPasswordModal(); return; }
+                btn.disabled = false;
+                btn.innerHTML = 'دخول';
+                err.textContent = 'خطأ في الاتصال';
+                err.classList.remove('hidden');
+            });
+            return;
+        }
         btn.disabled = false;
         btn.innerHTML = 'دخول';
         err.textContent = 'خطأ في الاتصال';
@@ -283,6 +302,7 @@ function loadUserData() {
         applyUserData(data.user);
         offlinePendingSync = false;
         offlineSaveSnapshot(data.user, false);
+        try { localStorage.setItem('sp_last_user', JSON.stringify({ userId: data.user.id, accountId: CURRENT_ACCOUNT && CURRENT_ACCOUNT.id })); } catch (e) {}
         offlineUpdateIndicator();
     })
     .catch(function(err) {
@@ -3215,19 +3235,24 @@ window.addEventListener('DOMContentLoaded', function(){
                 headers: { 'Authorization': 'Bearer ' + AUTH_TOKEN }
             })
             .then(function(r){ 
-                if (!r.ok) throw new Error();
+                if (!r.ok) { var he = new Error('http_' + r.status); he.http = r.status; throw he; }
                 return r.json();
             })
             .then(function(data){
                 if (data && data.account) {
                     CURRENT_ACCOUNT = data.account;
+                    offlineCacheAccount();
                     enterAccountPanel();
                     return;
                 }
                 showAccountScreen();
             })
-            .catch(function(){
-                try { localStorage.removeItem('acc_token'); } catch(e){}
+            .catch(function(e){
+                /* انقطاع الاتصال: لا نحذف الجلسة، نفتح التطبيق من النسخة المحلية */
+                if (!e || !e.http) {
+                    if (offlineBootFromCache()) return;
+                }
+                try { localStorage.removeItem('acc_token'); } catch(err){}
                 AUTH_TOKEN = null;
                 showAccountScreen();
             });
@@ -12375,4 +12400,46 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 if (document.readyState === 'complete' || document.readyState === 'interactive') {
     offlineUpdateIndicator();
+}
+
+/* ---- جلسة عدم الاتصال: حفظ الحساب وقائمة المستخدمين محلياً ---- */
+function offlineCacheAccount() {
+    try {
+        if (CURRENT_ACCOUNT) localStorage.setItem('sp_account', JSON.stringify(CURRENT_ACCOUNT));
+    } catch (e) {}
+}
+
+function offlineEnterUserFromSnapshot(userId) {
+    return offlineLoadSnapshot(userId).then(function(snap) {
+        if (!snap || !snap.user) return false;
+        CURRENT_USER = snap.user;
+        offlinePendingSync = !!snap.pending;
+        try { localStorage.setItem('sp_last_user', JSON.stringify({ userId: snap.user.id, accountId: CURRENT_ACCOUNT && CURRENT_ACCOUNT.id })); } catch (e) {}
+        enterUserApp();
+        return true;
+    });
+}
+
+function offlineBootFromCache() {
+    var acc = null;
+    try { acc = JSON.parse(localStorage.getItem('sp_account') || 'null'); } catch (e) {}
+    if (!acc) return false;
+    CURRENT_ACCOUNT = acc;
+    enterAccountPanel();
+    offlineUpdateIndicator();
+    var last = null;
+    try { last = JSON.parse(localStorage.getItem('sp_last_user') || 'null'); } catch (e) {}
+    if (last && last.userId) {
+        offlineLoadSnapshot(last.userId).then(function(snap) {
+            if (!snap || !snap.user) return;
+            CURRENT_USER = snap.user;
+            offlinePendingSync = !!snap.pending;
+            document.getElementById('usersScreen').classList.add('hidden');
+            document.getElementById('app').classList.remove('hidden');
+            applyUserData(snap.user);
+            offlineUpdateIndicator();
+            if (typeof showToast === 'function') showToast('📴 بدون اتصال — نعرض آخر نسخة محفوظة');
+        });
+    }
+    return true;
 }
