@@ -5451,21 +5451,9 @@ function onFocusComplete() {
     FOCUS.secondsRemaining = 0;
     document.title = 'Study Portal - بوابة المساعد الدراسي';
     
-    /* اقترح استراحة أو إغلاق */
-    if (FOCUS.sessionType === 'focus') {
-        setTimeout(function() {
-            if (confirm('أكملت جلسة التركيز! هل تريد بدء استراحة؟')) {
-                selectSessionType('break');
-                showFocusSetup();
-                document.getElementById('focusModal').classList.remove('hidden');
-                document.getElementById('focusFloat').classList.add('hidden');
-            } else {
-                closeFocusModal();
-            }
-        }, 500);
-    } else {
-        closeFocusModal();
-    }
+    /* أغلق النافذة بعد الانتهاء (بدون نافذة منبثقة) */
+    closeFocusModal();
+    showToast('🎉 أكملت جلسة التركيز!');
 }
 
 /* إشعار صوتي باستخدام Web Audio API */

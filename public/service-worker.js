@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v25';
+var CACHE_NAME = 'study-portal-v26';
 var urlsToCache = [
     '/',
     '/devplan.html',
@@ -46,6 +46,24 @@ self.addEventListener('fetch', function(event) {
         );
         return;
     }
+    /* ملفات JS/CSS: network-first حتى تصل التحديثات دائماً */
+    if (url.pathname.startsWith('/js/') || url.pathname.startsWith('/css/')) {
+        event.respondWith(
+            fetch(event.request).then(function(response) {
+                if (response && response.status === 200) {
+                    var copy = response.clone();
+                    caches.open(CACHE_NAME).then(function(cache) {
+                        cache.put(event.request, copy);
+                    });
+                }
+                return response;
+            }).catch(function() {
+                return caches.match(event.request);
+            })
+        );
+        return;
+    }
+
     event.respondWith(
         caches.match(event.request).then(function(response) {
             if (response) return response;
