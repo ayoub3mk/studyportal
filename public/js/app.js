@@ -14083,3 +14083,10 @@ renderSubjects = function() {
     _origRenderSubjectsP12();
     p12UpdateBulkBar();
 };
+
+/* __reports_sidebar_hook__ */
+var _origSwitchTabReportsSidebar = switchTab;
+switchTab = function(tab) {
+    _origSwitchTabReportsSidebar(tab);
+    if (tab === "reports") { try { if (typeof p15RenderDashboard === "function") p15RenderDashboard(); } catch(e){} }
+};
