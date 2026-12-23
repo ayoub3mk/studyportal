@@ -1,0 +1,819 @@
+
+===== switchTab =====
+--- line 2137 ---
+   الجزء 17: التبويبات
+   ============================================================ */
+function switchTab(tab) {
+    /* ألغِ أي إضافة سريعة نشطة */
+    if (typeof quickAddState !== 'undefined' && quickAddState.active) {
+        cancelQuickAdd();
+    }
+    
+    /* أغلق نافذة التمارين إن كانت مفتوحة */
+    if (typeof exercisesModalState !== 'undefined' && exercisesModalState.subjectId != null) {
+        closeExercisesModal();
+    }
+    
+    currentTab = tab;
+    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
+     var el = document.getElementById('tab-'+x);
+        if (el) el.classList.toggle('hidden', x !== tab);
+    });
+    document.querySelectorAll('.tab-btn').forEach(function(b){
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    document.querySelectorAll('.wael-nav-btn[data-tab]').forEach(function(b){
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    if (tab === 'timetable') renderTimetable();
+    if (tab === 'homework') renderHomework();
+    if (tab === 'stats') renderStats();
+    if (tab === 'checklist') renderSubjects();
+    if (tab === 'tutoring') renderTutoringList();
+    if (tab === 'progress') renderStats();
+    if (tab === 'fards') { renderExamSchedule(); loadExamSchedule(); }
+    if (tab === 'extract') { renderExtractPreview(); loadExamSchedule(); loadResults(); }
+}
+
+/* ============================================================
+   الجزء 18: العدّاد
+   ============================================================ */
+function renderCountdown() {
+    var d = document.getElementById('countdownDisplay');
+    var s = document.getElementById('countdownSubject');
+    if (!d) return;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var up = [];
+    appState.subjects.forEach(function(sub){
+        if (!sub.examDate) return;
+        var dd = new Date(sub.examDate); dd.setHours(0,0,0,0);
+        var diff = Math.round((dd - today) / 86400000);
+        if (diff >= 0) up.push({name:displayName(sub), date:dd, diff:diff});
+    });
+    if (up.length === 0) {
+        d.textContent = t('notSet');
+        s.textContent = t('addExamDateHint');
+        return;
+    }
+    up.sort(function(a,b){return a.diff - b.diff;});
+    var n = up[0];
+    if (n.diff === 0) d.textContent = t('dayToday');
+    else if (n.diff === 1) d.textContent = t('dayTomorrow');
+    else d.textContent = n.diff + ' ' + t('dayCount');
+    s.textContent = n.name + ' · ' + n.date.toLocaleDateString(localeTag());
+}
+
+/* ============================================================
+   الجزء 19: المساعد الذكي
+   ============================================================ */
+function renderSmartAssistant() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0');
+    var mm = String(now.getMinutes()).padStart(2, '0');
+    var ss = String(now.getSeconds()).padStart(2, '0');
+    var hr = now.getHours();
+    
+    /* الساعة والتاريخ */
+    setText('saClock', hh + ':' + mm + ':' + ss);
+    setText('saDate', now.toLocaleDateString(localeTag(), {weekday: 'long', day: 'numeric', month: 'long'}));
+    
+    /* الأفاتار يتغير حسب الوقت */
+
+===== saveState =====
+--- line 2653 ---
+   ============================================================ */
+function saveState() {
+    if (!CURRENT_USER) return Promise.resolve(false);
+    
+    /* مؤشر الحفظ (اختياري) */
+    if (typeof showSaveIndicator === 'function') {
+        showSaveIndicator();
+    }
+    
+    var body = {
+        name: CURRENT_USER.name,
+        avatar: CURRENT_USER.avatar,
+        grade: CURRENT_USER.grade,
+        term: CURRENT_USER.term,
+        examType: CURRENT_USER.examType,
+        schoolYear: CURRENT_USER.schoolYear,
+        subjects: appState.subjects,
+        timetable: appState.timetable,
+        homework: appState.homework,
+        preparation: appState.preparation,
+        prepChecked: appState.prepChecked,
+                      extras: { 
+            series: appState.series || [], 
+            notes: appState.notes || [],
+            tutorial: appState.tutorial || null,
+            notifications: appState.notifications || null,
+            exams: appState.exams || [],
+            theme: appState.theme || 'orange',
+            tutoringAttendance: appState.tutoringAttendance || {},
+            holidays: appState.holidays || [],
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+        },
+        lang: appState.lang,
+        darkMode: appState.darkMode
+    };
+    /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
+    var snapUser = offlineBuildSnapUser(body);
+    offlineSaveSnapshot(snapUser, true, body);
+    offlinePendingSync = true;
+    if (navigator.onLine === false) {
+        offlineUpdateIndicator();
+        offlineRequestBackgroundSync();
+        if (typeof showToast === 'function') showToast('📴 بدون اتصال — تم الحفظ على جهازك');
+        return Promise.resolve(false);
+    }
+    return fetch('/api/me', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); }).then(function(d){
+        var ok = !!(d && d.ok);
+        if (ok) { console.log('✓ تم الحفظ'); offlinePendingSync = false; offlineSaveSnapshot(snapUser, false); }
+        offlineUpdateIndicator();
+        return ok;
+    }).catch(function(err){ console.error('Save error:', err); offlineUpdateIndicator(); offlineRequestBackgroundSync(); return false; });
+}
+
+    
+function manualSave() {
+    if (!CURRENT_USER) return;
+    var btn = document.getElementById('btnManualSave');
+    var orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
+    saveState();
+    setTimeout(function(){
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> تم';
+        btn.classList.add('bg-emerald-500', 'text-white');
+        setTimeout(function(){
+            btn.innerHTML = orig;
+            btn.classList.remove('bg-emerald-500', 'text-white');
+            btn.disabled = false;
+        }, 1500);
+    }, 800);
+}
+
+/* ============================================================
+   الجزء 24: التصدير والاستيراد
+   ============================================================ */
+/* ============================================================
+
+===== applyUserData =====
+--- line 324 ---
+
+function applyUserData(u) {
+    if (!u) return;
+        appState.lang = u.lang || 'ar';
+        appState.darkMode = !!u.darkMode;
+        appState.subjects = u.subjects || [];
+        appState.timetable = u.timetable || {};
+        appState.homework = u.homework || [];
+        appState.preparation = u.preparation || {};
+        appState.prepChecked = u.prepChecked || { date: null, checked: {} };
+        appState.series = (u.extras && u.extras.series) || [];
+        appState.notes = (u.extras && u.extras.notes) || [];
+        appState.tutorial = (u.extras && u.extras.tutorial) || null;
+        appState.notifications = (u.extras && u.extras.notifications) || null;
+        appState.exams = (u.extras && u.extras.exams) || [];
+        appState.theme = (u.extras && u.extras.theme) || 'navy';
+        appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
+        appState.holidays = (u.extras && u.extras.holidays) || [];
+        /* Migration تلقائي للأوراق */
+        try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
+        CURRENT_USER = u;
+        purgeOldHomework();
+        applyDirection();
+        applyTheme();
+        applyThemeColor();
+        applyLanguage();
+        renderApp();
+}
+
+/* ============================================================
+   الجزء 8: عرض التطبيق
+   ============================================================ */
+function renderApp() {
+    document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+    document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+    document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
+    document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
+    document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
+    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+
+    updateProgress();
+    renderCountdown();
+    renderSubjects();
+    renderSmartAssistant();
+    switchTab(currentTab);
+    updateHwBadge();
+    renderWeekToggle();
+}
+
+function updateProgress() {
+    var total = 0, done = 0;
+    appState.subjects.forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+
+===== renderApp =====
+--- line 355 ---
+   ============================================================ */
+function renderApp() {
+    document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+    document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+    document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
+    document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
+    document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
+    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+
+    updateProgress();
+    renderCountdown();
+    renderSubjects();
+    renderSmartAssistant();
+    switchTab(currentTab);
+    updateHwBadge();
+    renderWeekToggle();
+}
+
+function updateProgress() {
+    var total = 0, done = 0;
+    appState.subjects.forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+                sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+            });
+        } else if (s.items) {
+            s.items.forEach(function(it) { total++; if (it.checked) done++; });
+        }
+    });
+    var pct = total > 0 ? Math.round(done / total * 100) : 0;
+    document.getElementById('overallPercentage').textContent = pct;
+    document.getElementById('completedItemsCount').textContent = done;
+    document.getElementById('totalItemsCount').textContent = total;
+    var circle = document.getElementById('progressCircle');
+    if (circle) {
+        var circ = 2 * Math.PI * 20;
+        circle.style.strokeDashoffset = circ - (pct / 100) * circ;
+    }
+}
+
+/* ============================================================
+   الجزء 9: المواد
+   ============================================================ */
+/* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
+
+===== showToast =====
+--- line 4025 ---
+/* إشعار صغير */
+function showToast(msg) {
+    var toast = document.createElement('div');
+    toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 z-[200] bg-slate-900 dark:bg-slate-700 text-white px-4 py-2.5 rounded-xl shadow-2xl font-bold text-sm';
+    toast.style.animation = 'fadeIn 0.3s ease-out';
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(function() { toast.remove(); }, 300);
+    }, 2500);
+}
+
+/* ============================================================
+   ربط المهام بنظام النقاط
+   ============================================================ */
+
+/* عند إتمام ورقة في قائمة المراجعة */
+
+===== openSettingsModal =====
+--- line 2457 ---
+}
+function openSettingsModal() {
+    if (!CURRENT_USER) return;
+    document.getElementById('settingUsername').value = CURRENT_USER.name || '';
+    document.getElementById('settingGrade').value = CURRENT_USER.grade || '';
+    document.getElementById('settingTerm').value = CURRENT_USER.term || '';
+    document.getElementById('settingExamType').value = CURRENT_USER.examType || 'مراقبة';
+    document.getElementById('settingSchoolYear').value = CURRENT_USER.schoolYear || '';
+    document.getElementById('settingWeekAStart').value = appState.weekAStart || '';
+    renderHolidayRows(appState.holidays || []);
+    document.getElementById('settingsAvatarPreview').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+    document.getElementById('settingsModal').classList.remove('hidden');
+}
+function closeSettingsModal() {
+    document.getElementById('settingsModal').classList.add('hidden');
+}
+function handleAvatarUpload(e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function(ev){ document.getElementById('settingsAvatarPreview').src = ev.target.result; };
+
+===== globals EXAM_SCHEDULE/HOMEWORK =====
+330:         appState.homework = u.homework || [];
+337:         appState.exams = (u.extras && u.extras.exams) || [];
+1697:     appState.homework = appState.homework.filter(function(h){return h.subjectId !== id;});
+1951:     var hw = appState.homework || [];
+2029:     var pending = (appState.homework || []).filter(function(h){return !h.completed;}).length;
+2050:     var h = (appState.homework || []).find(function(x){return x.id === id;});
+2081:         var h = appState.homework.find(function(x){return x.id === editingHomeworkId;});
+2084:         appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false, file: pendingHomeworkFile || null});
+2092:     var h = appState.homework.find(function(x){return x.id === id;});
+2102:     appState.homework = appState.homework.filter(function(x){return x.id !== id;});
+2119:     document.getElementById('statsActiveHw').textContent = (appState.homework||[]).filter(function(h){return !h.completed;}).length;
+2316:     var pendingHw = (appState.homework || []).filter(function(h){ return !h.completed; });
+2670:         homework: appState.homework,
+2746:     { id: 'homework',      label: 'الواجبات',              icon: 'fa-book-bookmark',default: true,  source: function() { return appState.homework || []; } },
+2900:         appState.homework = parsed.homework;
+4079:     var h = appState.homework.find(function(x){return x.id === id;});
+6409:         var homeworks = (appState.homework || []).filter(function(h) {
+6602:             homework: appState.homework,
+6868:     (appState.homework || []).forEach(function(h) {
+6881:         appState.homework = kept;
+8451:             return appState.homework && appState.homework.length > 0;
+11160:             case 'homework': return (appState.homework || []).filter(function(h) { return h.completed; }).length;
+11474: var EXAM_SCHEDULE = [];
+11496:         EXAM_SCHEDULE = data.schedule || [];
+11509:         EXAM_SCHEDULE = cached;
+11934:         var hws = (appState.homework || []).filter(function(h) { return extractInRange(h.due, from, to); });
+12455:     var h = (appState.homework || []).find(function(x) { return x.id === id; });
+12813:         EXAM_SCHEDULE = EXAM_SCHEDULE.filter(function(f) { return String(f.id) !== did; });
+14022:         (appState.homework || []).forEach(function(hw) {
+
+===== homework fields =====
+2095:     h.completedAt = h.completed ? Date.now() : null;
+5460:                     (hw.due ? '<span class="text-[10px] text-slate-400">' + hw.due + '</span>' : '');
+6510:                 if (hw.due) {
+6512:                     html += '<i class="fa-regular fa-clock me-0.5"></i> ' + formatDue(hw.due);
+6870:             if (!h.completedAt) {
+6871:                 h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
+6873:             } else if (now - h.completedAt >= LIMIT) {
+
+===== app tail 100 =====
+    var out = [];
+    var query = (q || '').trim().toLowerCase();
+    function match(txt) {
+        return !query || String(txt || '').toLowerCase().indexOf(query) !== -1;
+    }
+    (appState.subjects || []).forEach(function(subj) {
+        var nm = displayName(subj);
+        var tags = (subj.tags || []).join(' ');
+        if (match(nm) || (query && match(tags))) {
+            out.push({ icon: 'fa-book', label: nm, sub: 'مادة' + ((subj.tags || []).length ? ' · #' + (subj.tags || []).join(' #') : ''), action: function() { p12GotoSubject(subj.id, ''); } });
+        }
+        var lists = [];
+        if (subj.sections) {
+            subj.sections.forEach(function(sec) {
+                (sec.items || []).forEach(function(it, i) { lists.push({ it: it, sk: sec.key, i: i }); });
+            });
+        } else if (subj.items) {
+            subj.items.forEach(function(it, i) { lists.push({ it: it, sk: '', i: i }); });
+        }
+        if (!query) return;
+        lists.forEach(function(row) {
+            if (match(row.it.code) || match(row.it.note) || match(row.it.teacher)) {
+                out.push({ icon: 'fa-file-lines', label: (row.it.code || 'ورقة') + (row.it.note ? ' — ' + row.it.note : ''), sub: nm, action: function() { p12GotoSubject(subj.id, row.it.code || ''); } });
+            }
+        });
+    });
+    (appState.notes || []).forEach(function(n) {
+        if (match(n.title) || match(n.content)) {
+            out.push({ icon: 'fa-note-sticky', label: n.title || 'بدون عنوان', sub: 'ملاحظة: ' + subjectNameById(n.subjectId), action: function() {
+                switchTab('notes');
+                var s = document.getElementById('notesSearch');
+                if (s) s.value = n.title || '';
+                if (typeof renderNotes === 'function') renderNotes();
+                p12ClosePalette();
+            } });
+        }
+    });
+    if (query) {
+        (appState.homework || []).forEach(function(hw) {
+            var title = hw.title || hw.name || hw.subject || hw.subjectName || 'فرض';
+            if (match(title) || match(hw.note)) {
+                out.push({ icon: 'fa-clipboard-list', label: title, sub: 'فرض', action: function() { switchTab('homework'); p12ClosePalette(); } });
+            }
+        });
+    }
+    return out.slice(0, 25);
+}
+function p12RenderPalette() {
+    var inp = document.getElementById('p12PaletteInput');
+    var list = document.getElementById('p12PaletteList');
+    if (!list) return;
+    p12PaletteItems = p12BuildPaletteResults(inp ? inp.value : '');
+    if (p12PaletteIndex >= p12PaletteItems.length) p12PaletteIndex = 0;
+    if (!p12PaletteItems.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500 p-3 text-center">لا نتائج</p>';
+        return;
+    }
+    list.innerHTML = p12PaletteItems.map(function(r, i) {
+        return '<button type="button" onclick="p12RunPalette(' + i + ')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-start ' +
+            (i === p12PaletteIndex ? 'bg-brand-50 dark:bg-brand-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50') + '">' +
+            '<i class="fa-solid ' + r.icon + ' text-brand-500 text-xs w-4"></i>' +
+            '<span class="min-w-0 flex-1"><span class="block text-xs font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.label) + '</span>' +
+            '<span class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">' + escapeHtml(r.sub || '') + '</span></span></button>';
+    }).join('');
+}
+function p12RunPalette(i) {
+    var r = p12PaletteItems[i];
+    if (r && typeof r.action === 'function') r.action();
+}
+function p12PaletteKey(e) {
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        p12PaletteIndex = Math.min(p12PaletteIndex + 1, Math.max(p12PaletteItems.length - 1, 0));
+        p12RenderPalette();
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        p12PaletteIndex = Math.max(p12PaletteIndex - 1, 0);
+        p12RenderPalette();
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        p12RunPalette(p12PaletteIndex);
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        p12ClosePalette();
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        var ov = document.getElementById('p12Palette');
+        if (ov && !ov.classList.contains('hidden')) p12ClosePalette();
+        else p12OpenPalette();
+    }
+});
+
+var _origRenderSubjectsP12 = renderSubjects;
+renderSubjects = function() {
+    _origRenderSubjectsP12();
+    p12UpdateBulkBar();
+};
+
+===== app p14 lines =====
+2682:             p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+
+===== p13 tail 60 =====
+function p13AssignItemFolder(sid, sk, idx, fid) {
+    var arr = (typeof getItemsContainer === 'function') ? getItemsContainer(sid, sk) : null;
+    if (!arr || !arr[idx]) return;
+    arr[idx].folderId = fid || null;
+    p13CloseModal();
+    if (typeof renderSubjects === 'function') renderSubjects();
+    if (typeof saveState === 'function') saveState();
+    if (typeof showToast === 'function') showToast('✓ تم نقل الورقة');
+}
+
+function p13DecorateSubjects() {
+    var c = document.getElementById('subjectsContainer');
+    if (!c) return;
+    c.querySelectorAll('[data-p13-subject]').forEach(function(card) {
+        var sid = card.getAttribute('data-p13-subject');
+        var subj = p13GetSubject(sid);
+        if (!subj) return;
+        var box = card.querySelector('.p-2.space-y-1.custom-scrollbar') || card.querySelector('.p-2.space-y-1');
+        if (!box) return;
+        if (!box.querySelector('.p13-folders')) {
+            box.insertAdjacentHTML('afterbegin', p13RenderFolderBar(subj));
+        }
+        card.querySelectorAll('.subject-item-row').forEach(function(row) {
+            if (row.querySelector('.p13-row-folder')) return;
+            var idx = parseInt(row.getAttribute('data-item-index'), 10);
+            var sk = row.getAttribute('data-section-key') || '';
+            if (isNaN(idx)) return;
+            var arr = (typeof getItemsContainer === 'function') ? getItemsContainer(sid, sk) : null;
+            var item = arr ? arr[idx] : null;
+            if (!item) return;
+            var f = item.folderId ? p13GetFolder(subj, item.folderId) : null;
+            var label = f ? f.name : 'مجلد';
+            var btn = '<button type="button" class="p13-row-folder" title="نقل إلى مجلد" onclick="p13OpenItemFolderPick(\'' + sid + '\',\'' + sk + '\',' + idx + ')"><i class="fa-solid fa-folder"></i><span>' + p13Esc(label) + '</span></button>';
+            var second = row.children && row.children[1];
+            var line = (second && second.classList && second.classList.contains('flex')) ? second : row.firstElementChild;
+            if (line && line.classList && line.classList.contains('flex')) line.insertAdjacentHTML('beforeend', btn);
+            else row.insertAdjacentHTML('afterbegin', btn);
+        });
+    });
+}
+
+/* ——— تغليف دوال app.js ——— */
+var _p13OrigRenderItemRow = renderItemRow;
+renderItemRow = function(subjId, secKey, item, idx, search, filter) {
+    if (!p13ItemAllowed(subjId, item)) return '';
+    return _p13OrigRenderItemRow.apply(this, arguments);
+};
+var _p13OrigRenderMemRow = renderMemorizationItemRow;
+renderMemorizationItemRow = function(subjId, item, idx, search, filter) {
+    if (!p13ItemAllowed(subjId, item)) return '';
+    return _p13OrigRenderMemRow.apply(this, arguments);
+};
+var _p13OrigRenderSubjects = renderSubjects;
+renderSubjects = function() {
+    var r = _p13OrigRenderSubjects.apply(this, arguments);
+    try { p13DecorateSubjects(); } catch (e) { console.warn('p13DecorateSubjects error', e); }
+    return r;
+};
+
+p13StyleOnce();
+
+===== p13b tail 80 =====
+
+function p13LoadScriptOnce(src, key) {
+    if (window[key]) return Promise.resolve();
+    return new Promise(function(resolve, reject) {
+        var existing = document.querySelector('script[data-p13-lib="' + key + '"]');
+        if (existing) {
+            existing.addEventListener('load', function() { resolve(); });
+            existing.addEventListener('error', function() { reject(new Error('load_failed')); });
+            return;
+        }
+        var s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.setAttribute('data-p13-lib', key);
+        s.onload = function() { resolve(); };
+        s.onerror = function() { reject(new Error('load_failed')); };
+        document.head.appendChild(s);
+    });
+}
+
+function p13EnsurePdfLibs() {
+    var libs = [];
+    libs.push(window.html2canvas ? Promise.resolve() : p13LoadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', 'html2canvas'));
+    libs.push((window.jspdf && window.jspdf.jsPDF) ? Promise.resolve() : p13LoadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'jspdf'));
+    return Promise.all(libs);
+}
+
+function p13ExportNotesPDF() {
+    var notes = p13CurrentNotesForExport();
+    if (typeof showToast === 'function') showToast('⏳ جاري إنشاء PDF...');
+    var holder = document.createElement('div');
+    holder.id = 'p13PdfHolder';
+    holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:794px;background:#fff;z-index:-1;';
+    holder.innerHTML = p13BuildExportDocHtml(notes);
+    document.body.appendChild(holder);
+    var doc = holder.firstElementChild;
+    var cleanup = function() {
+        var h = document.getElementById('p13PdfHolder');
+        if (h && h.parentNode) h.parentNode.removeChild(h);
+    };
+    p13EnsurePdfLibs().then(function() {
+        return window.html2canvas(doc, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+    }).then(function(canvas) {
+        var jsPDF = window.jspdf.jsPDF;
+        var pdf = new jsPDF('p', 'mm', 'a4');
+        var pageW = 190, pageH = 277;
+        var pxPerMm = canvas.width / pageW;
+        var slicePx = Math.floor(pageH * pxPerMm);
+        var pageCount = Math.max(1, Math.ceil(canvas.height / slicePx));
+        var temp = document.createElement('canvas');
+        var ctx = temp.getContext('2d');
+        for (var p = 0; p < pageCount; p++) {
+            var srcY = p * slicePx;
+            var hPx = Math.min(slicePx, canvas.height - srcY);
+            temp.width = canvas.width;
+            temp.height = hPx;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, temp.width, temp.height);
+            ctx.drawImage(canvas, 0, srcY, canvas.width, hPx, 0, 0, canvas.width, hPx);
+            if (p > 0) pdf.addPage();
+            pdf.addImage(temp.toDataURL('image/jpeg', 0.92), 'JPEG', 10, 10, pageW, hPx / pxPerMm);
+        }
+        pdf.save('study-notes-' + p13FmtDate(new Date()) + '.pdf');
+        if (typeof showToast === 'function') showToast('✓ تم تصدير PDF');
+    }).catch(function(err) {
+        console.error('p13 export pdf error', err);
+        if (typeof showToast === 'function') showToast('❌ تعذّر إنشاء PDF. تحقق من اتصالك بالإنترنت.');
+    }).then(cleanup);
+}
+
+if (typeof switchTab === 'function') {
+    var _p13OrigSwitchTab = switchTab;
+    switchTab = function() {
+        var r = _p13OrigSwitchTab.apply(this, arguments);
+        try { p13DecorateNotes(); } catch (e) { console.warn('p13 switchTab decorate error', e); }
+        return r;
+    };
+}
+
+p13bStyle();
+
+===== index tab-extract section =====
+--- line 1211 ---
+<!-- ===== تبويب الاستخراج حسب المدة ===== -->
+<section id="tab-extract" class="hidden">
+    <div class="bg-gradient-to-r from-violet-500 to-purple-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">
+                <i class="fa-solid fa-file-export"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-black">📄 الاستخراج حسب المدة</h3>
+                <p class="text-[11px] text-violet-100 mt-0.5">اختر الفترة والخيارات ثم صدّر تقريرك PDF أو صورة</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+
+===== index tab-calculator section =====
+--- line 1415 ---
+     ============================================================ -->
+<section id="tab-calculator" class="hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-6 mb-4 text-center">
+        <h3 class="text-xl font-black text-slate-900 dark:text-white mb-4">
+            <i class="fa-solid fa-calculator text-brand-500 me-2"></i>
+            الحاسبة (Mathda)
+        </h3>
+        <iframe src="https://mathda.com/calculator" title="Mathda Calculator"
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700"
+
+===== index sections ids =====
+730: <section id="tab-checklist">
+761: <section id="tab-timetable" class="hidden">
+791: <section id="tab-homework" class="hidden">
+821: <section id="tab-stats" class="hidden">
+903: <section id="tab-tutoring" class="hidden">
+923: <section id="tab-progress" class="hidden">
+1092: <section id="tab-results" class="hidden">
+1180: <section id="tab-fards" class="hidden">
+1211: <section id="tab-extract" class="hidden">
+1255: <section id="tab-preparation" class="hidden">
+1306: <section id="tab-series" class="hidden">
+1324: <section id="tab-exams" class="hidden">
+1392: <section id="tab-notes" class="hidden">
+1415: <section id="tab-calculator" class="hidden">
+1434: <section id="tab-social" class="hidden">
+
+===== index scripts tail =====
+                <p class="font-black text-slate-900 dark:text-white">🎉 ما شاء الله!</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">لا توجد أوراق غير منجزة في هذا القسم</p>
+            </div>
+            <div id="wheelControls" class="flex gap-2">
+                <button onclick="spinWheel()" id="spinBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-black text-base shadow-lg transition-all">
+                    <i class="fa-solid fa-rotate me-2"></i>
+                    أدر العجلة
+                </button>
+                <button onclick="closeWheelModal()" class="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<input type="file" id="globalUploadInput" accept="image/*,application/pdf" class="hidden" onchange="onGlobalUploadChange(event)">
+
+<!-- ===== عارض المرفقات ===== -->
+<div id="attachmentViewerModal" class="fixed inset-0 z-[140] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 hidden" onclick="if(event.target===this) closeAttachmentViewer()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 id="attachmentViewerTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">مرفق</h3>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="attachmentViewerReplace" onclick="replaceCurrentAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>
+                <a id="attachmentViewerOpen" href="#" target="_blank" rel="noopener" class="text-[11px] font-bold text-brand-600 dark:text-brand-400"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح في نافذة</a>
+                <button onclick="closeAttachmentViewer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        <div id="attachmentViewerBody" class="flex-1 overflow-auto p-3 bg-slate-100 dark:bg-slate-900 flex items-center justify-center min-h-[200px]"></div>
+    </div>
+</div>
+
+<div id="printArea"></div>
+</body>
+</html>
+
+===== index settings form tail =====
+--- line 1559 ---
+<div id="settingsModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+
+===== index settings form buttons =====
+--- line 1565 ---
+        <form onsubmit="saveProfileSettings(event)" class="space-y-3">
+            <div class="flex flex-col items-center mb-2">
+                <img id="settingsAvatarPreview" class="w-16 h-16 rounded-2xl object-cover border-2 border-brand-500 bg-slate-100 dark:bg-slate-700" src="" alt="">
+                <input type="file" id="avatarFileInput" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden">
+                <button type="button" onclick="document.getElementById('avatarFileInput').click()" class="text-xs font-semibold text-brand-600 dark:text-brand-400 mt-2 hover:underline">تغيير الصورة</button>
+            </div>
+
+===== db getUserData+saveUserData =====
+async function getUserData(userId) {
+    var result = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId]);
+    return result.rows[0] || null;
+}
+
+async function saveUserData(userId, data) {
+    await pool.query(`
+        UPDATE user_data SET
+            subjects = $1,
+            timetable = $2,
+            homework = $3,
+            preparation = $4,
+            prep_checked = $5,
+            extras = $6,
+            lang = $7,
+            dark_mode = $8,
+            updated_at = NOW()
+        WHERE user_id = $9
+    `, [
+        JSON.stringify(data.subjects || []),
+        JSON.stringify(data.timetable || {}),
+        JSON.stringify(data.homework || []),
+        JSON.stringify(data.preparation || {}),
+        JSON.stringify(data.prepChecked || { date: null, checked: {} }),
+        JSON.stringify(data.extras || {}),
+        data.lang || 'ar',
+        data.darkMode ? 1 : 0,
+        userId
+    ]);
+}
+
+/* ============================================================
+   التصدير
+   ============================================================ */
+/* ============================================================
+   دالة نسخ الإعدادات من مستخدم موجود
+   تنسخ: المواد (بدون أوراق) + الجدول + إعدادات الملف
+   ============================================================ */
+/* تحديث اسم المستخدم */
+async function updateUserName(userId, newName) {
+    var result = await pool.query(
+        'UPDATE users SET name = $1 WHERE id = $2 RETURNING id',
+
+===== db getRecentProgress+focus =====
+async function getDailyProgress(userId, day) {
+    var result = await pool.query(
+        'SELECT * FROM daily_progress WHERE user_id = $1 AND day = $2',
+        [userId, day]
+    );
+    return result.rows[0] || null;
+}
+
+/* جلب كل تقدم الأسبوع الأخير */
+async function getRecentProgress(userId, days) {
+    var result = await pool.query(`
+        SELECT * FROM daily_progress 
+        WHERE user_id = $1 AND day >= CURRENT_DATE - $2::int
+        ORDER BY day DESC
+    `, [userId, days || 30]);
+    return result.rows;
+}
+
+/* إنشاء أو تحديث تقدم اليوم */
+async function upsertDailyProgress(userId, day, data) {
+    /* تحقق أولاً */
+    var existing = await getDailyProgress(userId, day);
+    
+
+===== db getRecentFocusSessions =====
+async function getRecentFocusSessions(userId, days) {
+    var result = await pool.query(`
+        SELECT * FROM focus_sessions 
+        WHERE user_id = $1 
+            AND started_at >= NOW() - ($2 || ' days')::interval
+            AND ended_at IS NOT NULL
+        ORDER BY started_at DESC
+    `, [userId, days || 7]);
+    return result.rows;
+}
+
+/* إحصائيات الوقت */
+async function getFocusStats(userId, days) {
+    var result = await pool.query(`
+
+===== db getExamResults =====
+async function getExamResults(userId) {
+    var result = await pool.query(
+        'SELECT * FROM exam_results WHERE user_id = $1 ORDER BY exam_date DESC, created_at DESC',
+        [userId]
+    );
+    return result.rows;
+}
+
+/* جلب نتيجة واحدة */
+async function getExamResultById(resultId, userId) {
+    var result = await pool.query(
+
+===== db getExamSchedule =====
+async function getExamSchedule(userId) {
+    var result = await pool.query(
+        'SELECT * FROM exam_schedule WHERE user_id = $1 ORDER BY exam_date ASC, time_start ASC, created_at ASC',
+        [userId]
+    );
+    return result.rows;
+}
+
+/* جلب فرض واحد */
+async function getExamScheduleById(scheduleId, userId) {
+    var result = await pool.query(
+        'SELECT * FROM exam_schedule WHERE id = $1 AND user_id = $2',
