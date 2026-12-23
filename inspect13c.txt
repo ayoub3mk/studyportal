@@ -1,0 +1,226 @@
+===== app.js 380-470 =====
+380:             });
+381:         } else if (s.items) {
+382:             s.items.forEach(function(it) { total++; if (it.checked) done++; });
+383:         }
+384:     });
+385:     var pct = total > 0 ? Math.round(done / total * 100) : 0;
+386:     document.getElementById('overallPercentage').textContent = pct;
+387:     document.getElementById('completedItemsCount').textContent = done;
+388:     document.getElementById('totalItemsCount').textContent = total;
+389:     var circle = document.getElementById('progressCircle');
+390:     if (circle) {
+391:         var circ = 2 * Math.PI * 20;
+392:         circle.style.strokeDashoffset = circ - (pct / 100) * circ;
+393:     }
+394: }
+395: 
+396: /* ============================================================
+397:    الجزء 9: المواد
+398:    ============================================================ */
+399: /* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
+400: function waelQuickFilter(val) {
+401:     var s = document.getElementById('filterSelect');
+402:     if (s) s.value = val;
+403:     renderSubjects();
+404: }
+405: 
+406: function renderSubjects() {
+407:     var c = document.getElementById('subjectsContainer');
+408:     if (!c) return;
+409:     c.innerHTML = '';
+410:     var si = document.getElementById('searchInput');
+411:     var fi = document.getElementById('filterSelect');
+412:     var search = si ? si.value.toLowerCase().trim() : '';
+413:     var filter = fi ? fi.value : 'all';
+414:     var today = new Date(); today.setHours(0, 0, 0, 0);
+415: 
+416:     p12OrderedSubjects().forEach(function(subj) {
+417:         var total = 0, done = 0;
+418:         if (subj.sections) {
+419:             subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { total++; if (it.checked) done++; }); });
+420:         } else if (subj.items) {
+421:             subj.items.forEach(function(it) { total++; if (it.checked) done++; });
+422:         }
+423:         var subPct = total > 0 ? Math.round(done / total * 100) : 0;
+424:         var nm = displayName(subj);
+425:         var isMem = isMemorizationSubject(subj);
+426:         var tagText = (subj.tags || []).join(' ').toLowerCase();
+427:         var nameMatch = !!search && (nm.toLowerCase().indexOf(search) !== -1 || tagText.indexOf(search) !== -1);
+428:         var rowSearch = nameMatch ? '' : search;
+429: 
+430:         var examBadge = '';
+431:         if (subj.examDate) {
+432:             var d = new Date(subj.examDate);
+433:             var diff = Math.ceil((d - today) / 86400000);
+434:             var cls = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
+435:             var txt = d.toLocaleDateString(localeTag());
+436:             if (diff < 0) { cls = 'bg-red-100 text-red-700'; txt = 'انتهى'; }
+437:             else if (diff === 0) { cls = 'bg-amber-100 text-amber-800'; txt = t('dayToday'); }
+438:             else if (diff <= 3) { cls = 'bg-amber-100 text-amber-800'; txt = 'بعد ' + diff + ' ' + t('dayCount'); }
+439:             examBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md ' + cls + '"><i class="fa-solid fa-calendar-check me-1"></i>' + escapeHtml(txt) + '</span>';
+440:         }
+441: 
+442:                var itemsHtml = '';
+443:        /* إخفاء البطاقة إذا لم يطابق البحث/الفلتر أي عنصر (إلا إذا طابق اسم المادة) */
+444:        if (search || filter !== 'all') {
+445:            var visibleCount = 0;
+446:            if (subj.sections) {
+447:                subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { if (itemMatchesFilter(it, rowSearch, filter)) visibleCount++; }); });
+448:            } else if (subj.items) {
+449:                subj.items.forEach(function(it) { if (itemMatchesFilter(it, rowSearch, filter)) visibleCount++; });
+450:            }
+451:            if (visibleCount === 0) return;
+452:        }
+453:        if (subj.sections) {
+454:     subj.sections.forEach(function(sec) {
+455:         var badgeText = sec.key === '1' ? t('sectionControl1') : t('sectionControl2');
+456:         /* رأس القسم + زر عجلة الحظ */
+457:         itemsHtml += '<div class="wael-sec-head flex items-center justify-between gap-2 px-2 py-1.5 my-1">';
+458:         itemsHtml += '<div class="flex items-center gap-2">';
+459:         itemsHtml += '<span class="wael-sec-badge inline-flex items-center justify-center w-5 h-5 text-[10px] font-black">' + sec.key + '</span>';
+460:         itemsHtml += '<span class="wael-sec-title text-[11px] font-bold">' + badgeText + '</span>';
+461:         itemsHtml += '</div>';
+462:         itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', \'' + sec.key + '\')" title="عجلة الحظ — اختر ورقة عشوائية" class="wael-wheel-btn flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold transition-all hover:scale-105 active:scale-95">';
+463:         itemsHtml += '<i class="fa-solid fa-dice"></i>';
+464:         itemsHtml += '<span>عجلة</span>';
+465:         itemsHtml += '</button>';
+466:         itemsHtml += '</div>';
+467:         sec.items.forEach(function(item, idx) {
+468:             itemsHtml += renderItemRow(subj.id, sec.key, item, idx, rowSearch, filter);
+469:         });
+470:         /* زر إضافة ورقة للقسم */
+
+===== app.js 7150-7202 =====
+7150:     renderPendingFileUI('note');
+7151:     document.getElementById('noteModal').classList.remove('hidden');
+7152: }
+7153: 
+7154: function closeNoteModal() {
+7155:     document.getElementById('noteModal').classList.add('hidden');
+7156:     pendingNoteFile = null;
+7157:     if (typeof checkTutorialCompletionAfterAdd === 'function') {
+7158:         checkTutorialCompletionAfterAdd();
+7159:     }
+7160: }
+7161: 
+7162: function saveNote() {
+7163:     var title = document.getElementById('noteTitle').value.trim();
+7164:     var content = document.getElementById('noteContent').value.trim();
+7165:     if (!title && !content) { alert('اكتب عنوانًا أو نصًا'); return; }
+7166:     var data = {
+7167:         subjectId: document.getElementById('noteSubject').value,
+7168:         title: title,
+7169:         content: content,
+7170:         color: document.getElementById('noteColor').value,
+7171:         pinned: document.getElementById('notePin').checked,
+7172:         file: pendingNoteFile || null,
+7173:         updatedAt: Date.now()
+7174:     };
+7175:     if (!appState.notes) appState.notes = [];
+7176:     if (editingNoteId) {
+7177:         var n = appState.notes.find(function(x) { return x.id === editingNoteId; });
+7178:         if (n) { Object.keys(data).forEach(function(k) { n[k] = data[k]; }); }
+7179:     } else {
+7180:         data.id = 'note_' + Date.now();
+7181:         appState.notes.push(data);
+7182:     }
+7183:     closeNoteModal();
+7184:     renderNotes();
+7185:     saveState();
+7186: }
+7187: 
+7188: function toggleNotePin(id) {
+7189:     var n = (appState.notes || []).find(function(x) { return x.id === id; });
+7190:     if (!n) return;
+7191:     n.pinned = !n.pinned;
+7192:     renderNotes();
+7193:     saveState();
+7194: }
+7195: 
+7196: function deleteNote(id) {
+7197:     if (!confirm('حذف هذه الملاحظة؟')) return;
+7198:     appState.notes = (appState.notes || []).filter(function(x) { return x.id !== id; });
+7199:     renderNotes();
+7200:     saveState();
+7201: }
+7202: 
+
+===== grep subjectsContainer in app.js =====
+407:     var c = document.getElementById('subjectsContainer');
+13972:         var cards = document.querySelectorAll('#subjectsContainer .wael-subject-card');
+
+===== grep subjectsContainer in index.html =====
+757:             <div id="subjectsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+
+===== defaults.js (first 5000) =====
+/* ============================================================
+   الجزء 2: البيانات الافتراضية
+   ============================================================ */
+function getDefaultSubjects() {
+    return [
+        { id: "subj_math", name: { ar: "رياضيات", fr: "Mathématiques", en: "Mathematics" }, examDate: "", sections: [
+            { key: "1", labelKey: "sectionControl1", badgeKey: "1", items: [
+                {code:"2025",checked:false,note:"",link:""},{code:"2025",checked:false,note:"",link:""},
+                {code:"2023",checked:false,note:"",link:""},{code:"2022",checked:false,note:"",link:""},
+                {code:"2021C",checked:false,note:"",link:""},{code:"2019C",checked:false,note:"",link:""},
+                {code:"2009C",checked:false,note:"",link:""},{code:"2015C",checked:false,note:"",link:""},
+                {code:"2012C",checked:false,note:"",link:""},{code:"2018P2",checked:false,note:"",link:""},
+                {code:"2019P2",checked:false,note:"",link:""},{code:"2021P2",checked:false,note:"",link:""},
+                {code:"2024E",checked:false,note:"",link:""}
+            ]},
+            { key: "2", labelKey: "sectionControl2", badgeKey: "2", items: [
+                {code:"2015C",checked:false,note:"",link:""},{code:"2014C",checked:false,note:"",link:""},
+                {code:"2013C",checked:false,note:"",link:""},{code:"2012C",checked:false,note:"",link:""},
+                {code:"2017C",checked:false,note:"",link:""},{code:"2021C",checked:false,note:"",link:""},
+                {code:"2025",checked:false,note:"",link:""},{code:"2023",checked:false,note:"",link:""},
+                {code:"2021P2",checked:false,note:"",link:""},{code:"2019P2",checked:false,note:"",link:""},
+                {code:"2024E",checked:false,note:"",link:""}
+            ]}
+        ]},
+        { id: "subj_phy", name: { ar: "العلوم الفيزيائية", fr: "Physique", en: "Physics" }, examDate: "", items: [
+            {code:"2011C",checked:false,note:"",link:""},{code:"2010C",checked:false,note:"",link:""},
+            {code:"2012C",checked:false,note:"",link:""},{code:"2013C",checked:false,note:"",link:""},
+            {code:"2014C",checked:false,note:"",link:""},{code:"2015C",checked:false,note:"",link:""},
+            {code:"2017C",checked:false,note:"",link:""},{code:"2020C",checked:false,note:"",link:""},
+            {code:"2021C",checked:false,note:"",link:""},{code:"2023C",checked:false,note:"",link:""},
+            {code:"2025C",checked:false,note:"",link:""},{code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_svt", name: { ar: "علوم الحياة والأرض", fr: "SVT", en: "Science of Life & Earth" }, examDate: "", items: [
+            {code:"2020C",checked:false,note:"",link:""},{code:"2020",checked:false,note:"",link:""},
+            {code:"2017C",checked:false,note:"",link:""},{code:"2017",checked:false,note:"",link:""},
+            {code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_fr", name: { ar: "الفرنسية", fr: "Français", en: "French" }, examDate: "", items: [
+            {code:"2015",checked:false,note:"",link:""},{code:"2016",checked:false,note:"",link:""},
+            {code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_his", name: { ar: "التاريخ", fr: "Histoire", en: "History" }, examDate: "", items: [
+            {code:"2018",checked:false,note:"",link:""},{code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_ar", name: { ar: "العربية", fr: "Arabe", en: "Arabic" }, examDate: "", items: [
+            {code:"2018GF",checked:false,note:"",link:""},{code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_geo", name: { ar: "الجغرافيا", fr: "Géographie", en: "Geography" }, examDate: "", items: [
+            {code:"2018",checked:false,note:"",link:""},{code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_civ", name: { ar: "التربية المدنية", fr: "Éducation civique", en: "Civic Education" }, examDate: "", items: [
+            {code:"2018",checked:false,note:"",link:""},{code:"2024E",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_tech", name: { ar: "التكنولوجيا", fr: "Technologie", en: "Technology" }, examDate: "", items: [
+            {code:"2021",checked:false,note:"",link:""},{code:"2024EC",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_eng", name: { ar: "الإنجليزية", fr: "Anglais", en: "English" }, examDate: "", items: [
+            {code:"?",checked:false,note:"",link:""},{code:"2024EC",checked:false,note:"",link:""}
+        ]},
+        { id: "subj_isl", name: { ar: "التربية الإسلامية", fr: "Éducation islamique", en: "Islamic Studies" }, examDate: "", items: [
+            {code:"2018",checked:false,note:"",link:""}
+        ]}
+    ];
+}
+
+function getDefaultTimetable() {
+    return {
+        monday: [
+            {subjectId:"subj_math", room:"ق28", start:"08:00", end:"10:00", week:"AB"},
+            {subjectId:"subj_svt", room:"تب3", sta
