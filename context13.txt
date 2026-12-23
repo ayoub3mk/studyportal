@@ -1,500 +1,86 @@
-=== renderSubjects lines 406-640 ===
-406: function renderSubjects() {
-407:     var c = document.getElementById('subjectsContainer');
-408:     if (!c) return;
-409:     c.innerHTML = '';
-410:     var si = document.getElementById('searchInput');
-411:     var fi = document.getElementById('filterSelect');
-412:     var search = si ? si.value.toLowerCase().trim() : '';
-413:     var filter = fi ? fi.value : 'all';
-414:     var today = new Date(); today.setHours(0, 0, 0, 0);
-415: 
-416:     p12OrderedSubjects().forEach(function(subj) {
-417:         var total = 0, done = 0;
-418:         if (subj.sections) {
-419:             subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { total++; if (it.checked) done++; }); });
-420:         } else if (subj.items) {
-421:             subj.items.forEach(function(it) { total++; if (it.checked) done++; });
-422:         }
-423:         var subPct = total > 0 ? Math.round(done / total * 100) : 0;
-424:         var nm = displayName(subj);
-425:         var isMem = isMemorizationSubject(subj);
-426:         var tagText = (subj.tags || []).join(' ').toLowerCase();
-427:         var nameMatch = !!search && (nm.toLowerCase().indexOf(search) !== -1 || tagText.indexOf(search) !== -1);
-428:         var rowSearch = nameMatch ? '' : search;
-429: 
-430:         var examBadge = '';
-431:         if (subj.examDate) {
-432:             var d = new Date(subj.examDate);
-433:             var diff = Math.ceil((d - today) / 86400000);
-434:             var cls = 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300';
-435:             var txt = d.toLocaleDateString(localeTag());
-436:             if (diff < 0) { cls = 'bg-red-100 text-red-700'; txt = 'انتهى'; }
-437:             else if (diff === 0) { cls = 'bg-amber-100 text-amber-800'; txt = t('dayToday'); }
-438:             else if (diff <= 3) { cls = 'bg-amber-100 text-amber-800'; txt = 'بعد ' + diff + ' ' + t('dayCount'); }
-439:             examBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md ' + cls + '"><i class="fa-solid fa-calendar-check me-1"></i>' + escapeHtml(txt) + '</span>';
-440:         }
-441: 
-442:                var itemsHtml = '';
-443:        /* إخفاء البطاقة إذا لم يطابق البحث/الفلتر أي عنصر (إلا إذا طابق اسم المادة) */
-444:        if (search || filter !== 'all') {
-445:            var visibleCount = 0;
-446:            if (subj.sections) {
-447:                subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { if (itemMatchesFilter(it, rowSearch, filter)) visibleCount++; }); });
-448:            } else if (subj.items) {
-449:                subj.items.forEach(function(it) { if (itemMatchesFilter(it, rowSearch, filter)) visibleCount++; });
-450:            }
-451:            if (visibleCount === 0) return;
-452:        }
-453:        if (subj.sections) {
-454:     subj.sections.forEach(function(sec) {
-455:         var badgeText = sec.key === '1' ? t('sectionControl1') : t('sectionControl2');
-456:         /* رأس القسم + زر عجلة الحظ */
-457:         itemsHtml += '<div class="wael-sec-head flex items-center justify-between gap-2 px-2 py-1.5 my-1">';
-458:         itemsHtml += '<div class="flex items-center gap-2">';
-459:         itemsHtml += '<span class="wael-sec-badge inline-flex items-center justify-center w-5 h-5 text-[10px] font-black">' + sec.key + '</span>';
-460:         itemsHtml += '<span class="wael-sec-title text-[11px] font-bold">' + badgeText + '</span>';
-461:         itemsHtml += '</div>';
-462:         itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', \'' + sec.key + '\')" title="عجلة الحظ — اختر ورقة عشوائية" class="wael-wheel-btn flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold transition-all hover:scale-105 active:scale-95">';
-463:         itemsHtml += '<i class="fa-solid fa-dice"></i>';
-464:         itemsHtml += '<span>عجلة</span>';
-465:         itemsHtml += '</button>';
-466:         itemsHtml += '</div>';
-467:         sec.items.forEach(function(item, idx) {
-468:             itemsHtml += renderItemRow(subj.id, sec.key, item, idx, rowSearch, filter);
-469:         });
-470:         /* زر إضافة ورقة للقسم */
-471:         itemsHtml += '<button onclick="quickAddItem(\'' + subj.id + '\', \'' + sec.key + '\')" class="w-full mt-1 py-2 px-3 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">';
-472:         itemsHtml += '<i class="fa-solid fa-plus"></i>';
-473:         itemsHtml += '<span>إضافة ورقة</span>';
-474:         itemsHtml += '</button>';
-475:     });
-476: } else if (subj.items) {
-477:     /* رأس المادة + زر عجلة الحظ */
-478:     itemsHtml += '<div class="flex items-center justify-between gap-2 px-2 py-1.5 my-1 rounded-lg bg-orange-50 dark:bg-orange-950/30 border-e-2 border-brand-500">';
-479:     itemsHtml += '<div class="flex items-center gap-2">';
-480:             itemsHtml += '<span class="wael-sec-badge inline-flex items-center justify-center w-5 h-5 text-[10px] font-black"><i class="fa-solid ' + (isMem ? 'fa-brain' : 'fa-book') + '"></i></span>';
-481:         itemsHtml += '<span class="wael-sec-title text-[11px] font-bold">' + escapeHtml(nm) + '</span>';
-482:     itemsHtml += '</div>';
-483:     itemsHtml += '<button onclick="openWheelOfFortune(\'' + subj.id + '\', null)" title="عجلة الحظ — اختر ورقة عشوائية" class="wael-wheel-btn flex items-center gap-1 px-2.5 py-1 text-[10px] font-bold transition-all hover:scale-105 active:scale-95">';
-484:     itemsHtml += '<i class="fa-solid fa-dice"></i>';
-485:     itemsHtml += '<span>عجلة</span>';
-486:     itemsHtml += '</button>';
-487:     itemsHtml += '</div>';
-488:     
-489:     /* الأوراق / دروس الحفظ */
-490:     subj.items.forEach(function(item, idx) {
-491:         itemsHtml += isMem
-492:             ? renderMemorizationItemRow(subj.id, item, idx, rowSearch, filter)
-493:             : renderItemRow(subj.id, null, item, idx, rowSearch, filter);
-494:     });
-495:     
-496:     /* زر إضافة ورقة / درس للمادة */
-497:     itemsHtml += '<button onclick="quickAddItem(\'' + subj.id + '\', null)" class="w-full mt-1 py-2 px-3 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-brand-500 hover:bg-brand-50 dark:hover:bg-brand-950/30 text-slate-500 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 text-[11px] font-bold transition-colors flex items-center justify-center gap-1.5">';
-498:     itemsHtml += '<i class="fa-solid fa-plus"></i>';
-499:     itemsHtml += '<span>' + (isMem ? 'إضافة درس' : 'إضافة ورقة') + '</span>';
-500:     itemsHtml += '</button>';
-501: }
-502: 
-503:         /* الورقة الجاية (أول ورقة غير منجزة) + كبسولة الفلتر */
-504:         var nextItem = null;
-505:         if (subj.sections) {
-506:             for (var nx = 0; nx < subj.sections.length && !nextItem; nx++) {
-507:                 var nxs = subj.sections[nx].items || [];
-508:                 for (var nk = 0; nk < nxs.length; nk++) {
-509:                     if (!nxs[nk].checked) { nextItem = nxs[nk]; break; }
-510:                 }
-511:             }
-512:         } else if (subj.items) {
-513:             for (var nk2 = 0; nk2 < subj.items.length; nk2++) {
-514:                 if (!subj.items[nk2].checked) { nextItem = subj.items[nk2]; break; }
-515:             }
-516:         }
-517:         var nextText = 'كلش منجز 🎉';
-518:         if (nextItem) {
-519:             var nextMain = nextItem.code || nextItem.label || nextItem.title || nextItem.name || nextItem.note || 'ورقة';
-520:             nextText = nextMain + ((nextItem.code && nextItem.note) ? (' — ' + nextItem.note) : '');
-521:         }
-522: 
-523:         var card = document.createElement('div');
-524:         card.className = 'wael-subject-card bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
-525:         if (subj.color) card.style.borderTop = '4px solid ' + subj.color;
-526:         var ch = '';
-527:         ch += '<div class="wael-subject-head p-3">';
-528:         ch += '<div class="flex items-center justify-between gap-2">';
-529:         ch += '<div class="flex items-center gap-2 min-w-0">';
-530:         ch += '<span class="wael-face" aria-hidden="true"><span class="wael-eye"><span class="wael-pupil"></span></span><span class="wael-eye"><span class="wael-pupil"></span></span></span>';
-531:         ch += '<h3 class="font-bold text-sm text-white truncate">' + escapeHtml(nm) + '</h3>';
-532:         ch += '</div>';
-533:         ch += '<div class="flex items-center gap-1 flex-shrink-0">';
-534:         ch += '<button onclick="p12ToggleFavorite(\'' + subj.id + '\')" title="مفضلة" class="wael-head-btn w-6 h-6 text-[10px]">' + (subj.favorite ? '<i class="fa-solid fa-star text-amber-300"></i>' : '<i class="fa-regular fa-star"></i>') + '</button>';
-535:         ch += '<button onclick="p12OpenColorModal(\'' + subj.id + '\')" title="لون المادة" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-palette"></i></button>';
-536:         ch += '<button onclick="p12OpenTagModal(\'' + subj.id + '\')" title="وسوم" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-tags"></i></button>';
-537:         ch += '<button onclick="openEditSubject(\'' + subj.id + '\')" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-pen"></i></button>';
-538:         ch += '<button onclick="deleteSubject(\'' + subj.id + '\')" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-trash-can"></i></button>';
-539:         ch += '<span class="wael-count-pill text-[10px] font-bold">' + done + '/' + total + '</span>';
-540:         ch += '</div></div>';
-541:         if (examBadge || (subj.tags && subj.tags.length)) {
-542:             ch += '<div class="mt-1.5 flex flex-wrap items-center gap-1">';
-543:             if (examBadge) ch += examBadge;
-544:             (subj.tags || []).forEach(function(tg) {
-545:                 ch += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/20 text-white border border-white/30">#' + escapeHtml(tg) + '</span>';
-546:             });
-547:             ch += '</div>';
-548:         }
-549:         ch += '<div class="wael-progress"><div style="width:' + subPct + '%"></div></div>';
-550:         ch += '</div>';
-551:         /* بلوك «نقراو مع بعضنا»: حلقة النسبة + الفازة الكحلية الكبيرة + كبسولات الاختيار */
-552:         ch += '<div class="wael-together">';
-553:         ch += '<div class="wael-together-top">';
-554:         ch += '<div class="wael-ring"><span class="wael-ring-val">' + subPct + '<small>%</small></span><span class="wael-ring-lbl">تقدم</span></div>';
-555:         ch += '<div class="wael-together-txt"><b>اختار مهمة، وابدأ</b><span>حاجة وحدة واضحة، بطريقة تخدم، والتليفون على جنب.</span></div>';
-556:         ch += '</div>';
-557:         ch += '<div class="wael-big-vase"><span class="wael-big-vase-kicker"><i class="fa-solid fa-book-open-reader"></i>ورقتك الجاية</span><b class="wael-big-vase-next">' + escapeHtml(nextText) + '</b></div>';
-558:         ch += '<div class="wael-pick">';
-559:         ch += '<button class="wael-pick-btn' + (filter === 'all' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'all\')">' + t('filterAll') + '</button>';
-560:         ch += '<button class="wael-pick-btn' + (filter === 'pending' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'pending\')">' + t('filterPending') + '</button>';
-561:         ch += '<button class="wael-pick-btn' + (filter === 'completed' ? ' is-active' : '') + '" onclick="waelQuickFilter(\'completed\')">' + t('filterCompleted') + '</button>';
-562:         ch += '</div>';
-563:         ch += '</div>';
-564:         ch += '<div class="p-2 space-y-1 custom-scrollbar max-h-[400px] overflow-y-auto">' + itemsHtml + '</div>';
-565:         card.innerHTML = ch;
-566:         c.appendChild(card);
-567:     });
-568:     initSubjectItemDragDrop();
-569:     initWaelEyeTracking();
-570:     waelScheduleEyes();
-571: }
-572: 
-573: /* ============================================================
-574:    عيون المادة: تتبع مؤشر الفأرة دائماً
-575:    ============================================================ */
-576: var _waelPointer = { x: null, y: null, scheduled: false };
-577: function waelUpdateEyes() {
-578:     _waelPointer.scheduled = false;
-579:     var eyes = document.querySelectorAll('.wael-eye');
-580:     if (!eyes.length) return;
-581:     var px = _waelPointer.x, py = _waelPointer.y;
-582:     if (px === null || py === null) {
-583:         px = window.innerWidth / 2;
-584:         py = window.innerHeight / 2;
-585:     }
-586:     for (var i = 0; i < eyes.length; i++) {
-587:         var eye = eyes[i];
-588:         var pupil = eye.firstElementChild;
-589:         if (!pupil) continue;
-590:         var r = eye.getBoundingClientRect();
-591:         if (!r.width || !r.height) continue;
-592:         var dx = px - (r.left + r.width / 2);
-593:         var dy = py - (r.top + r.height / 2);
-594:         var dist = Math.sqrt(dx * dx + dy * dy);
-595:         var maxMove = Math.max(0.5, (eye.clientWidth - pupil.offsetWidth) / 2 - 0.5);
-596:         if (dist < 0.01) {
-597:             pupil.style.transform = 'translate(0px, 0px)';
-598:             continue;
-599:         }
-600:         var move = Math.min(maxMove, dist);
-601:         pupil.style.transform = 'translate(' + (dx / dist * move).toFixed(2) + 'px, ' + (dy / dist * move).toFixed(2) + 'px)';
-602:     }
-603: }
-604: function waelScheduleEyes() {
-605:     if (_waelPointer.scheduled) return;
-606:     _waelPointer.scheduled = true;
-607:     if (window.requestAnimationFrame) requestAnimationFrame(waelUpdateEyes);
-608:     else setTimeout(waelUpdateEyes, 30);
-609: }
-610: function initWaelEyeTracking() {
-611:     if (initWaelEyeTracking.done) return;
-612:     initWaelEyeTracking.done = true;
-613:     var onMove = function(e) {
-614:         _waelPointer.x = e.clientX;
-615:         _waelPointer.y = e.clientY;
-616:         waelScheduleEyes();
-617:     };
-618:     if (window.PointerEvent) {
-619:         document.addEventListener('pointermove', onMove, { passive: true });
-620:     } else {
-621:         document.addEventListener('mousemove', onMove, { passive: true });
-622:     }
-623:     window.addEventListener('scroll', waelScheduleEyes, { passive: true, capture: true });
-624:     window.addEventListener('resize', waelScheduleEyes, { passive: true });
-625: }
-626: 
-627: function itemMatchesFilter(item, search, filter) {
-628:     if (!item) return false;
-629:     var mS = !search ||
-630:         (item.code || '').toLowerCase().indexOf(search) !== -1 ||
-631:         (item.note || '').toLowerCase().indexOf(search) !== -1 ||
-632:         (item.teacher || '').toLowerCase().indexOf(search) !== -1 ||
-633:         !!(item.exercises && item.exercises.label && item.exercises.label.toLowerCase().indexOf(search) !== -1);
-634:     var mF = filter === 'all' || (filter === 'completed' && item.checked) || (filter === 'pending' && !item.checked);
-635:     return mS && mF;
-636: }
-637: function renderItemRow(subjId, secKey, item, idx, search, filter) {
-638:     if (!itemMatchesFilter(item, search, filter)) return '';
-639:     var sk = secKey || '';
-640:     var linkIcon = item.link
-=== renderNotes lines 7200-7320 ===
-7200: }
-7201: 
-7202: function renderNotes() {
-7203:     fillSubjectSelect('notesFilter', 'كل المواد', true);
-7204:     var list = document.getElementById('notesList');
-7205:     if (!list) return;
-7206:     var q = (document.getElementById('notesSearch').value || '').trim().toLowerCase();
-7207:     var filter = document.getElementById('notesFilter').value;
-7208: 
-7209:     var items = (appState.notes || []).filter(function(n) {
-7210:         if (filter && n.subjectId !== filter) return false;
-7211:         if (q && (n.title + ' ' + n.content).toLowerCase().indexOf(q) === -1) return false;
-7212:         return true;
-7213:     });
-7214:     items.sort(function(a, b) {
-7215:         if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
-7216:         return (b.updatedAt || 0) - (a.updatedAt || 0);
-7217:     });
-7218: 
-7219:     if (items.length === 0) {
-7220:         list.innerHTML = '<div class="sm:col-span-2 text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
-7221:             '<i class="fa-solid fa-note-sticky text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
-7222:             '<p class="font-bold text-slate-700 dark:text-slate-300">لا توجد ملاحظات</p></div>';
-7223:         return;
-7224:     }
-7225: 
-7226:     var html = '';
-7227:     items.forEach(function(n) {
-7228:         var cls = NOTE_COLORS[n.color] || NOTE_COLORS.amber;
-7229:         html += '<div class="rounded-2xl border p-3 shadow-sm ' + cls + '">';
-7230:         html += '<div class="flex items-start justify-between gap-2 mb-1">';
-7231:         html += '<p class="text-sm font-black text-slate-900 dark:text-white">' + (n.pinned ? '📌 ' : '') + escapeHtml(n.title || 'بدون عنوان') + '</p>';
-7232:         html += '<div class="flex items-center gap-1 flex-shrink-0">' +
-7233:             '<button onclick="toggleNotePin(\'' + n.id + '\')" class="w-7 h-7 rounded-lg text-slate-500 hover:bg-white/60 dark:hover:bg-slate-700"><i class="fa-solid fa-thumbtack text-xs"></i></button>' +
-7234:             '<button onclick="openNoteModal(\'' + n.id + '\')" class="w-7 h-7 rounded-lg text-slate-500 hover:bg-white/60 dark:hover:bg-slate-700"><i class="fa-solid fa-pen text-xs"></i></button>' +
-7235:             '<button onclick="deleteNote(\'' + n.id + '\')" class="w-7 h-7 rounded-lg text-slate-500 hover:bg-red-100 hover:text-red-600"><i class="fa-solid fa-trash-can text-xs"></i></button></div>';
-7236:         html += '</div>';
-7237:         html += '<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">' + escapeHtml(subjectNameById(n.subjectId)) + '</p>';
-7238:         html += '<p class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words">' + escapeHtml(n.content) + '</p>';
-7239:         if (n.file) html += '<button onclick="openNoteFile(\'' + n.id + '\')" class="mt-1.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/70 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-bold"><i class="fa-solid fa-paperclip"></i>' + escapeHtml(n.file.name || 'مرفق') + '</button>';
-7240:         html += '</div>';
-7241:     });
-7242:     list.innerHTML = html;
-7243: }
-7244: 
-7245: /* -------- ربط التبويبات الجديدة -------- */
-7246: var _origSwitchTabExtras = switchTab;
-7247: switchTab = function(tab) {
-7248:     _origSwitchTabExtras(tab);
-7249:     if (tab === 'series') renderSeries();
-7250:     if (tab === 'notes') renderNotes();
-7251:     if (tab === 'homework' && purgeOldHomework()) renderHomework();
-7252: };
-7253: 
-7254: /* ================== لوحة المدير ================== */
-7255: var ADMIN_USERNAME_CLIENT = 'ayoub_jawedi';
-7256: var _adminUsers = [];
-7257: 
-7258: /* إظهار زر المدير عند دخول شاشة الحساب (للمدير فقط) */
-7259: var _origEnterAccountPanel = enterAccountPanel;
-7260: enterAccountPanel = function() {
-7261:     _origEnterAccountPanel();
-7262:     var b = document.getElementById('adminBtn');
-7263:     if (b) {
-7264:         var isAdmin = !!CURRENT_ACCOUNT && CURRENT_ACCOUNT.role === 'admin';
-7265:         b.classList.toggle('hidden', !isAdmin);
-7266:     }
-7267: };
-7268: 
-7269: function loadAdminOverview() {
-7270:     switchAdminTab(_currentAdminTab || 'overview');
-7271: }
-7272: /* ============================================================
-7273:    فتح لوحة المدير
-7274:    ============================================================ */
-7275: function openAdminPanel() {
-7276:     var modal = document.getElementById('adminModal');
-7277:     if (!modal) {
-7278:         console.error('❌ adminModal غير موجود');
-7279:         return;
-7280:     }
-7281:     modal.classList.remove('hidden');
-7282:     switchAdminTab('overview');
-7283: }
-7284: 
-7285: function closeAdminPanel() {
-7286:     document.getElementById('adminModal').classList.add('hidden');
-7287: }
-7288: 
-7289: function adminAgo(v) {
-7290:     if (!v) return '—';
-7291:     var m = Math.floor((Date.now() - new Date(v).getTime()) / 60000);
-7292:     if (m < 1) return 'الآن';
-7293:     if (m < 60) return 'منذ ' + m + ' د';
-7294:     var h = Math.floor(m / 60);
-7295:     if (h < 24) return 'منذ ' + h + ' س';
-7296:     return 'منذ ' + Math.floor(h / 24) + ' يوم';
-7297: }
-7298: 
-7299: function loadAdminOverview() {
-7300:     var box = document.getElementById('adminContent');
-7301:     box.innerHTML = '<p class="text-center py-8 text-slate-400 text-sm">جارٍ التحميل...</p>';
-7302:     fetch('/api/admin/overview', {
-7303:         credentials: 'include',
-7304:         cache: 'no-store',
-7305:         headers: AUTH_TOKEN ? { 'Authorization': 'Bearer ' + AUTH_TOKEN } : {}
-7306:     })
-7307:     .then(function(r) {
-7308:         if (!r.ok) throw new Error('HTTP ' + r.status);
-7309:         return r.json();
-7310:     })
-7311:     .then(function(d) {
-7312:         _adminUsers = d.users || [];
-7313:     })
-7314:     .catch(function(e) {
-7315:         box.innerHTML = '<p class="text-center py-8 text-red-500 text-sm">تعذّر التحميل: ' + escapeHtml(e.message) + '</p>';
-7316:     });
-7317: }
-7318: 
-7319: function renderAdmin(t) {
-7320:     function card(label, val, color) {
-=== renderApp lines 355-400 ===
-355: function renderApp() {
-356:     document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
-357:     document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
-358:     document.getElementById('viewUserName').textContent = CURRENT_USER.name;
-359:     document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
-360:     document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
-361:     document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
-362:     document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
-363:     document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
-364: 
-365:     updateProgress();
-366:     renderCountdown();
-367:     renderSubjects();
-368:     renderSmartAssistant();
-369:     switchTab(currentTab);
-370:     updateHwBadge();
-371:     renderWeekToggle();
-372: }
-373: 
-374: function updateProgress() {
-375:     var total = 0, done = 0;
-376:     appState.subjects.forEach(function(s) {
-377:         if (s.sections) {
-378:             s.sections.forEach(function(sec) {
-379:                 sec.items.forEach(function(it) { total++; if (it.checked) done++; });
-380:             });
-381:         } else if (s.items) {
-382:             s.items.forEach(function(it) { total++; if (it.checked) done++; });
-383:         }
-384:     });
-385:     var pct = total > 0 ? Math.round(done / total * 100) : 0;
-386:     document.getElementById('overallPercentage').textContent = pct;
-387:     document.getElementById('completedItemsCount').textContent = done;
-388:     document.getElementById('totalItemsCount').textContent = total;
-389:     var circle = document.getElementById('progressCircle');
-390:     if (circle) {
-391:         var circ = 2 * Math.PI * 20;
-392:         circle.style.strokeDashoffset = circ - (pct / 100) * circ;
-393:     }
-394: }
-395: 
-396: /* ============================================================
-397:    الجزء 9: المواد
-398:    ============================================================ */
-399: /* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
-400: function waelQuickFilter(val) {
-=== noteModal 3237-3330 ===
-3237: <!-- ===== نافذة ملاحظة ===== -->
-3238: <div id="noteModal" class="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-3239:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
-3240:         <h3 id="noteModalTitle" class="text-base font-bold text-slate-900 dark:text-white mb-4">ملاحظة جديدة</h3>
-3241:         <div class="space-y-3">
-3242:             <select id="noteSubject" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold"></select>
-3243:             <input id="noteTitle" type="text" placeholder="العنوان" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
-3244:             <textarea id="noteContent" rows="6" placeholder="اكتب ملاحظتك..." class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></textarea>
-3245:             <div class="flex items-center gap-2">
-3246:                 <select id="noteColor" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
-3247:                     <option value="amber">🟨 أصفر</option>
-3248:                     <option value="sky">🟦 أزرق</option>
-3249:                     <option value="emerald">🟩 أخضر</option>
-3250:                     <option value="rose">🟥 وردي</option>
-3251:                 </select>
-3252:                 <label class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-3253:                     <input id="notePin" type="checkbox"> تثبيت 📌
-3254:                 </label>
-3255:             </div>
-3256:             <div>
-3257:                 <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">مرفق (صورة أو PDF)</label>
-3258:                 <div class="flex items-center gap-2 flex-wrap">
-3259:                     <button type="button" onclick="triggerUpload('note')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold"><i class="fa-solid fa-paperclip me-1"></i>إرفاق ملف</button>
-3260:                     <span id="noteFileName" class="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[150px]"></span>
-3261:                     <button type="button" id="noteFileReplace" onclick="triggerUpload('note')" class="hidden text-[11px] font-bold text-brand-600 dark:text-brand-400">استبدال</button>
-3262:                     <button type="button" id="noteFileRemove" onclick="clearPendingFile('note')" class="hidden text-[11px] font-bold text-red-500">إزالة</button>
-3263:                 </div>
-3264:             </div>
-3265:         </div>
-3266:         <div class="flex gap-2 justify-end pt-4 mt-4 border-t border-slate-200 dark:border-slate-700">
-3267:             <button onclick="closeNoteModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
-3268:             <button onclick="saveNote()" class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">حفظ</button>
-3269:         </div>
-3270:     </div>
-3271: </div>
-3272: 
-3273: <!-- ===== نافذة المدير ===== -->
-3274: <div id="adminModal" class="fixed inset-0 z-[120] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-3275:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-3xl w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
-3276:         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-3277:             <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-user-shield text-indigo-500 me-2"></i> لوحة المدير</h3>
-3278:             <div class="flex items-center gap-3">
-3279:                 <button onclick="loadAdminOverview()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="تحديث"><i class="fa-solid fa-rotate"></i></button>
-3280:                 <button onclick="closeAdminPanel()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
-3281:             </div>
-3282:         </div>
-3283: 
-3284:         <!-- التبويبات الداخلية للمدير -->
-3285:         <div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
-3286:             <button onclick="switchAdminTab('overview')" data-admin-tab="overview" class="admin-tab-btn px-3 py-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600 whitespace-nowrap">
-3287:                 <i class="fa-solid fa-chart-line me-1"></i> نظرة عامة
-3288:             </button>
-3289:             <button onclick="switchAdminTab('users')" data-admin-tab="users" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-3290:                 <i class="fa-solid fa-users me-1"></i> المستخدمون
-3291:             </button>
-3292:             <button onclick="switchAdminTab('messages')" data-admin-tab="messages" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-3293:                 <i class="fa-solid fa-comments me-1"></i> المحادثات
-3294:                 <span id="adminMsgBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
-3295:             </button>
-3296:             <button onclick="switchAdminTab('announcement')" data-admin-tab="announcement" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-3297:                 <i class="fa-solid fa-bullhorn me-1"></i> إعلان عام
-3298:             </button>
-3299:             <button onclick="switchAdminTab('terms')" data-admin-tab="terms" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-3300:                 <i class="fa-solid fa-calendar-week me-1"></i> الثلاثيات
-3301:             </button>
-3302:         </div>
-3303: 
-3304:         <div id="adminContent"></div>
-3305:     </div>
-3306: </div>
-3307: 
-3308: <!-- ===== نافذة عرض محادثة (للمدير) ===== -->
-3309: <div id="adminChatModal" class="fixed inset-0 z-[130] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
-3310:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-700 flex flex-col" style="max-height: 90vh;">
-3311:         <div class="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-3312:             <div class="flex items-center gap-3">
-3313:                 <img id="adminChatAvatar" class="w-10 h-10 rounded-xl object-cover bg-slate-100 dark:bg-slate-700" src="" alt="">
-3314:                 <div>
-3315:                     <h3 id="adminChatName" class="text-base font-bold text-slate-900 dark:text-white">—</h3>
-3316:                     <p id="adminChatSubtitle" class="text-[11px] text-slate-500 dark:text-slate-400">—</p>
-3317:                 </div>
-3318:             </div>
-3319:             <button onclick="closeAdminChat()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
-3320:         </div>
-3321:         <div id="adminChatMessages" class="flex-1 overflow-y-auto p-4 space-y-3" style="min-height: 300px;"></div>
-3322:         <form onsubmit="submitAdminReply(event)" class="p-3 border-t border-slate-200 dark:border-slate-700 flex gap-2">
-3323:             <input type="text" id="adminReplyInput" placeholder="اكتب ردك..." class="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
-3324:             <button type="submit" class="px-4 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">
-3325:                 <i class="fa-solid fa-paper-plane"></i>
-3326:             </button>
-3327:         </form>
-3328:     </div>
-3329: </div>
-3330: 
+=== index tail ===
+3444:             </div>
+3445:         </div>
+3446: 
+3447:         <div class="flex gap-2 justify-end pt-3 border-t border-slate-200 dark:border-slate-700">
+3448:             <button onclick="closeExportModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
+3449:             <button onclick="confirmExport()" id="exportConfirmBtn" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+3450:                 <i class="fa-solid fa-download me-1"></i> تصدير
+3451:             </button>
+3452:         </div>
+3453:     </div>
+3454: </div>
+3455: <!-- عجلة الحظ -->
+3456: <div id="wheelModal" class="fixed inset-0 z-[120] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+3457:     <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-700 overflow-hidden">
+3458:         <div class="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-700 bg-gradient-to-r from-purple-600 to-pink-600 text-white">
+3459:             <div class="flex items-center gap-3">
+3460:                 <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
+3461:                     <i class="fa-solid fa-dice text-lg"></i>
+3462:                 </div>
+3463:                 <div>
+3464:                     <p class="text-[10px] font-bold uppercase tracking-wider text-purple-100">عجلة الحظ</p>
+3465:                     <h3 id="wheelTitle" class="text-base font-black">—</h3>
+3466:                 </div>
+3467:             </div>
+3468:             <button onclick="closeWheelModal()" class="w-9 h-9 rounded-lg hover:bg-white/20 flex items-center justify-center transition-colors">
+3469:                 <i class="fa-solid fa-xmark text-lg"></i>
+3470:             </button>
+3471:         </div>
+3472:         <div class="p-6">
+3473:             <div class="relative mx-auto mb-6" style="width: 320px; height: 320px;">
+3474:                 <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-full z-20" style="pointer-events: none;">
+3475:                     <div style="width: 0; height: 0; border-left: 14px solid transparent; border-right: 14px solid transparent; border-bottom: 28px solid #dc2626; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));"></div>
+3476:                 </div>
+3477:                 <svg id="wheelSVG" viewBox="0 0 200 200" class="w-full h-full" style="filter: drop-shadow(0 4px 12px rgba(0,0,0,0.15));"></svg>
+3478:                 <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-16 h-16 rounded-full bg-gradient-to-tr from-purple-600 to-pink-600 shadow-xl flex items-center justify-center border-4 border-white dark:border-slate-800">
+3479:                     <i class="fa-solid fa-dice text-white text-xl"></i>
+3480:                 </div>
+3481:             </div>
+3482:             <div id="wheelResult" class="hidden text-center mb-4">
+3483:                 <p class="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400 mb-1">🎯 النتيجة</p>
+3484:                 <p id="wheelResultText" class="text-4xl font-black text-slate-900 dark:text-white mb-2">—</p>
+3485:                 <p id="wheelResultSub" class="text-xs text-slate-500 dark:text-slate-400">—</p>
+3486:             </div>
+3487:             <div id="wheelEmpty" class="hidden text-center py-8">
+3488:                 <i class="fa-solid fa-circle-check text-4xl text-emerald-500 mb-3"></i>
+3489:                 <p class="font-black text-slate-900 dark:text-white">🎉 ما شاء الله!</p>
+3490:                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">لا توجد أوراق غير منجزة في هذا القسم</p>
+3491:             </div>
+3492:             <div id="wheelControls" class="flex gap-2">
+3493:                 <button onclick="spinWheel()" id="spinBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-black text-base shadow-lg transition-all">
+3494:                     <i class="fa-solid fa-rotate me-2"></i>
+3495:                     أدر العجلة
+3496:                 </button>
+3497:                 <button onclick="closeWheelModal()" class="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+3498:                     إغلاق
+3499:                 </button>
+3500:             </div>
+3501:         </div>
+3502:     </div>
+3503: </div>
+3504: <input type="file" id="globalUploadInput" accept="image/*,application/pdf" class="hidden" onchange="onGlobalUploadChange(event)">
+3505: 
+3506: <!-- ===== عارض المرفقات ===== -->
+3507: <div id="attachmentViewerModal" class="fixed inset-0 z-[140] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 hidden" onclick="if(event.target===this) closeAttachmentViewer()">
+3508:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700">
+3509:         <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-200 dark:border-slate-700">
+3510:             <h3 id="attachmentViewerTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">مرفق</h3>
+3511:             <div class="flex items-center gap-2 flex-shrink-0">
+3512:                 <button id="attachmentViewerReplace" onclick="replaceCurrentAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>
+3513:                 <a id="attachmentViewerOpen" href="#" target="_blank" rel="noopener" class="text-[11px] font-bold text-brand-600 dark:text-brand-400"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح في نافذة</a>
+3514:                 <button onclick="closeAttachmentViewer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+3515:             </div>
+3516:         </div>
+3517:         <div id="attachmentViewerBody" class="flex-1 overflow-auto p-3 bg-slate-100 dark:bg-slate-900 flex items-center justify-center min-h-[200px]"></div>
+3518:     </div>
+3519: </div>
+3520: 
+3521: <div id="printArea"></div>
+3522: </body>
+3523: </html>
+=== app.js script refs ===
+60: <link rel="stylesheet" href="/css/main.css?v=33">
+61: <link rel="stylesheet" href="/css/wael.css?v=7">
+1786: <script src="/js/utils.js"></script>
+1813: <script src="/js/app.js?v=57"></script>
