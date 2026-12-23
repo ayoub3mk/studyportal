@@ -5172,9 +5172,9 @@ enterUserApp = function() {
 };
 
 /* إضافة support to switchTab */
-var _originalSwitchTab3 = switchTab;
+var _originalSwitchTab4 = switchTab;
 switchTab = function(tab) {
-    _originalSwitchTab3(tab);
+    _originalSwitchTab4(tab);
     if (tab === 'results') renderResults();
 };
 /* ============================================================
