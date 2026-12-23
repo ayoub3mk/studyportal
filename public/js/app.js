@@ -12832,3 +12832,639 @@ function applyPendingFards(list) {
         }
     });
 }
+
+/* ============================================================
+   الجزء 40: المرحلة 11 — الاجتماعية (أصدقاء + تحديات + مجموعات + مسابقات WebSocket)
+   ============================================================ */
+var socialState = {
+    social: null, users: [], user: null,
+    ws: null, wsStatus: 'disconnected', pending: [],
+    room: null, rooms: [], answered: false,
+    timer: null
+};
+
+function socialNormLocal(s) {
+    s = (s && typeof s === 'object') ? s : {};
+    return {
+        friends: Array.isArray(s.friends) ? s.friends : [],
+        requests: Array.isArray(s.requests) ? s.requests : [],
+        sentRequests: Array.isArray(s.sentRequests) ? s.sentRequests : [],
+        challenges: Array.isArray(s.challenges) ? s.challenges : [],
+        groups: Array.isArray(s.groups) ? s.groups : [],
+        quizStats: (s.quizStats && typeof s.quizStats === 'object') ? s.quizStats : { played: 0, wins: 0, bestScore: 0 }
+    };
+}
+
+function socialApi(url, method, body) {
+    return fetch(url, {
+        method: method || 'GET',
+        credentials: 'include',
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+    }).then(function(r) {
+        return r.json().catch(function() { return {}; }).then(function(data) {
+            if (!r.ok) {
+                var err = new Error(data.message || 'تعذر تنفيذ الطلب');
+                err.data = data;
+                throw err;
+            }
+            return data;
+        });
+    });
+}
+
+function loadSocial() {
+    if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return;
+    socialApi('/api/social').then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        socialState.users = data.users || [];
+        socialState.user = data.user || { id: CURRENT_USER.id, name: CURRENT_USER.name };
+        socialState.rooms = data.quizRooms || [];
+        renderSocial();
+        socialConnectWS();
+        socialWsSend({ type: 'quiz:rooms' });
+    }).catch(function(err) {
+        showToast('❌ ' + (err.message || 'تعذر تحميل المجتمع'));
+    });
+}
+
+function renderSocial() {
+    var s = socialState.social;
+    if (!s) return;
+    var st = document.getElementById('socialQuizStats');
+    if (st) {
+        var qs = s.quizStats || {};
+        st.innerHTML = '🎮 مسابقات: <b>' + (qs.played || 0) + '</b> · 🏆 فوز: <b>' + (qs.wins || 0) + '</b> · ⭐ أفضل نتيجة: <b>' + (qs.bestScore || 0) + '</b>';
+    }
+    renderSocialRequests();
+    renderSocialFriends();
+    renderChallengeFriends();
+    renderChallenges();
+    renderGroups();
+    renderQuizRooms();
+    renderQuizRoom();
+    socialSetWsStatus(socialState.wsStatus);
+}
+
+/* ---------- الأصدقاء ---------- */
+function renderSocialRequests() {
+    var box = document.getElementById('socialRequestsList');
+    if (!box) return;
+    var reqs = (socialState.social && socialState.social.requests) || [];
+    if (!reqs.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<p class="text-[10px] font-bold text-amber-600 dark:text-amber-400 mb-1">طلبات صداقة واردة</p>' + reqs.map(function(r) {
+        return '<div class="flex items-center justify-between gap-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-2.5 py-2 mb-1.5">' +
+            '<span class="text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(r.name) + '</span>' +
+            '<span class="flex gap-1">' +
+            '<button type="button" onclick="respondFriend(' + Number(r.id) + ', true)" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold">قبول</button>' +
+            '<button type="button" onclick="respondFriend(' + Number(r.id) + ', false)" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold">رفض</button>' +
+            '</span></div>';
+    }).join('');
+}
+
+function renderSocialFriends() {
+    var box = document.getElementById('socialFriendsList');
+    if (!box) return;
+    var friends = (socialState.social && socialState.social.friends) || [];
+    if (!friends.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا أصدقاء بعد. اكتب اسم مستخدم من نفس الحساب وأرسل طلب صداقة.</p>';
+        return;
+    }
+    box.innerHTML = friends.map(function(f) {
+        return '<div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-700/40 rounded-xl px-3 py-2">' +
+            '<span class="text-xs font-bold text-slate-800 dark:text-slate-100"><i class="fa-solid fa-user-group text-brand-500 me-1"></i>' + escapeHtml(f.name) + '</span>' +
+            '<span class="flex gap-1">' +
+            '<button type="button" onclick="challengeFriend(' + Number(f.id) + ')" class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[10px] font-bold">تحدَّ</button>' +
+            '<button type="button" onclick="removeFriend(' + Number(f.id) + ')" class="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-[10px] font-bold">حذف</button>' +
+            '</span></div>';
+    }).join('');
+}
+
+function requestFriend() {
+    var inp = document.getElementById('friendNameInput');
+    var name = inp ? inp.value.trim() : '';
+    if (!name) { showToast('اكتب اسم المستخدم'); return; }
+    socialApi('/api/social/friends/request', 'POST', { name: name }).then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        if (inp) inp.value = '';
+        renderSocial();
+        showToast('✅ ' + (data.message || 'تم إرسال الطلب'));
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function respondFriend(fromId, accept) {
+    socialApi('/api/social/friends/respond', 'POST', { fromId: Number(fromId), accept: !!accept }).then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        renderSocial();
+        showToast('✅ ' + (data.message || 'تم'));
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function removeFriend(id) {
+    if (!confirm('حذف هذا الصديق؟')) return;
+    socialApi('/api/social/friends/' + Number(id), 'DELETE').then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        renderSocial();
+        showToast('تم حذف الصديق');
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+/* ---------- التحديات ---------- */
+function renderChallengeFriends() {
+    var sel = document.getElementById('challengeFriendSelect');
+    if (!sel) return;
+    var friends = (socialState.social && socialState.social.friends) || [];
+    if (!friends.length) {
+        sel.innerHTML = '<option value="">أضف صديقاً أولاً</option>';
+        return;
+    }
+    sel.innerHTML = friends.map(function(f) {
+        return '<option value="' + Number(f.id) + '">' + escapeHtml(f.name) + '</option>';
+    }).join('');
+}
+
+function challengeFriend(id) {
+    var sel = document.getElementById('challengeFriendSelect');
+    if (sel) sel.value = String(id);
+    var inp = document.getElementById('challengeTitleInput');
+    if (inp) {
+        try { inp.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
+        inp.focus();
+    }
+    showToast('اكتب عنوان التحدي والعدد المستهدف ثم اضغط «إنشاء التحدي»');
+}
+
+function createChallenge() {
+    var sel = document.getElementById('challengeFriendSelect');
+    var friendId = sel ? parseInt(sel.value, 10) : 0;
+    if (!friendId) { showToast('أضف صديقاً أولاً'); return; }
+    var titleInp = document.getElementById('challengeTitleInput');
+    var targetInp = document.getElementById('challengeTargetInput');
+    var title = titleInp ? titleInp.value.trim() : '';
+    var target = targetInp ? parseInt(targetInp.value, 10) : 10;
+    if (!target || target < 1) { showToast('أدخل عدداً صحيحاً (1 أو أكثر)'); return; }
+    socialApi('/api/social/challenges', 'POST', { friendId: friendId, title: title, target: target }).then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        if (titleInp) titleInp.value = '';
+        renderSocial();
+        showToast('⚡ ' + (data.message || 'تم إنشاء التحدي'));
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function renderChallenges() {
+    var box = document.getElementById('socialChallengesList');
+    if (!box) return;
+    var list = (socialState.social && socialState.social.challenges) || [];
+    if (!list.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا تحديات بعد.</p>';
+        return;
+    }
+    box.innerHTML = list.map(function(c) {
+        var tgt = Math.max(1, parseInt(c.target, 10) || 1);
+        var mine = Math.min(100, Math.round(((c.myProgress || 0) / tgt) * 100));
+        var opp = Math.min(100, Math.round(((c.oppProgress || 0) / tgt) * 100));
+        var badge = c.status === 'won'
+            ? '<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-[9px] font-black">فزت 🏆</span>'
+            : (c.status === 'lost'
+                ? '<span class="px-1.5 py-0.5 rounded-full bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300 text-[9px] font-black">خسرت</span>'
+                : '<span class="px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300 text-[9px] font-black">نشط</span>');
+        return '<div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">' +
+            '<div class="flex items-center justify-between gap-2 mb-2">' +
+                '<span class="text-xs font-black text-slate-900 dark:text-white">' + escapeHtml(c.title || 'تحدي') + '</span>' + badge +
+            '</div>' +
+            '<div class="text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1 flex justify-between"><span>أنا: ' + (c.myProgress || 0) + '/' + tgt + '</span><span>' + escapeHtml(c.oppName || 'الخصم') + ': ' + (c.oppProgress || 0) + '/' + tgt + '</span></div>' +
+            '<div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden mb-1"><div class="h-1.5 bg-brand-600" style="width:' + mine + '%"></div></div>' +
+            '<div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden"><div class="h-1.5 bg-amber-500" style="width:' + opp + '%"></div></div>' +
+            '<div class="flex gap-1.5 mt-2">' +
+                (c.status === 'active' ? '<button type="button" onclick="bumpChallenge(\'' + String(c.id) + '\')" class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[10px] font-bold">+1 إنجاز</button>' : '') +
+                '<button type="button" onclick="deleteChallenge(\'' + String(c.id) + '\')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold">حذف</button>' +
+            '</div></div>';
+    }).join('');
+}
+
+function bumpChallenge(id) {
+    socialApi('/api/social/challenges/' + encodeURIComponent(id) + '/progress', 'POST', { delta: 1 }).then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        renderSocial();
+        if (data.bonus > 0) showToast('🏆 أكملت التحدي! +' + data.bonus + ' نقطة');
+        else showToast('✅ +1 إنجاز');
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function deleteChallenge(id) {
+    if (!confirm('حذف هذا التحدي؟')) return;
+    socialApi('/api/social/challenges/' + encodeURIComponent(id), 'DELETE').then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        renderSocial();
+        showToast('حُذف التحدي');
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+/* ---------- المجموعات ---------- */
+function renderGroups() {
+    var box = document.getElementById('socialGroupsList');
+    if (!box) return;
+    var groups = (socialState.social && socialState.social.groups) || [];
+    if (!groups.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا مجموعات بعد. أنشئ مجموعة وشارك كودها مع أصدقائك.</p>';
+        return;
+    }
+    box.innerHTML = groups.map(function(g) {
+        return '<div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-700/40 rounded-xl px-3 py-2">' +
+            '<div class="min-w-0"><p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(g.name) + '</p>' +
+            '<p class="text-[10px] text-slate-500 dark:text-slate-400">كود: <b class="tracking-wider">' + escapeHtml(g.code || '') + '</b> · ' + ((g.members || []).length) + ' عضو</p></div>' +
+            '<span class="flex gap-1 flex-shrink-0">' +
+            '<button type="button" onclick="showGroupBoard(\'' + String(g.id) + '\')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">الترتيب</button>' +
+            '<button type="button" onclick="leaveGroup(\'' + String(g.id) + '\')" class="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-[10px] font-bold">مغادرة</button>' +
+            '</span></div>';
+    }).join('');
+}
+
+function createGroup() {
+    var inp = document.getElementById('groupNameInput');
+    var name = inp ? inp.value.trim() : '';
+    if (name.length < 2) { showToast('اسم المجموعة قصير (حرفان على الأقل)'); return; }
+    socialApi('/api/social/groups', 'POST', { name: name }).then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        if (inp) inp.value = '';
+        renderSocial();
+        showToast('✅ ' + (data.message || 'تم إنشاء المجموعة'));
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function joinGroup() {
+    var inp = document.getElementById('groupCodeInput');
+    var code = inp ? inp.value.trim().toUpperCase() : '';
+    if (!code) { showToast('أدخل كود المجموعة'); return; }
+    socialApi('/api/social/groups/join', 'POST', { code: code }).then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        if (inp) inp.value = '';
+        renderSocial();
+        showToast('✅ ' + (data.message || 'انضممت للمجموعة'));
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function leaveGroup(id) {
+    if (!confirm('مغادرة هذه المجموعة؟')) return;
+    socialApi('/api/social/groups/' + encodeURIComponent(id) + '/leave', 'POST').then(function(data) {
+        socialState.social = socialNormLocal(data.social);
+        closeGroupBoard();
+        renderSocial();
+        showToast('غادرت المجموعة');
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function showGroupBoard(id) {
+    socialApi('/api/social/groups/' + encodeURIComponent(id) + '/leaderboard').then(function(data) {
+        var box = document.getElementById('groupBoardBox');
+        var title = document.getElementById('groupBoardTitle');
+        var list = document.getElementById('groupBoardList');
+        if (!box || !title || !list) return;
+        title.textContent = 'ترتيب ' + (data.name || 'المجموعة');
+        var rows = data.leaderboard || [];
+        list.innerHTML = rows.length ? rows.map(function(r, i) {
+            var medal = i === 0 ? '🥇' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : ('#' + (i + 1))));
+            return '<div class="flex items-center justify-between text-xs font-bold ' + (r.isMe ? 'text-brand-700 dark:text-brand-300' : 'text-slate-700 dark:text-slate-200') + '"><span>' + medal + ' ' + escapeHtml(r.name) + (r.isMe ? ' (أنت)' : '') + '</span><span>' + (r.points || 0) + ' نقطة</span></div>';
+        }).join('') : '<p class="text-[11px] text-slate-500">لا أعضاء.</p>';
+        box.classList.remove('hidden');
+    }).catch(function(err) { showToast('❌ ' + err.message); });
+}
+
+function closeGroupBoard() {
+    var box = document.getElementById('groupBoardBox');
+    if (box) box.classList.add('hidden');
+}
+
+/* ---------- المسابقات المباشرة (WebSocket) ---------- */
+function socialSetWsStatus(st) {
+    socialState.wsStatus = st;
+    var el = document.getElementById('socialWsStatus');
+    if (!el) return;
+    if (st === 'connected') el.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 me-1"></span>متصل — المسابقات جاهزة';
+    else if (st === 'connecting') el.innerHTML = 'جارٍ الاتصال...';
+    else el.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-slate-400 me-1"></span>غير متصل';
+}
+
+function socialConnectWS() {
+    if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return;
+    if (socialState.ws && (socialState.ws.readyState === 0 || socialState.ws.readyState === 1)) return;
+    var proto = (location.protocol === 'https:') ? 'wss://' : 'ws://';
+    var ws;
+    try { ws = new WebSocket(proto + location.host + '/ws'); }
+    catch (e) { socialSetWsStatus('disconnected'); return; }
+    socialState.ws = ws;
+    socialSetWsStatus('connecting');
+    ws.onopen = function() {
+        socialSetWsStatus('connected');
+        var q = socialState.pending || [];
+        socialState.pending = [];
+        for (var i = 0; i < q.length; i++) { try { ws.send(JSON.stringify(q[i])); } catch (e) {} }
+        try { ws.send(JSON.stringify({ type: 'quiz:rooms' })); } catch (e) {}
+    };
+    ws.onmessage = function(ev) {
+        var msg = null;
+        try { msg = JSON.parse(ev.data); } catch (e) { return; }
+        socialHandleWsMessage(msg);
+    };
+    ws.onclose = function() {
+        if (socialState.ws === ws) socialState.ws = null;
+        socialSetWsStatus('disconnected');
+        setTimeout(function() {
+            if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER && (!socialState.ws || socialState.ws.readyState === 3)) socialConnectWS();
+        }, 5000);
+    };
+    ws.onerror = function() { socialSetWsStatus('disconnected'); };
+}
+
+function socialWsSend(obj) {
+    var ws = socialState.ws;
+    if (!ws || ws.readyState !== 1) {
+        socialState.pending = socialState.pending || [];
+        socialState.pending.push(obj);
+        socialConnectWS();
+        return false;
+    }
+    try { ws.send(JSON.stringify(obj)); return true; }
+    catch (e) { return false; }
+}
+
+function socialHandleWsMessage(msg) {
+    if (!msg || !msg.type) return;
+    if (msg.type === 'quiz:hello') {
+        socialState.rooms = msg.rooms || socialState.rooms;
+        renderQuizRooms();
+        return;
+    }
+    if (msg.type === 'quiz:rooms') {
+        socialState.rooms = msg.rooms || [];
+        renderQuizRooms();
+        return;
+    }
+    if (msg.type === 'quiz:error') {
+        if (msg.error === 'unauthorized') { showToast('⚠ سجّل الدخول من جديد لاستخدام المسابقات'); return; }
+        showToast('⚠ ' + (msg.message || 'خطأ في المسابقة'));
+        if (msg.error === 'room_not_found' || msg.error === 'room_finished' || msg.error === 'not_in_room') {
+            socialState.room = null;
+            stopQuizTimer();
+            renderQuizRoom();
+        }
+        return;
+    }
+    if (msg.type === 'quiz:room') {
+        socialState.room = msg.room;
+        if (msg.room && msg.room.status === 'waiting') socialState.answered = false;
+        renderQuizRoom();
+        return;
+    }
+    if (msg.type === 'quiz:question') {
+        socialState.answered = false;
+        renderQuizQuestion(msg);
+        return;
+    }
+    if (msg.type === 'quiz:progress') {
+        if (socialState.room && msg.ranking) {
+            socialState.room.players = msg.ranking.map(function(p) { return { id: p.id, name: p.name, score: p.score }; });
+            renderQuizPlayersItems(socialState.room.players);
+        }
+        return;
+    }
+    if (msg.type === 'quiz:answer:ack') {
+        if (msg.ok) {
+            showToast(msg.correct ? '✅ إجابة صحيحة (+10)' : '❌ إجابة خاطئة');
+        } else if (msg.error === 'already_answered') {
+            showToast('أجبت على هذا السؤال بالفعل');
+        } else {
+            socialState.answered = false;
+            showToast('⚠ لم تُقبل الإجابة، حاول مرة أخرى');
+        }
+        return;
+    }
+    if (msg.type === 'quiz:reveal') { renderQuizReveal(msg); return; }
+    if (msg.type === 'quiz:finished') { renderQuizFinished(msg); return; }
+}
+
+function renderQuizPlayersItems(items) {
+    var box = document.getElementById('quizPlayersList');
+    if (!box) return;
+    box.innerHTML = (items || []).map(function(p) {
+        return '<span class="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200">' + escapeHtml(p.name) + (p.score != null ? ' · ' + p.score : '') + '</span>';
+    }).join('');
+}
+
+function renderQuizRooms() {
+    var box = document.getElementById('quizRoomsList');
+    if (!box) return;
+    var rooms = (socialState.rooms || []).filter(function(r) { return r && r.status !== 'finished'; });
+    if (!rooms.length) {
+        box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا توجد غرف مفتوحة. اضغط «غرفة جديدة» وشارك كودها.</p>';
+        return;
+    }
+    box.innerHTML = rooms.map(function(r) {
+        return '<div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-700/40 rounded-xl px-3 py-2">' +
+            '<span class="text-[11px] font-bold text-slate-700 dark:text-slate-200 min-w-0 truncate">كود <b class="tracking-wider">' + escapeHtml(r.code) + '</b> · ' + escapeHtml(r.hostName || '') + ' · ' + ((r.players || []).length) + ' لاعب · ' + (r.status === 'waiting' ? 'بانتظار' : 'جارية') + '</span>' +
+            '<button type="button" onclick="quizJoinByCode(\'' + escapeHtml(r.code) + '\')" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-bold flex-shrink-0">دخول</button>' +
+            '</div>';
+    }).join('');
+}
+
+function renderQuizRoom() {
+    var arena = document.getElementById('quizArena');
+    if (!arena) return;
+    var room = socialState.room;
+    if (!room) { arena.classList.add('hidden'); return; }
+    arena.classList.remove('hidden');
+    var myId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? CURRENT_USER.id : null;
+    var isHost = myId != null && String(room.hostId) === String(myId);
+    var codeEl = document.getElementById('quizRoomCode');
+    if (codeEl) codeEl.textContent = room.code || '';
+    var stEl = document.getElementById('quizRoomStatus');
+    if (stEl) stEl.textContent = room.status === 'waiting' ? 'بانتظار البدء' : (room.status === 'playing' ? 'جارية' : 'انتهت');
+    renderQuizPlayersItems(room.players || []);
+    var lobby = document.getElementById('quizLobbyBox');
+    var game = document.getElementById('quizGameBox');
+    var fin = document.getElementById('quizFinishedBox');
+    if (!lobby || !game || !fin) return;
+    if (room.status === 'waiting') {
+        lobby.classList.remove('hidden');
+        game.classList.add('hidden');
+        fin.classList.add('hidden');
+        var sb = document.getElementById('quizStartBtn');
+        if (sb) sb.classList.toggle('hidden', !isHost);
+        var hint = document.getElementById('quizLobbyHint');
+        if (hint) hint.textContent = isHost ? 'شارك كود الغرفة مع صديق ثم اضغط «بدء المسابقة».' : 'بانتظار أن يبدأ المضيف المسابقة...';
+        stopQuizTimer();
+    } else if (room.status === 'playing') {
+        lobby.classList.add('hidden');
+        fin.classList.add('hidden');
+    } else {
+        lobby.classList.add('hidden');
+        game.classList.add('hidden');
+        fin.classList.remove('hidden');
+        var rb = document.getElementById('quizRestartBtn');
+        if (rb) rb.classList.toggle('hidden', !isHost);
+    }
+}
+
+function stopQuizTimer() {
+    if (socialState.timer) { clearInterval(socialState.timer); socialState.timer = null; }
+}
+
+function startQuizTimer(sec) {
+    stopQuizTimer();
+    var el = document.getElementById('quizTimer');
+    var left = sec;
+    if (el) el.textContent = left + 'ث';
+    socialState.timer = setInterval(function() {
+        left--;
+        if (el) el.textContent = Math.max(0, left) + 'ث';
+        if (left <= 0) stopQuizTimer();
+    }, 1000);
+}
+
+function renderQuizQuestion(msg) {
+    var lobby = document.getElementById('quizLobbyBox');
+    var game = document.getElementById('quizGameBox');
+    var fin = document.getElementById('quizFinishedBox');
+    if (lobby) lobby.classList.add('hidden');
+    if (fin) fin.classList.add('hidden');
+    if (game) game.classList.remove('hidden');
+    var qi = document.getElementById('quizQIndex');
+    if (qi) qi.textContent = 'السؤال ' + ((msg.index || 0) + 1) + ' / ' + (msg.total || 0);
+    var q = document.getElementById('quizQuestion');
+    if (q) q.textContent = msg.question || '';
+    var box = document.getElementById('quizOptions');
+    if (box) {
+        box.innerHTML = (msg.options || []).map(function(op, i) {
+            return '<button type="button" id="quizOpt' + i + '" onclick="quizAnswer(' + i + ')" class="quiz-opt w-full text-start px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors">' + escapeHtml(op) + '</button>';
+        }).join('');
+    }
+    var rev = document.getElementById('quizReveal');
+    if (rev) { rev.classList.add('hidden'); rev.textContent = ''; }
+    if (msg.scores) {
+        renderQuizPlayersItems(msg.scores.map(function(p) { return { id: p.id, name: p.name, score: p.score }; }));
+        if (socialState.room) socialState.room.players = msg.scores;
+    }
+    startQuizTimer(Math.max(1, Math.ceil((msg.durationMs || 15000) / 1000)));
+}
+
+function quizAnswer(idx) {
+    if (socialState.answered) { showToast('أجبت على هذا السؤال بالفعل'); return; }
+    socialState.answered = true;
+    socialWsSend({ type: 'quiz:answer', answer: idx });
+    var opts = document.querySelectorAll('#quizOptions .quiz-opt');
+    for (var i = 0; i < opts.length; i++) {
+        opts[i].classList.add('opacity-60');
+        if (i === idx) opts[i].classList.add('ring-2', 'ring-brand-500');
+    }
+}
+
+function renderQuizReveal(msg) {
+    stopQuizTimer();
+    var opts = document.querySelectorAll('#quizOptions .quiz-opt');
+    var myId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? String(CURRENT_USER.id) : '';
+    var myAns = msg.answers ? msg.answers[myId] : undefined;
+    for (var i = 0; i < opts.length; i++) {
+        opts[i].classList.remove('opacity-60');
+        if (i === msg.correct) {
+            opts[i].classList.add('bg-emerald-500', 'text-white', 'border-emerald-500');
+        } else if (myAns != null && String(myAns) === String(i)) {
+            opts[i].classList.add('bg-red-500', 'text-white', 'border-red-500');
+        }
+    }
+    var rev = document.getElementById('quizReveal');
+    if (rev) {
+        rev.classList.remove('hidden');
+        rev.innerHTML = 'الإجابة الصحيحة: <b>' + escapeHtml(opts[msg.correct] ? opts[msg.correct].textContent : '') + '</b> — السؤال التالي بعد لحظات...';
+    }
+    if (msg.ranking) {
+        renderQuizPlayersItems(msg.ranking.map(function(p) { return { id: p.id, name: p.name, score: p.score }; }));
+        if (socialState.room) socialState.room.players = msg.ranking;
+    }
+}
+
+function renderQuizFinished(msg) {
+    stopQuizTimer();
+    if (socialState.room) socialState.room.status = 'finished';
+    var game = document.getElementById('quizGameBox');
+    var lobby = document.getElementById('quizLobbyBox');
+    var fin = document.getElementById('quizFinishedBox');
+    if (game) game.classList.add('hidden');
+    if (lobby) lobby.classList.add('hidden');
+    if (fin) fin.classList.remove('hidden');
+    var myId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? CURRENT_USER.id : null;
+    var isHost = myId != null && socialState.room && String(socialState.room.hostId) === String(myId);
+    var rb = document.getElementById('quizRestartBtn');
+    if (rb) rb.classList.toggle('hidden', !isHost);
+    var title = document.getElementById('quizFinishedTitle');
+    if (title) {
+        if (msg.winnerId != null && myId != null && String(msg.winnerId) === String(myId)) title.textContent = '🏆 فزت بالمسابقة!';
+        else if (msg.winnerId == null) title.textContent = '🤝 انتهت المسابقة — تعادل أو بدون فائز';
+        else title.textContent = 'انتهت المسابقة';
+    }
+    var rank = document.getElementById('quizRanking');
+    if (rank) {
+        rank.innerHTML = (msg.ranking || []).map(function(p) {
+            var medal = p.rank === 1 ? '🥇' : (p.rank === 2 ? '🥈' : (p.rank === 3 ? '🥉' : ('#' + p.rank)));
+            return '<div class="flex items-center justify-between bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100"><span>' + medal + ' ' + escapeHtml(p.name) + '</span><span class="text-purple-700 dark:text-purple-300">' + p.score + ' نقطة</span></div>';
+        }).join('');
+    }
+    var stEl = document.getElementById('quizRoomStatus');
+    if (stEl) stEl.textContent = 'انتهت';
+    renderQuizPlayersItems(msg.ranking || []);
+    loadSocial();
+}
+
+function quizCreateRoom() {
+    if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) { showToast('سجّل الدخول أولاً'); return; }
+    socialState.room = null;
+    socialState.answered = false;
+    renderQuizRoom();
+    socialWsSend({ type: 'quiz:create' });
+}
+
+function quizJoinByCode(code) {
+    code = String(code || '').trim().toUpperCase();
+    if (!code) { showToast('اكتب كود الغرفة'); return; }
+    socialWsSend({ type: 'quiz:join', code: code });
+}
+
+function quizJoinRoom() {
+    var inp = document.getElementById('quizCodeInput');
+    var code = inp ? inp.value.trim().toUpperCase() : '';
+    if (!code) { showToast('اكتب كود الغرفة'); return; }
+    quizJoinByCode(code);
+    if (inp) inp.value = '';
+}
+
+function quizStartGame() {
+    socialWsSend({ type: 'quiz:start' });
+}
+
+function leaveQuizRoom() {
+    socialWsSend({ type: 'quiz:leave' });
+    socialState.room = null;
+    socialState.answered = false;
+    stopQuizTimer();
+    renderQuizRoom();
+}
+
+function refreshQuizRooms() {
+    socialWsSend({ type: 'quiz:rooms' });
+}
+
+/* ربط المجتمع بالتنقل والدخول */
+var _origSwitchTabSocial = switchTab;
+switchTab = function(tab) {
+    _origSwitchTabSocial(tab);
+    if (tab === 'social') loadSocial();
+};
+
+var _origEnterUserAppSocial = enterUserApp;
+enterUserApp = function() {
+    _origEnterUserAppSocial();
+    socialState.social = null;
+    socialState.room = null;
+    socialState.rooms = [];
+    socialState.answered = false;
+    setTimeout(function() { loadSocial(); }, 300);
+};

@@ -4,6 +4,10 @@
    ============================================================ */
 
 var express = require('express');
+var http = require('http');
+var crypto = require('crypto');
+var WebSocketServer = require('ws').WebSocketServer;
+var quizEngine = require('./quiz-engine');
 var bcrypt = require('bcryptjs');
 var jwt = require('jsonwebtoken');
 var cookieParser = require('cookie-parser');
@@ -1304,6 +1308,13 @@ app.post('/api/stats/complete-task', userAuthRequired, async function(req, res) 
             newlyUnlockedBadges = await db.checkAndUnlockBadges(req.userId);
         } catch (e) {
             console.error('Badges check error:', e.message);
+        }
+
+        /* المرحلة 11: تحديث تقدم التحديات الاجتماعية النشطة */
+        try {
+            if (delta > 0) await socialBumpChallenges(req.userId, delta);
+        } catch (e) {
+            console.error('Social challenge bump error:', e.message);
         }
         
         res.json({
@@ -2997,6 +3008,818 @@ app.delete('/api/upload', userAuthRequired, async function(req, res) {
 });
 
 /* ============================================================
+   المرحلة 11: الاجتماعية — أصدقاء + تحديات + مجموعات + مسابقات WebSocket
+   التخزين في user_data.extras.social (بدون جدول جديد)
+   ============================================================ */
+
+function socialNorm(s) {
+    s = (s && typeof s === 'object') ? s : {};
+    return {
+        friends: Array.isArray(s.friends) ? s.friends : [],
+        requests: Array.isArray(s.requests) ? s.requests : [],
+        sentRequests: Array.isArray(s.sentRequests) ? s.sentRequests : [],
+        challenges: Array.isArray(s.challenges) ? s.challenges : [],
+        groups: Array.isArray(s.groups) ? s.groups : [],
+        quizStats: (s.quizStats && typeof s.quizStats === 'object') ? s.quizStats : { played: 0, wins: 0, bestScore: 0 }
+    };
+}
+
+async function socialRead(userId) {
+    var ud = (await db.getUserData(userId)) || {};
+    var extras = parseJsonField(ud.extras, {});
+    if (!extras || typeof extras !== 'object') extras = {};
+    return { ud: ud, extras: extras, social: socialNorm(extras.social) };
+}
+
+async function socialWrite(userId, ctx) {
+    ctx.extras.social = ctx.social;
+    await db.saveUserData(userId, {
+        subjects: parseJsonField(ctx.ud.subjects, []),
+        timetable: parseJsonField(ctx.ud.timetable, {}),
+        homework: parseJsonField(ctx.ud.homework, []),
+        preparation: parseJsonField(ctx.ud.preparation, {}),
+        prepChecked: parseJsonField(ctx.ud.prep_checked, { date: null, checked: {} }),
+        extras: ctx.extras,
+        lang: ctx.ud.lang || 'ar',
+        darkMode: !!ctx.ud.dark_mode
+    });
+}
+
+function socialNewId(prefix) {
+    return prefix + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+}
+
+function socialCode(n, alphabet) {
+    var chars = alphabet || 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var out = '';
+    var bytes = crypto.randomBytes(n);
+    for (var i = 0; i < n; i++) out += chars[bytes[i] % chars.length];
+    return out;
+}
+
+function socialFindFriend(social, id) {
+    for (var i = 0; i < social.friends.length; i++) {
+        if (String(social.friends[i].id) === String(id)) return social.friends[i];
+    }
+    return null;
+}
+
+function socialFindMember(members, id) {
+    for (var i = 0; i < members.length; i++) {
+        if (String(members[i].id) === String(id)) return true;
+    }
+    return false;
+}
+
+/* تحديث تقدم تحديات مستخدم (تُستدعى من complete-task ومن مسار التقدم اليدوي):
+   ترجع { bonus: عدد النقاط الممنوحة } */
+async function socialAdvanceChallenges(userId, delta, onlyId) {
+    var ctxA = await socialRead(userId);
+    var list = ctxA.social.challenges.filter(function(c) {
+        return c && c.status === 'active' && (!onlyId || String(c.id) === String(onlyId));
+    });
+    if (list.length === 0) return { bonus: 0, completed: [] };
+
+    var others = {};
+    var target = parseInt(delta, 10) || 1;
+    if (target < 1) target = 1;
+    var completed = [];
+    var bonus = 0;
+
+    for (var i = 0; i < list.length; i++) {
+        var ch = list[i];
+        var tgt = Math.max(1, parseInt(ch.target, 10) || 1);
+        ch.myProgress = Math.min(tgt, (parseInt(ch.myProgress, 10) || 0) + target);
+        var oppId = ch.oppId;
+        if (!others[oppId]) others[oppId] = await socialRead(oppId);
+        var ctxB = others[oppId];
+        var chB = null;
+        for (var k = 0; k < ctxB.social.challenges.length; k++) {
+            if (String(ctxB.social.challenges[k].id) === String(ch.id)) { chB = ctxB.social.challenges[k]; break; }
+        }
+        if (chB) {
+            chB.oppProgress = ch.myProgress;
+        }
+        if (ch.myProgress >= tgt) {
+            var now = new Date().toISOString();
+            ch.status = 'won';
+            ch.finishedAt = now;
+            if (chB) { chB.status = 'lost'; chB.finishedAt = now; }
+            if (!ch.rewarded) {
+                ch.rewarded = true;
+                bonus += 30;
+                try { await db.updateUserPoints(userId, 30); } catch (e) { console.error('Challenge bonus error:', e.message); }
+            }
+            completed.push(ch.id);
+        }
+    }
+
+    await socialWrite(userId, ctxA);
+    var oppIds = Object.keys(others);
+    for (var j = 0; j < oppIds.length; j++) {
+        await socialWrite(oppIds[j], others[oppIds[j]]);
+    }
+    return { bonus: bonus, completed: completed };
+}
+
+/* اسم مختصر لاستخدامه من complete-task */
+async function socialBumpChallenges(userId, delta) {
+    return socialAdvanceChallenges(userId, delta, null);
+}
+
+/* ---------- GET /api/social ---------- */
+app.get('/api/social', userAuthRequired, async function(req, res) {
+    try {
+        var ctx = await socialRead(req.userId);
+        var users = [];
+        try { users = await db.getUsersByAccount(req.accountId); } catch (e) { users = []; }
+        var others = users.filter(function(u) { return String(u.id) !== String(req.userId); }).map(function(u) {
+            return { id: u.id, name: u.name, avatar: u.avatar || '' };
+        });
+        res.json({
+            ok: true,
+            social: ctx.social,
+            users: others,
+            user: { id: req.userId, name: req.userName },
+            wsPath: '/ws',
+            quizRooms: socialRoomList()
+        });
+    } catch (err) {
+        console.error('Social get error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- طلب صداقة ---------- */
+app.post('/api/social/friends/request', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+        var other = null;
+        if (body.friendId != null) {
+            other = await db.findUserById(parseInt(body.friendId, 10));
+        } else if ((body.name || '').trim()) {
+            other = await db.findUserByName(req.accountId, (body.name || '').trim());
+        }
+        if (!other || other.account_id !== req.accountId) {
+            return res.status(404).json({ error: 'user_not_found', message: 'لا يوجد مستخدم بهذا الاسم' });
+        }
+        if (String(other.id) === String(req.userId)) {
+            return res.status(400).json({ error: 'self', message: 'لا يمكنك إضافة نفسك' });
+        }
+        var ctxA = await socialRead(req.userId);
+        var ctxB = await socialRead(other.id);
+        if (socialFindFriend(ctxA.social, other.id)) {
+            return res.status(409).json({ error: 'already_friends', message: 'أنتما صديقان بالفعل' });
+        }
+        if (ctxA.social.requests.some(function(r) { return String(r.id) === String(other.id); })) {
+            return res.status(409).json({ error: 'incoming_exists', message: 'لديك طلب منه — اقبله من قائمة الطلبات' });
+        }
+        if (ctxA.social.sentRequests.some(function(r) { return String(r.id) === String(other.id); })) {
+            return res.status(409).json({ error: 'already_sent', message: 'الطلب مرسل بالفعل' });
+        }
+        var now = new Date().toISOString();
+        ctxB.social.requests = ctxB.social.requests.filter(function(r) { return String(r.id) !== String(req.userId); });
+        ctxB.social.requests.push({ id: req.userId, name: req.userName, at: now });
+        ctxA.social.sentRequests = ctxA.social.sentRequests.filter(function(r) { return String(r.id) !== String(other.id); });
+        ctxA.social.sentRequests.push({ id: other.id, name: other.name, at: now });
+        await socialWrite(other.id, ctxB);
+        await socialWrite(req.userId, ctxA);
+        res.json({ ok: true, social: ctxA.social, message: 'تم إرسال طلب الصداقة' });
+    } catch (err) {
+        console.error('Friend request error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- قبول/رفض طلب صداقة ---------- */
+app.post('/api/social/friends/respond', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+        var fromId = parseInt(body.fromId, 10);
+        var accept = !!body.accept;
+        var ctxA = await socialRead(req.userId);
+        var pending = ctxA.social.requests.filter(function(r) { return String(r.id) === String(fromId); })[0];
+        if (!pending) {
+            return res.status(404).json({ error: 'not_found', message: 'لا يوجد طلب صداقة' });
+        }
+        ctxA.social.requests = ctxA.social.requests.filter(function(r) { return String(r.id) !== String(fromId); });
+        var other = await db.findUserById(fromId);
+        var ctxB = null;
+        if (other && other.account_id === req.accountId) {
+            ctxB = await socialRead(fromId);
+            ctxB.social.sentRequests = ctxB.social.sentRequests.filter(function(r) { return String(r.id) !== String(req.userId); });
+        }
+        if (accept && ctxB) {
+            var now = new Date().toISOString();
+            if (!socialFindFriend(ctxA.social, fromId)) ctxA.social.friends.push({ id: fromId, name: other.name, since: now });
+            if (!socialFindFriend(ctxB.social, req.userId)) ctxB.social.friends.push({ id: req.userId, name: req.userName, since: now });
+            ctxA.social.sentRequests = ctxA.social.sentRequests.filter(function(r) { return String(r.id) !== String(fromId); });
+            ctxB.social.requests = ctxB.social.requests.filter(function(r) { return String(r.id) !== String(req.userId); });
+        }
+        await socialWrite(req.userId, ctxA);
+        if (ctxB) await socialWrite(fromId, ctxB);
+        res.json({ ok: true, social: ctxA.social, message: accept ? 'تمت الإضافة إلى الأصدقاء' : 'تم رفض الطلب' });
+    } catch (err) {
+        console.error('Friend respond error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- حذف صديق ---------- */
+app.delete('/api/social/friends/:id', userAuthRequired, async function(req, res) {
+    try {
+        var otherId = parseInt(req.params.id, 10);
+        var ctxA = await socialRead(req.userId);
+        ctxA.social.friends = ctxA.social.friends.filter(function(f) { return String(f.id) !== String(otherId); });
+        ctxA.social.requests = ctxA.social.requests.filter(function(r) { return String(r.id) !== String(otherId); });
+        ctxA.social.sentRequests = ctxA.social.sentRequests.filter(function(r) { return String(r.id) !== String(otherId); });
+        await socialWrite(req.userId, ctxA);
+        var other = await db.findUserById(otherId);
+        if (other && other.account_id === req.accountId) {
+            var ctxB = await socialRead(otherId);
+            ctxB.social.friends = ctxB.social.friends.filter(function(f) { return String(f.id) !== String(req.userId); });
+            ctxB.social.requests = ctxB.social.requests.filter(function(r) { return String(r.id) !== String(req.userId); });
+            ctxB.social.sentRequests = ctxB.social.sentRequests.filter(function(r) { return String(r.id) !== String(req.userId); });
+            await socialWrite(otherId, ctxB);
+        }
+        res.json({ ok: true, social: ctxA.social });
+    } catch (err) {
+        console.error('Friend delete error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- إنشاء تحدٍّ ---------- */
+app.post('/api/social/challenges', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+        var friendId = parseInt(body.friendId, 10);
+        var title = String(body.title || '').trim().slice(0, 60) || 'تحدي مراجعة';
+        var subject = String(body.subject || '').trim().slice(0, 40);
+        var target = parseInt(body.target, 10) || 10;
+        if (target < 1) target = 1;
+        if (target > 999) target = 999;
+
+        var ctxA = await socialRead(req.userId);
+        var friend = socialFindFriend(ctxA.social, friendId);
+        if (!friend) {
+            return res.status(403).json({ error: 'not_friend', message: 'أضف المستخدم كصديق أولاً' });
+        }
+        var ctxB = await socialRead(friendId);
+        var other = await db.findUserById(friendId);
+        if (!other || other.account_id !== req.accountId) {
+            return res.status(403).json({ error: 'forbidden', message: 'غير مسموح' });
+        }
+        var id = socialNewId('ch_');
+        var now = new Date().toISOString();
+        var common = { id: id, title: title, subject: subject, target: target, status: 'active', createdAt: now, finishedAt: null, rewarded: false };
+        var mine = Object.assign({}, common, { myProgress: 0, oppProgress: 0, oppId: friendId, oppName: other.name });
+        var theirs = Object.assign({}, common, { myProgress: 0, oppProgress: 0, oppId: req.userId, oppName: req.userName });
+        ctxA.social.challenges.unshift(mine);
+        ctxB.social.challenges.unshift(theirs);
+        await socialWrite(req.userId, ctxA);
+        await socialWrite(friendId, ctxB);
+        res.json({ ok: true, social: ctxA.social, challenge: mine, message: 'تم إنشاء التحدي' });
+    } catch (err) {
+        console.error('Challenge create error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- تقدّم يدوي في تحدٍّ (+1) ---------- */
+app.post('/api/social/challenges/:id/progress', userAuthRequired, async function(req, res) {
+    try {
+        var delta = parseInt(req.body && req.body.delta, 10) || 1;
+        var out = await socialAdvanceChallenges(req.userId, delta, req.params.id);
+        var ctx = await socialRead(req.userId);
+        res.json({ ok: true, social: ctx.social, bonus: out.bonus, completed: out.completed });
+    } catch (err) {
+        console.error('Challenge progress error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- حذف تحدٍّ ---------- */
+app.delete('/api/social/challenges/:id', userAuthRequired, async function(req, res) {
+    try {
+        var cid = String(req.params.id);
+        var ctxA = await socialRead(req.userId);
+        var ch = ctxA.social.challenges.filter(function(c) { return String(c.id) === cid; })[0];
+        ctxA.social.challenges = ctxA.social.challenges.filter(function(c) { return String(c.id) !== cid; });
+        await socialWrite(req.userId, ctxA);
+        if (ch && ch.oppId != null) {
+            var other = await db.findUserById(ch.oppId);
+            if (other && other.account_id === req.accountId) {
+                var ctxB = await socialRead(ch.oppId);
+                ctxB.social.challenges = ctxB.social.challenges.filter(function(c) { return String(c.id) !== cid; });
+                await socialWrite(ch.oppId, ctxB);
+            }
+        }
+        res.json({ ok: true, social: ctxA.social });
+    } catch (err) {
+        console.error('Challenge delete error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- إنشاء مجموعة ---------- */
+app.post('/api/social/groups', userAuthRequired, async function(req, res) {
+    try {
+        var name = String((req.body && req.body.name) || '').trim().slice(0, 40);
+        if (name.length < 2) {
+            return res.status(400).json({ error: 'invalid_name', message: 'اسم المجموعة قصير (حرفان على الأقل)' });
+        }
+        var code = '';
+        for (var tries = 0; tries < 10; tries++) {
+            code = socialCode(6);
+            var used = await socialGroupCodeUsed(req.accountId, code, null);
+            if (!used) break;
+            code = '';
+        }
+        if (!code) code = socialCode(8);
+        var group = {
+            id: socialNewId('gr_'),
+            name: name,
+            code: code,
+            ownerId: req.userId,
+            members: [{ id: req.userId, name: req.userName }],
+            createdAt: new Date().toISOString()
+        };
+        var ctx = await socialRead(req.userId);
+        ctx.social.groups.push(group);
+        await socialWrite(req.userId, ctx);
+        res.json({ ok: true, social: ctx.social, group: group, message: 'تم إنشاء المجموعة. كود الدعوة: ' + code });
+    } catch (err) {
+        console.error('Group create error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+async function socialGroupCodeUsed(accountId, code, exceptGroupId) {
+    try {
+        var users = await db.getUsersByAccount(accountId);
+        for (var i = 0; i < users.length; i++) {
+            var ctx = await socialRead(users[i].id);
+            for (var j = 0; j < ctx.social.groups.length; j++) {
+                var g = ctx.social.groups[j];
+                if (g && g.code && String(g.code).toUpperCase() === String(code).toUpperCase() && String(g.id) !== String(exceptGroupId)) {
+                    return true;
+                }
+            }
+        }
+    } catch (e) { /* تجاهل */ }
+    return false;
+}
+
+/* البحث عن مجموعة بالكود داخل مستخدمي الحساب */
+async function socialFindGroupByCode(accountId, code) {
+    var users = await db.getUsersByAccount(accountId);
+    for (var i = 0; i < users.length; i++) {
+        var ctx = await socialRead(users[i].id);
+        for (var j = 0; j < ctx.social.groups.length; j++) {
+            var g = ctx.social.groups[j];
+            if (g && g.code && String(g.code).toUpperCase() === String(code).toUpperCase()) {
+                return { group: g, ownerUserId: users[i].id };
+            }
+        }
+    }
+    return null;
+}
+
+/* ---------- الانضمام لمجموعة بالكود ---------- */
+app.post('/api/social/groups/join', userAuthRequired, async function(req, res) {
+    try {
+        var code = String((req.body && req.body.code) || '').trim().toUpperCase();
+        if (!code) {
+            return res.status(400).json({ error: 'missing_code', message: 'أدخل كود المجموعة' });
+        }
+        var found = await socialFindGroupByCode(req.accountId, code);
+        if (!found) {
+            return res.status(404).json({ error: 'group_not_found', message: 'لا توجد مجموعة بهذا الكود' });
+        }
+        var group = found.group;
+        if (!socialFindMember(group.members, req.userId)) {
+            group.members.push({ id: req.userId, name: req.userName });
+        }
+        await socialSyncGroupMembers(req.accountId, group, req.userId);
+        var ctx = await socialRead(req.userId);
+        if (!ctx.social.groups.some(function(g) { return String(g.id) === String(group.id); })) {
+            ctx.social.groups.push({
+                id: group.id, name: group.name, code: group.code, ownerId: group.ownerId,
+                members: group.members.slice(), createdAt: group.createdAt
+            });
+            await socialWrite(req.userId, ctx);
+        }
+        res.json({ ok: true, social: ctx.social, group: group, message: 'انضممت إلى مجموعة ' + group.name });
+    } catch (err) {
+        console.error('Group join error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* مزامنة نسخة المجموعة عند كل أعضائها */
+async function socialSyncGroupMembers(accountId, group, skipUserId) {
+    var seen = {};
+    for (var i = 0; i < group.members.length; i++) {
+        var mid = group.members[i].id;
+        if (String(mid) === String(skipUserId) || seen[String(mid)]) continue;
+        seen[String(mid)] = true;
+        var other = await db.findUserById(mid);
+        if (!other || other.account_id !== accountId) continue;
+        var ctx = await socialRead(mid);
+        var found = false;
+        for (var j = 0; j < ctx.social.groups.length; j++) {
+            if (String(ctx.social.groups[j].id) === String(group.id)) {
+                ctx.social.groups[j].members = group.members.slice();
+                ctx.social.groups[j].name = group.name;
+                ctx.social.groups[j].ownerId = group.ownerId;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            ctx.social.groups.push({
+                id: group.id, name: group.name, code: group.code, ownerId: group.ownerId,
+                members: group.members.slice(), createdAt: group.createdAt
+            });
+        }
+        await socialWrite(mid, ctx);
+    }
+}
+
+/* ---------- مغادرة مجموعة ---------- */
+app.post('/api/social/groups/:id/leave', userAuthRequired, async function(req, res) {
+    try {
+        var gid = String(req.params.id);
+        var ctx = await socialRead(req.userId);
+        var group = ctx.social.groups.filter(function(g) { return String(g.id) === gid; })[0];
+        if (!group) {
+            return res.status(404).json({ error: 'not_found', message: 'المجموعة غير موجودة' });
+        }
+        group.members = (group.members || []).filter(function(m) { return String(m.id) !== String(req.userId); });
+        if (group.members.length === 0) {
+            ctx.social.groups = ctx.social.groups.filter(function(g) { return String(g.id) !== gid; });
+            await socialWrite(req.userId, ctx);
+            res.json({ ok: true, social: ctx.social });
+            return;
+        }
+        if (String(group.ownerId) === String(req.userId)) {
+            group.ownerId = group.members[0].id;
+        }
+        ctx.social.groups = ctx.social.groups.filter(function(g) { return String(g.id) !== gid; });
+        await socialWrite(req.userId, ctx);
+        await socialSyncGroupMembers(req.accountId, group, req.userId);
+        var fresh = await socialRead(req.userId);
+        res.json({ ok: true, social: fresh.social, message: 'غادرت المجموعة' });
+    } catch (err) {
+        console.error('Group leave error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ---------- ترتيب أعضاء مجموعة حسب النقاط ---------- */
+app.get('/api/social/groups/:id/leaderboard', userAuthRequired, async function(req, res) {
+    try {
+        var gid = String(req.params.id);
+        var ctx = await socialRead(req.userId);
+        var group = ctx.social.groups.filter(function(g) { return String(g.id) === gid; })[0];
+        if (!group) {
+            return res.status(404).json({ error: 'not_found', message: 'المجموعة غير موجودة' });
+        }
+        var rows = [];
+        for (var i = 0; i < (group.members || []).length; i++) {
+            var m = group.members[i];
+            var pts = 0;
+            try {
+                var st = await db.getUserStats(m.id);
+                pts = (st && st.points) || 0;
+            } catch (e) { pts = 0; }
+            rows.push({ id: m.id, name: m.name, points: pts, isMe: String(m.id) === String(req.userId) });
+        }
+        rows.sort(function(a, b) { return b.points - a.points; });
+        res.json({ ok: true, groupId: gid, name: group.name, leaderboard: rows });
+    } catch (err) {
+        console.error('Group leaderboard error:', err);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* ============================================================
+   مسابقات مباشرة عبر WebSocket (/ws)
+   ============================================================ */
+
+var socialQuizRooms = Object.create(null);
+var socialWss = null;
+
+function socialRoomList() {
+    return Object.keys(socialQuizRooms).map(function(code) {
+        return quizEngine.publicRoom(socialQuizRooms[code]);
+    }).sort(function(a, b) { return b.createdAt - a.createdAt; });
+}
+
+function socialParseCookies(header) {
+    var out = {};
+    String(header || '').split(';').forEach(function(part) {
+        var i = part.indexOf('=');
+        if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    });
+    return out;
+}
+
+function socialWsSend(ws, obj) {
+    try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch (e) { /* تجاهل */ }
+}
+
+function socialBroadcastRoom(room, obj) {
+    if (!socialWss || !room) return;
+    var ids = {};
+    room.players.forEach(function(p) { ids[String(p.id)] = true; });
+    var data = JSON.stringify(obj);
+    socialWss.clients.forEach(function(c) {
+        if (c.readyState === 1 && c.userId != null && ids[String(c.userId)]) {
+            try { c.send(data); } catch (e) { /* تجاهل */ }
+        }
+    });
+}
+
+function socialBroadcastRoomList() {
+    if (!socialWss) return;
+    var data = JSON.stringify({ type: 'quiz:rooms', rooms: socialRoomList() });
+    socialWss.clients.forEach(function(c) {
+        if (c.readyState === 1 && c.userId != null) {
+            try { c.send(data); } catch (e) { /* تجاهل */ }
+        }
+    });
+}
+
+function socialClearRoomTimers(room) {
+    if (!room) return;
+    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    if (room.nextTimer) { clearTimeout(room.nextTimer); room.nextTimer = null; }
+}
+
+function socialNextQuestion(room) {
+    if (!room || room.status !== 'playing') return;
+    var q = quizEngine.nextQuestion(room);
+    if (!q) { socialFinishRoom(room); return; }
+    socialBroadcastRoom(room, {
+        type: 'quiz:question',
+        index: room.qIndex,
+        total: room.questions.length,
+        question: q.q,
+        options: q.options,
+        durationMs: 15000,
+        scores: quizEngine.ranking(room)
+    });
+    if (room.timer) clearTimeout(room.timer);
+    room.timer = setTimeout(function() { socialRevealQuestion(room); }, 15000);
+}
+
+function socialRevealQuestion(room) {
+    if (!room) return;
+    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+    if (room.status !== 'playing') return;
+    var q = quizEngine.currentQuestion(room);
+    var answers = {};
+    Object.keys(room.answers || {}).forEach(function(uid) { answers[uid] = room.answers[uid].answer; });
+    socialBroadcastRoom(room, {
+        type: 'quiz:reveal',
+        index: room.qIndex,
+        total: room.questions.length,
+        correct: q ? q.a : -1,
+        answers: answers,
+        ranking: quizEngine.ranking(room)
+    });
+    room.nextTimer = setTimeout(function() { socialNextQuestion(room); }, 3500);
+}
+
+async function socialAwardQuiz(room, result) {
+    if (!room || room.awarded) return;
+    room.awarded = true;
+    var winnerId = result.winnerId;
+    for (var i = 0; i < room.players.length; i++) {
+        var p = room.players[i];
+        try {
+            var ctx = await socialRead(p.id);
+            var qs = ctx.social.quizStats || { played: 0, wins: 0, bestScore: 0 };
+            qs.played = (qs.played || 0) + 1;
+            if (winnerId != null && String(winnerId) === String(p.id)) qs.wins = (qs.wins || 0) + 1;
+            if ((p.score || 0) > (qs.bestScore || 0)) qs.bestScore = p.score || 0;
+            ctx.social.quizStats = qs;
+            await socialWrite(p.id, ctx);
+            var pts = (winnerId != null && String(winnerId) === String(p.id)) ? 25 : 10;
+            if (p.score > 0 || winnerId === p.id) await db.updateUserPoints(p.id, pts);
+        } catch (e) {
+            console.error('Quiz award error:', e.message);
+        }
+    }
+}
+
+function socialFinishRoom(room) {
+    if (!room) return;
+    socialClearRoomTimers(room);
+    var result = quizEngine.finishGame(room);
+    socialBroadcastRoom(room, {
+        type: 'quiz:finished',
+        ranking: result.ranking,
+        winnerId: result.winnerId
+    });
+    socialBroadcastRoomList();
+    socialAwardQuiz(room, result).catch(function(e) { console.error('Quiz award error:', e.message); });
+}
+
+function socialLeaveRoom(ws) {
+    var code = ws.roomCode;
+    if (!code) return;
+    ws.roomCode = null;
+    var room = socialQuizRooms[code];
+    if (!room) return;
+    quizEngine.removePlayer(room, ws.userId);
+    if (room.players.length === 0) {
+        socialClearRoomTimers(room);
+        delete socialQuizRooms[code];
+        socialBroadcastRoomList();
+        return;
+    }
+    if (room.status === 'playing' && quizEngine.allAnswered(room)) {
+        if (room.timer) { clearTimeout(room.timer); room.timer = null; }
+        socialRevealQuestion(room);
+    }
+    socialBroadcastRoom(room, { type: 'quiz:room', room: quizEngine.publicRoom(room) });
+}
+
+function socialHandleQuizMessage(ws, msg) {
+    if (!msg || typeof msg !== 'object') return;
+    var type = msg.type;
+
+    if (type === 'ping') { socialWsSend(ws, { type: 'pong' }); return; }
+
+    if (type === 'quiz:rooms') {
+        socialWsSend(ws, { type: 'quiz:rooms', rooms: socialRoomList() });
+        return;
+    }
+
+    if (type === 'quiz:create') {
+        socialLeaveRoom(ws);
+        var code = '';
+        for (var t = 0; t < 10; t++) {
+            code = socialCode(4);
+            if (!socialQuizRooms[code]) break;
+            code = '';
+        }
+        if (!code) code = socialCode(5);
+        var room = quizEngine.createRoom(code, { id: ws.userId, name: ws.userName });
+        socialQuizRooms[code] = room;
+        ws.roomCode = code;
+        socialWsSend(ws, { type: 'quiz:room', room: quizEngine.publicRoom(room), you: ws.userId, host: true });
+        socialBroadcastRoomList();
+        return;
+    }
+
+    if (type === 'quiz:join') {
+        var joinedCode = String(msg.code || '').trim().toUpperCase();
+        var target = socialQuizRooms[joinedCode];
+        if (!target) {
+            socialWsSend(ws, { type: 'quiz:error', error: 'room_not_found', message: 'الغرفة غير موجودة أو انتهت' });
+            return;
+        }
+        if (target.status === 'finished') {
+            socialWsSend(ws, { type: 'quiz:error', error: 'room_finished', message: 'انتهت هذه المسابقة' });
+            return;
+        }
+        socialLeaveRoom(ws);
+        var added = quizEngine.addPlayer(target, { id: ws.userId, name: ws.userName });
+        if (!added) {
+            socialWsSend(ws, { type: 'quiz:error', error: 'join_failed', message: 'لم نتمكن من الانضمام' });
+            return;
+        }
+        ws.roomCode = joinedCode;
+        socialBroadcastRoom(target, { type: 'quiz:room', room: quizEngine.publicRoom(target), you: ws.userId, joinedId: ws.userId });
+        /* لاعب انضم أثناء اللعب: أرسل له السؤال الجاري */
+        if (target.status === 'playing') {
+            var cq = quizEngine.currentQuestion(target);
+            if (cq) {
+                socialWsSend(ws, {
+                    type: 'quiz:question',
+                    index: target.qIndex,
+                    total: target.questions.length,
+                    question: cq.q,
+                    options: cq.options,
+                    durationMs: 15000,
+                    scores: quizEngine.ranking(target)
+                });
+            }
+        }
+        socialBroadcastRoomList();
+        return;
+    }
+
+    if (type === 'quiz:leave') {
+        socialLeaveRoom(ws);
+        return;
+    }
+
+    if (type === 'quiz:start') {
+        var sr = socialQuizRooms[ws.roomCode];
+        if (!sr) { socialWsSend(ws, { type: 'quiz:error', error: 'not_in_room', message: 'أنت لست في غرفة' }); return; }
+        if (String(sr.hostId) !== String(ws.userId)) {
+            socialWsSend(ws, { type: 'quiz:error', error: 'not_host', message: 'المضيف فقط يمكنه البدء' });
+            return;
+        }
+        if (sr.status === 'playing') return;
+        if (sr.status === 'finished') {
+            sr.status = 'waiting';
+            sr.awarded = false;
+            sr.qIndex = -1;
+            sr.answers = {};
+            sr.players.forEach(function(p) { p.score = 0; });
+            sr.questions = [];
+        }
+        if (!quizEngine.startGame(sr, 5)) {
+            socialWsSend(ws, { type: 'quiz:error', error: 'start_failed', message: 'تعذّر بدء المسابقة' });
+            return;
+        }
+        socialBroadcastRoom(sr, { type: 'quiz:room', room: quizEngine.publicRoom(sr) });
+        socialNextQuestion(sr);
+        socialBroadcastRoomList();
+        return;
+    }
+
+    if (type === 'quiz:answer') {
+        var ar = socialQuizRooms[ws.roomCode];
+        if (!ar) { socialWsSend(ws, { type: 'quiz:error', error: 'not_in_room', message: 'أنت لست في غرفة' }); return; }
+        var out = quizEngine.submitAnswer(ar, ws.userId, msg.answer);
+        socialWsSend(ws, { type: 'quiz:answer:ack', ok: out.ok, error: out.error, correct: out.correct });
+        if (out.ok) {
+            socialBroadcastRoom(ar, {
+                type: 'quiz:progress',
+                answered: out.answered,
+                total: ar.players.length,
+                ranking: quizEngine.ranking(ar)
+            });
+            if (out.allAnswered) {
+                if (ar.timer) { clearTimeout(ar.timer); ar.timer = null; }
+                socialRevealQuestion(ar);
+            }
+        }
+        return;
+    }
+}
+
+function socialCleanupRooms() {
+    var now = Date.now();
+    var changed = false;
+    Object.keys(socialQuizRooms).forEach(function(code) {
+        var room = socialQuizRooms[code];
+        if (!room) return;
+        var idle = now - (room.finishedAt || room.startedAt || room.createdAt);
+        if ((room.status === 'waiting' && idle > 30 * 60 * 1000) ||
+            (room.status === 'finished' && idle > 10 * 60 * 1000) ||
+            (room.players.length === 0 && idle > 2 * 60 * 1000)) {
+            socialClearRoomTimers(room);
+            delete socialQuizRooms[code];
+            changed = true;
+        }
+    });
+    if (changed) socialBroadcastRoomList();
+}
+
+function attachSocialWebSocket(server) {
+    socialWss = new WebSocketServer({ server: server, path: '/ws' });
+    socialWss.on('connection', async function(ws, req) {
+        ws.roomCode = null;
+        try {
+            var cookies = socialParseCookies(req.headers && req.headers.cookie);
+            var token = cookies.user_token || null;
+            if (!token) throw new Error('no_token');
+            var payload = jwt.verify(token, JWT_SECRET);
+            if (payload.type !== 'user') throw new Error('wrong_token');
+            var user = await db.findUserById(payload.userId);
+            if (!user || user.disabled) throw new Error('user_invalid');
+            ws.userId = user.id;
+            ws.userName = user.name;
+        } catch (e) {
+            socialWsSend(ws, { type: 'quiz:error', error: 'unauthorized', message: 'يجب تسجيل الدخول لاستخدام المسابقات' });
+            try { ws.close(4001); } catch (e2) { /* تجاهل */ }
+            return;
+        }
+        socialWsSend(ws, { type: 'quiz:hello', you: ws.userId, rooms: socialRoomList() });
+
+        ws.on('message', function(raw) {
+            var msg = null;
+            try { msg = JSON.parse(String(raw)); } catch (e) { return; }
+            try { socialHandleQuizMessage(ws, msg); } catch (e) { console.error('WS message error:', e.message); }
+        });
+        ws.on('close', function() {
+            try { socialLeaveRoom(ws); } catch (e) { /* تجاهل */ }
+        });
+        ws.on('error', function() { /* تجاهل */ });
+    });
+    setInterval(socialCleanupRooms, 60 * 1000);
+    console.log('✓ Social WebSocket جاهز على المسار /ws');
+}
+
+/* ============================================================
    نهاية الإضافات
    ============================================================ */
 app.get('*', function(req, res) {
@@ -3006,7 +3829,9 @@ app.get('*', function(req, res) {
 /* ============================================================
    تشغيل السيرفر
    ============================================================ */
-app.listen(PORT, '0.0.0.0', function() {
+var server = http.createServer(app);
+attachSocialWebSocket(server);
+server.listen(PORT, '0.0.0.0', function() {
     console.log('============================================');
     console.log('  بوابة المساعد الدراسي');
     console.log('  السيرفر يعمل على المنفذ: ' + PORT);
