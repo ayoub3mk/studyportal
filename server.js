@@ -615,6 +615,14 @@ app.delete('/api/tutoring/items/:itemId', userAuthRequired, async function(req, 
    Gemini (GEMINI_API_KEY) ← Groq (GROQ_API_KEY) ← Cloudflare
    ============================================================ */
 
+var OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+var OPENROUTER_MODELS = [
+    process.env.OPENROUTER_MODEL || 'z-ai/glm-5.3:free',
+    'google/gemma-4-31b-it:free',
+    'nvidia/nemotron-3.5-lightning:free',
+    'nvidia/nemotron-3-ultra-550b-a55b:free'
+].filter(function(m, i, a) { return m && a.indexOf(m) === i; });
+
 var GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 var GEMINI_MODELS = [
     process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
@@ -641,6 +649,7 @@ var CF_MODELS = [
 ];
 
 var AI_PROVIDERS = [];
+if (OPENROUTER_API_KEY) AI_PROVIDERS.push('openrouter');
 if (GEMINI_API_KEY) AI_PROVIDERS.push('gemini');
 if (GROQ_API_KEY) AI_PROVIDERS.push('groq');
 if (CF_ACCOUNT_ID && CF_EMAIL && CF_API_KEY) AI_PROVIDERS.push('cloudflare');
@@ -650,6 +659,37 @@ if (AI_ENABLED) {
     console.log('✓ AI: المزوّدات المفعّلة: ' + AI_PROVIDERS.join('، '));
 } else {
     console.log('⚠️ AI: لا توجد مفاتيح (GEMINI_API_KEY أو GROQ_API_KEY أو Cloudflare)');
+}
+
+/* — OpenRouter: OpenAI-compatible chat/completions (موديلات :free) — */
+async function askOpenRouter(systemPrompt, history) {
+    var messages = [{ role: 'system', content: systemPrompt }].concat(history.map(function(m) {
+        return { role: m.role === 'user' ? 'user' : 'assistant', content: m.content };
+    }));
+    for (var i = 0; i < OPENROUTER_MODELS.length; i++) {
+        var model = OPENROUTER_MODELS[i];
+        try {
+            var r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + OPENROUTER_API_KEY,
+                    'Content-Type': 'application/json',
+                    'HTTP-Referer': 'https://studyportal-78tv.onrender.com',
+                    'X-Title': 'Study Portal'
+                },
+                body: JSON.stringify({ model: model, messages: messages, max_tokens: 600, temperature: 0.5 })
+            });
+            var data = await r.json().catch(function() { return {}; });
+            if (r.ok && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) {
+                console.log('✓ OpenRouter نجح:', model);
+                return { text: String(data.choices[0].message.content).trim(), model: model };
+            }
+            console.warn('⚠️ فشل OpenRouter', model, ':', (data.error && data.error.message) || ('HTTP ' + r.status));
+        } catch (e) {
+            console.warn('⚠️ استثناء OpenRouter', model, ':', e.message);
+        }
+    }
+    return null;
 }
 
 /* — Gemini (Google AI Studio): generateContent — */
@@ -742,7 +782,8 @@ async function askAI(systemPrompt, history) {
     for (var i = 0; i < AI_PROVIDERS.length; i++) {
         var p = AI_PROVIDERS[i];
         var out = null;
-        if (p === 'gemini') out = await askGemini(systemPrompt, history);
+        if (p === 'openrouter') out = await askOpenRouter(systemPrompt, history);
+        else if (p === 'gemini') out = await askGemini(systemPrompt, history);
         else if (p === 'groq') out = await askGroq(systemPrompt, history);
         else if (p === 'cloudflare') out = await askCloudflare(systemPrompt, history);
         if (out) return { text: out.text, provider: p, model: out.model };
