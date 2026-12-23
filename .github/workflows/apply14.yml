@@ -1,0 +1,81 @@
+name: apply14
+on:
+  push:
+    paths:
+      - '.github/workflows/apply14.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch
+        run: |
+          cat > /tmp/patch14.py <<'PY'
+          import re, subprocess
+          def rep(s, old, new, n, label):
+              c = s.count(old)
+              assert c == n, label + ': expected ' + str(n) + ' got ' + str(c)
+              return s.replace(old, new)
+
+          p = 'public/index.html'
+          s = open(p, encoding='utf-8').read()
+          s = rep(s, '<script src="/js/p13b.js?v=2"></script>', '<script src="/js/p13b.js?v=2"></script>\n<script src="/js/p14.js?v=1"></script>', 1, 'index script')
+          open(p, 'w', encoding='utf-8').write(s)
+
+          p = 'public/service-worker.js'
+          s = open(p, encoding='utf-8').read()
+          s = rep(s, "var CACHE_NAME = 'study-portal-v65';", "var CACHE_NAME = 'study-portal-v66';", 1, 'sw cache')
+          s = rep(s, "    '/js/p13b.js'\n", "    '/js/p13b.js',\n    '/js/p14.js'\n", 1, 'sw urls')
+          open(p, 'w', encoding='utf-8').write(s)
+
+          p = 'public/js/app.js'
+          s = open(p, encoding='utf-8').read()
+          old = '            holidays: appState.holidays || []\n        },'
+          new = '            holidays: appState.holidays || [],\n            p14: (typeof p14GetPrefs === \'function\') ? p14GetPrefs() : null\n        },'
+          s = rep(s, old, new, 1, 'app extras')
+          open(p, 'w', encoding='utf-8').write(s)
+
+          item_new = '<li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">14.</span> المرحلة 14: البصري</div><div class="desc">خلفيات ديناميكية + أصوات + Lo-Fi + وضع ليلي تلقائي.</div><div class="desc">تمّ: خلفيات ديناميكية (أورورا/غروب/محيط/غابة/نجوم + نسخ داكنة) من مودال الإعدادات، أصوات واجهة مع كتم، موسيقى Lo-Fi مولّدة داخلياً (Web Audio) بزر عائم، ووضع ليلي تلقائي 19:00–07:00. الإعدادات تُحفظ في extras.p14.</div></div><span class="state ok">منجز</span></li>'
+          pat = re.compile(r'<li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span\s*class="num">14\.</span> المرحلة 14: البصري.*?</li>', re.S)
+          for p in ['dev-plan.html', 'public/devplan.html']:
+              s = open(p, encoding='utf-8').read()
+              s, n = pat.subn(item_new, s, count=1)
+              assert n == 1, p + ' item14 not found'
+              s = rep(s, '43 من 56 بنداً منجز', '44 من 56 بنداً منجز', 1, p + ' progress text')
+              s = rep(s, 'width:77%', 'width:79%', 1, p + ' progress width')
+              s = rep(s, '<span class="count">8 / 20</span>', '<span class="count">9 / 20</span>', 1, p + ' rabia count')
+              s = rep(s, 'الحالة: 43 بنداً منجزاً (1 متخطى) — مرفوعة إلى GitHub.', 'الحالة: 44 بنداً منجزاً (1 متخطى) — مرفوعة إلى GitHub.', 1, p + ' footer')
+              open(p, 'w', encoding='utf-8').write(s)
+
+          p = 'AI_GUIDE.md'
+          s = open(p, encoding='utf-8').read()
+          if 'رابعاً/14 البصري' not in s:
+              s = s.rstrip() + '\n\n- **رابعاً/14 البصري:** `public/js/p14.js` (يُحمَّل بعد `p13b.js`): خلفيات ديناميكية (أورورا/غروب/محيط/غابة/نجوم + نسخ داكنة) عبر أصناف `body.p14-bg-*`، أصوات واجهة (نقر خفيف + نغمة نجاح + احترام إيقاف `playBadgeSound`)، موسيقى Lo-Fi مولّدة داخلياً بـ Web Audio (كوردات + ضجيج + نبض) مع زر عائم `#p14LofiBtn`، وضع ليلي تلقائي (19:00–07:00) كل دقيقة؛ الإعدادات في `appState.p14` وتُحفظ في `extras.p14` (سطر واحد في `saveState`) وبطاقة «البصري» في مودال الإعدادات. `CACHE_NAME = study-portal-v66`، `p14.js?v=1`.\n'
+              open(p, 'w', encoding='utf-8').write(s)
+
+          out = []
+          for f in ['public/js/p14.js', 'public/js/app.js']:
+              r = subprocess.run(['node', '--check', f], capture_output=True, text=True)
+              out.append(f + ' syntax rc=' + str(r.returncode) + ' ' + r.stderr.strip())
+              assert r.returncode == 0, r.stderr
+          idx = open('public/index.html', encoding='utf-8').read()
+          out.append('index has p14: ' + str('/js/p14.js?v=1' in idx))
+          sw = open('public/service-worker.js', encoding='utf-8').read()
+          out.append('sw v66: ' + str('study-portal-v66' in sw) + ' / p14 cached: ' + str("'/js/p14.js'" in sw))
+          app = open('public/js/app.js', encoding='utf-8').read()
+          out.append('app p14 save: ' + str('p14: (typeof p14GetPrefs' in app))
+          dp = open('dev-plan.html', encoding='utf-8').read()
+          out.append('plan 44/56: ' + str('44 من 56' in dp) + ' 9/20: ' + str('<span class="count">9 / 20</span>' in dp))
+          out.append('plan item14 done: ' + str('<span class="num">14.</span> المرحلة 14: البصري</div><div class="desc">خلفيات ديناميكية + أصوات + Lo-Fi + وضع ليلي تلقائي.</div><div class="desc">تمّ' in dp))
+          out.append('plan footer: ' + str('44 بنداً منجزاً' in dp))
+          open('p14-verify.txt', 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+          PY
+          python3 /tmp/patch14.py
+          git config user.email 'ayoub3mk@users.noreply.github.com'
+          git config user.name 'ayoub3mk'
+          git rm -f inspect14.txt inspect14b.txt inspect14c.txt inspect14d.txt .github/workflows/inspect14.yml .github/workflows/apply14.yml
+          git add -A
+          git commit -m "feat(p14): wire visual stage into app, plan, guide; bump cache v66" -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push
