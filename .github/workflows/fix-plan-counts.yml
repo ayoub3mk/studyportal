@@ -1,0 +1,29 @@
+name: Fix dev plan counts
+on:
+  push:
+    paths:
+      - .github/workflows/fix-plan-counts.yml
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch plan files
+        run: |
+          python3 - <<'PY'
+          files = ['dev-plan.html', 'public/devplan.html']
+          for p in files:
+              s = open(p, encoding='utf-8').read()
+              s = s.replace('57 من 57 بنداً منجز', '42 من 56 بنداً منجز')
+              s = s.replace('style="width:100%"', 'style="width:75%"')
+              s = s.replace('آخر تحديث: 22 ديسمبر 2026', 'آخر تحديث: 23 ديسمبر 2026')
+              s = s.replace('الحالة: 52 بنداً منجزاً', 'الحالة: 42 بنداً منجزاً (1 متخطى)')
+              open(p, 'w', encoding='utf-8').write(s)
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add dev-plan.html public/devplan.html
+          git diff --cached --quiet || git commit -m 'Fix dev plan progress numbers (42/56 done, 1 skipped)'
+          git push
