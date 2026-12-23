@@ -1,0 +1,8 @@
+name: grepc
+on: workflow_dispatch
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -n "46\|11/20\|متقدم\|منجز" dev-plan.html | head -30
