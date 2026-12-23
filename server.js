@@ -8,6 +8,7 @@ var http = require('http');
 var crypto = require('crypto');
 var WebSocketServer = require('ws').WebSocketServer;
 var quizEngine = require('./quiz-engine');
+var Ably = require('ably');
 var bcrypt = require('bcryptjs');
 var jwt = require('jsonwebtoken');
 var cookieParser = require('cookie-parser');
@@ -3142,7 +3143,8 @@ app.get('/api/social', userAuthRequired, async function(req, res) {
             users: others,
             user: { id: req.userId, name: req.userName },
             wsPath: '/ws',
-            quizRooms: socialRoomList()
+            realtime: { provider: socialRealtimeProvider() },
+            quizRooms: await socialRoomList()
         });
     } catch (err) {
         console.error('Social get error:', err);
@@ -3508,13 +3510,75 @@ app.get('/api/social/groups/:id/leaderboard', userAuthRequired, async function(r
    مسابقات مباشرة عبر WebSocket (/ws)
    ============================================================ */
 
-var socialQuizRooms = Object.create(null);
+var socialRoomTimers = Object.create(null);
+var socialRoomLocks = Object.create(null);
 var socialWss = null;
 
-function socialRoomList() {
-    return Object.keys(socialQuizRooms).map(function(code) {
-        return quizEngine.publicRoom(socialQuizRooms[code]);
-    }).sort(function(a, b) { return b.createdAt - a.createdAt; });
+/* Ably: WebSocket خارجي (حالة الغرف في Postgres وليس في ذاكرة Render) */
+var ABLY_API_KEY = process.env.ABLY_API_KEY || '';
+var ablyRest = null;
+if (ABLY_API_KEY) {
+    try {
+        ablyRest = new Ably.Rest({ key: ABLY_API_KEY });
+        console.log('✓ Ably مهيأ للرسائل الخارجية (WebSocket)');
+    } catch (e) {
+        ablyRest = null;
+        console.error('✗ فشل تهيئة Ably:', e.message);
+    }
+} else {
+    console.log('ℹ ABLY_API_KEY غير موجود — المسابقات تستخدم WebSocket المحلي مؤقتاً');
+}
+
+function socialRealtimeProvider() {
+    return ablyRest ? 'ably' : 'local';
+}
+
+function socialRoomChannel(code) {
+    return 'quiz:' + String(code || '').toUpperCase();
+}
+
+function socialPublishAbly(channelName, obj) {
+    if (!ablyRest) return;
+    try {
+        ablyRest.channels.get(channelName).publish('message', obj).catch(function(e) {
+            console.error('Ably publish error:', (e && e.message) || e);
+        });
+    } catch (e) {
+        console.error('Ably publish error:', (e && e.message) || e);
+    }
+}
+
+function socialLockRoom(code, fn) {
+    var key = String(code || '').toUpperCase();
+    var prev = socialRoomLocks[key] || Promise.resolve();
+    var run = prev.then(function() { return fn(); }, function() { return fn(); });
+    socialRoomLocks[key] = run.then(function() {}, function() {});
+    return run;
+}
+
+function socialClearRoomTimer(code) {
+    var key = String(code || '').toUpperCase();
+    var t = socialRoomTimers[key];
+    if (t) { clearTimeout(t); delete socialRoomTimers[key]; }
+}
+
+function socialSchedule(code, fn, delay) {
+    var key = String(code || '').toUpperCase();
+    socialClearRoomTimer(key);
+    var t = setTimeout(function() {
+        delete socialRoomTimers[key];
+        Promise.resolve(fn(key)).catch(function(e) {
+            console.error('Quiz timer error:', (e && e.message) || e);
+        });
+    }, Math.max(30, delay || 0));
+    if (t.unref) t.unref();
+    socialRoomTimers[key] = t;
+}
+
+async function socialRoomList() {
+    var all = await db.quizRoomListAll();
+    return all.map(function(room) { return quizEngine.publicRoom(room); })
+        .sort(function(a, b) { return b.createdAt - a.createdAt; });
 }
 
 function socialParseCookies(header) {
@@ -3531,37 +3595,83 @@ function socialWsSend(ws, obj) {
 }
 
 function socialBroadcastRoom(room, obj) {
-    if (!socialWss || !room) return;
-    var ids = {};
-    room.players.forEach(function(p) { ids[String(p.id)] = true; });
-    var data = JSON.stringify(obj);
-    socialWss.clients.forEach(function(c) {
-        if (c.readyState === 1 && c.userId != null && ids[String(c.userId)]) {
-            try { c.send(data); } catch (e) { /* تجاهل */ }
-        }
-    });
-}
-
-function socialBroadcastRoomList() {
-    if (!socialWss) return;
-    var data = JSON.stringify({ type: 'quiz:rooms', rooms: socialRoomList() });
-    socialWss.clients.forEach(function(c) {
-        if (c.readyState === 1 && c.userId != null) {
-            try { c.send(data); } catch (e) { /* تجاهل */ }
-        }
-    });
-}
-
-function socialClearRoomTimers(room) {
     if (!room) return;
-    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
-    if (room.nextTimer) { clearTimeout(room.nextTimer); room.nextTimer = null; }
+    if (socialWss) {
+        var ids = {};
+        (room.players || []).forEach(function(p) { ids[String(p.id)] = true; });
+        var data = JSON.stringify(obj);
+        socialWss.clients.forEach(function(c) {
+            if (c.readyState === 1 && c.userId != null && ids[String(c.userId)]) {
+                try { c.send(data); } catch (e) { /* تجاهل */ }
+            }
+        });
+    }
+    socialPublishAbly(socialRoomChannel(room.code), obj);
 }
 
-function socialNextQuestion(room) {
+async function socialBroadcastRoomList() {
+    var rooms = [];
+    try { rooms = await socialRoomList(); } catch (e) { rooms = []; }
+    var payload = { type: 'quiz:rooms', rooms: rooms };
+    if (socialWss) {
+        var data = JSON.stringify(payload);
+        socialWss.clients.forEach(function(c) {
+            if (c.readyState === 1 && c.userId != null) {
+                try { c.send(data); } catch (e) { /* تجاهل */ }
+            }
+        });
+    }
+    socialPublishAbly('quiz:rooms', payload);
+}
+
+/* كل عمليات الغرف تُقرأ وتُحفظ في Postgres حتى لا تضيع عند إعادة تشغيل Render */
+
+async function socialRevealRoom(room) {
+    if (!room || room.status !== 'playing' || room.phase === 'reveal') return;
+    socialClearRoomTimer(room.code);
+    var q = quizEngine.currentQuestion(room);
+    var answers = {};
+    Object.keys(room.answers || {}).forEach(function(uid) { answers[uid] = room.answers[uid].answer; });
+    room.phase = 'reveal';
+    room.revealEndsAt = Date.now() + 3500;
+    await db.quizRoomSave(room);
+    socialBroadcastRoom(room, {
+        type: 'quiz:reveal',
+        index: room.qIndex,
+        total: room.questions.length,
+        correct: q ? q.a : -1,
+        answers: answers,
+        ranking: quizEngine.ranking(room)
+    });
+    socialSchedule(room.code, socialTimerNext, 3500);
+}
+
+async function socialTimerReveal(code) {
+    return socialLockRoom(code, async function() {
+        var room = await db.quizRoomGet(code);
+        if (!room || room.status !== 'playing' || room.phase === 'reveal') return;
+        await socialRevealRoom(room);
+    });
+}
+
+async function socialTimerNext(code) {
+    return socialLockRoom(code, async function() {
+        var room = await db.quizRoomGet(code);
+        if (!room || room.status !== 'playing' || room.phase !== 'reveal') return;
+        await socialNextRoom(room);
+    });
+}
+
+/* يُستدعى داخل قفل الغرفة */
+async function socialNextRoom(room) {
     if (!room || room.status !== 'playing') return;
+    socialClearRoomTimer(room.code);
     var q = quizEngine.nextQuestion(room);
-    if (!q) { socialFinishRoom(room); return; }
+    if (!q) { await socialFinishRoom(room); return; }
+    room.phase = 'question';
+    room.questionEndsAt = Date.now() + 15000;
+    delete room.revealEndsAt;
+    await db.quizRoomSave(room);
     socialBroadcastRoom(room, {
         type: 'quiz:question',
         index: room.qIndex,
@@ -3571,26 +3681,7 @@ function socialNextQuestion(room) {
         durationMs: 15000,
         scores: quizEngine.ranking(room)
     });
-    if (room.timer) clearTimeout(room.timer);
-    room.timer = setTimeout(function() { socialRevealQuestion(room); }, 15000);
-}
-
-function socialRevealQuestion(room) {
-    if (!room) return;
-    if (room.timer) { clearTimeout(room.timer); room.timer = null; }
-    if (room.status !== 'playing') return;
-    var q = quizEngine.currentQuestion(room);
-    var answers = {};
-    Object.keys(room.answers || {}).forEach(function(uid) { answers[uid] = room.answers[uid].answer; });
-    socialBroadcastRoom(room, {
-        type: 'quiz:reveal',
-        index: room.qIndex,
-        total: room.questions.length,
-        correct: q ? q.a : -1,
-        answers: answers,
-        ranking: quizEngine.ranking(room)
-    });
-    room.nextTimer = setTimeout(function() { socialNextQuestion(room); }, 3500);
+    socialSchedule(room.code, socialTimerReveal, 15000);
 }
 
 async function socialAwardQuiz(room, result) {
@@ -3615,174 +3706,322 @@ async function socialAwardQuiz(room, result) {
     }
 }
 
-function socialFinishRoom(room) {
+/* يُستدعى داخل قفل الغرفة */
+async function socialFinishRoom(room) {
     if (!room) return;
-    socialClearRoomTimers(room);
+    socialClearRoomTimer(room.code);
+    room.phase = 'finished';
     var result = quizEngine.finishGame(room);
+    await db.quizRoomSave(room);
     socialBroadcastRoom(room, {
         type: 'quiz:finished',
         ranking: result.ranking,
         winnerId: result.winnerId
     });
-    socialBroadcastRoomList();
-    socialAwardQuiz(room, result).catch(function(e) { console.error('Quiz award error:', e.message); });
+    var awardPromise = socialAwardQuiz(room, result).catch(function(e) { console.error('Quiz award error:', e.message); });
+    await socialBroadcastRoomList();
+    await awardPromise;
 }
 
-function socialLeaveRoom(ws) {
-    var code = ws.roomCode;
-    if (!code) return;
-    ws.roomCode = null;
-    var room = socialQuizRooms[code];
-    if (!room) return;
-    quizEngine.removePlayer(room, ws.userId);
-    if (room.players.length === 0) {
-        socialClearRoomTimers(room);
-        delete socialQuizRooms[code];
-        socialBroadcastRoomList();
-        return;
+async function socialQuizLeave(userId, code) {
+    var key = String(code || '').toUpperCase();
+    return socialLockRoom(key, async function() {
+        var room = await db.quizRoomGet(key);
+        if (!room) return { ok: false, error: 'not_found' };
+        quizEngine.removePlayer(room, userId);
+        if (room.players.length === 0) {
+            socialClearRoomTimer(room.code);
+            await db.quizRoomDelete(room.code);
+            await socialBroadcastRoomList();
+            return { ok: true, deleted: true };
+        }
+        await db.quizRoomSave(room);
+        if (room.status === 'playing' && room.phase !== 'reveal' && quizEngine.allAnswered(room)) {
+            await socialRevealRoom(room);
+        }
+        socialBroadcastRoom(room, { type: 'quiz:room', room: quizEngine.publicRoom(room) });
+        return { ok: true };
+    });
+}
+
+/* إخراج المستخدم من أي غرفة أخرى قبل إنشاء/الانضمام */
+async function socialDetachUser(userId, exceptCode) {
+    var all = [];
+    try { all = await db.quizRoomListAll(); } catch (e) { all = []; }
+    var except = String(exceptCode || '').toUpperCase();
+    for (var i = 0; i < all.length; i++) {
+        var r = all[i];
+        if (!r || !r.code) continue;
+        var rcode = String(r.code).toUpperCase();
+        if (rcode === except) continue;
+        if (!quizEngine.findPlayer(r, userId)) continue;
+        await socialQuizLeave(userId, rcode);
     }
-    if (room.status === 'playing' && quizEngine.allAnswered(room)) {
-        if (room.timer) { clearTimeout(room.timer); room.timer = null; }
-        socialRevealQuestion(room);
+}
+
+async function socialQuizCreate(host) {
+    var code = '';
+    for (var t = 0; t < 12; t++) {
+        code = socialCode(4);
+        if (!(await db.quizRoomGet(code))) break;
+        code = '';
     }
+    if (!code) {
+        code = socialCode(5);
+        while (await db.quizRoomGet(code)) code = socialCode(5);
+    }
+    var room = quizEngine.createRoom(code, host);
+    room.phase = 'waiting';
+    await db.quizRoomSave(room);
     socialBroadcastRoom(room, { type: 'quiz:room', room: quizEngine.publicRoom(room) });
+    await socialBroadcastRoomList();
+    return room;
 }
 
-function socialHandleQuizMessage(ws, msg) {
+async function socialQuizJoin(user, rawCode) {
+    var code = String(rawCode || '').trim().toUpperCase();
+    return socialLockRoom(code, async function() {
+        var room = await db.quizRoomGet(code);
+        if (!room) return { ok: false, error: 'room_not_found', message: 'الغرفة غير موجودة أو انتهت' };
+        if (room.status === 'finished') return { ok: false, error: 'room_finished', message: 'انتهت هذه المسابقة' };
+        var added = quizEngine.addPlayer(room, { id: user.id, name: user.name });
+        if (!added) return { ok: false, error: 'join_failed', message: 'لم نتمكن من الانضمام' };
+        await db.quizRoomSave(room);
+        socialBroadcastRoom(room, { type: 'quiz:room', room: quizEngine.publicRoom(room), you: user.id, joinedId: user.id });
+        var cq = null;
+        if (room.status === 'playing') {
+            var q = quizEngine.currentQuestion(room);
+            if (q) {
+                cq = {
+                    type: 'quiz:question', index: room.qIndex, total: room.questions.length,
+                    question: q.q, options: q.options, durationMs: 15000,
+                    scores: quizEngine.ranking(room)
+                };
+            }
+        }
+        await socialBroadcastRoomList();
+        return { ok: true, room: room, question: cq };
+    });
+}
+
+async function socialQuizStart(userId, rawCode) {
+    var code = String(rawCode || '').trim().toUpperCase();
+    return socialLockRoom(code, async function() {
+        var room = await db.quizRoomGet(code);
+        if (!room) return { ok: false, error: 'not_in_room', message: 'أنت لست في غرفة' };
+        if (String(room.hostId) !== String(userId)) return { ok: false, error: 'not_host', message: 'المضيف فقط يمكنه البدء' };
+        if (room.status === 'playing') return { ok: true, room: room, alreadyPlaying: true };
+        if (room.status === 'finished') {
+            room.status = 'waiting';
+            room.awarded = false;
+            room.qIndex = -1;
+            room.answers = {};
+            room.players.forEach(function(p) { p.score = 0; });
+            room.questions = [];
+        }
+        if (!quizEngine.startGame(room, 5)) return { ok: false, error: 'start_failed', message: 'تعذّر بدء المسابقة' };
+        room.phase = 'starting';
+        room.questionEndsAt = Date.now();
+        delete room.revealEndsAt;
+        await db.quizRoomSave(room);
+        socialBroadcastRoom(room, { type: 'quiz:room', room: quizEngine.publicRoom(room) });
+        await socialNextRoom(room);
+        await socialBroadcastRoomList();
+        return { ok: true, room: room };
+    });
+}
+
+async function socialQuizAnswer(userId, rawCode, answer) {
+    var code = String(rawCode || '').trim().toUpperCase();
+    return socialLockRoom(code, async function() {
+        var room = await db.quizRoomGet(code);
+        if (!room) return { ok: false, error: 'not_in_room' };
+        var out = quizEngine.submitAnswer(room, userId, answer);
+        if (!out.ok) return out;
+        await db.quizRoomSave(room);
+        socialBroadcastRoom(room, {
+            type: 'quiz:progress',
+            answered: out.answered,
+            total: room.players.length,
+            ranking: quizEngine.ranking(room)
+        });
+        if (out.allAnswered) await socialRevealRoom(room);
+        return out;
+    });
+}
+
+async function socialHandleQuizMessage(ws, msg) {
     if (!msg || typeof msg !== 'object') return;
     var type = msg.type;
 
     if (type === 'ping') { socialWsSend(ws, { type: 'pong' }); return; }
 
     if (type === 'quiz:rooms') {
-        socialWsSend(ws, { type: 'quiz:rooms', rooms: socialRoomList() });
+        var rooms = await socialRoomList();
+        socialWsSend(ws, { type: 'quiz:rooms', rooms: rooms });
         return;
     }
 
     if (type === 'quiz:create') {
-        socialLeaveRoom(ws);
-        var code = '';
-        for (var t = 0; t < 10; t++) {
-            code = socialCode(4);
-            if (!socialQuizRooms[code]) break;
-            code = '';
-        }
-        if (!code) code = socialCode(5);
-        var room = quizEngine.createRoom(code, { id: ws.userId, name: ws.userName });
-        socialQuizRooms[code] = room;
-        ws.roomCode = code;
+        if (ws.roomCode) { await socialQuizLeave(ws.userId, ws.roomCode); ws.roomCode = null; }
+        await socialDetachUser(ws.userId, null);
+        var room = await socialQuizCreate({ id: ws.userId, name: ws.userName });
+        ws.roomCode = room.code;
         socialWsSend(ws, { type: 'quiz:room', room: quizEngine.publicRoom(room), you: ws.userId, host: true });
-        socialBroadcastRoomList();
         return;
     }
 
     if (type === 'quiz:join') {
         var joinedCode = String(msg.code || '').trim().toUpperCase();
-        var target = socialQuizRooms[joinedCode];
-        if (!target) {
-            socialWsSend(ws, { type: 'quiz:error', error: 'room_not_found', message: 'الغرفة غير موجودة أو انتهت' });
+        if (ws.roomCode && ws.roomCode !== joinedCode) { await socialQuizLeave(ws.userId, ws.roomCode); ws.roomCode = null; }
+        await socialDetachUser(ws.userId, joinedCode);
+        var joined = await socialQuizJoin({ id: ws.userId, name: ws.userName }, joinedCode);
+        if (!joined.ok) {
+            socialWsSend(ws, { type: 'quiz:error', error: joined.error, message: joined.message });
             return;
         }
-        if (target.status === 'finished') {
-            socialWsSend(ws, { type: 'quiz:error', error: 'room_finished', message: 'انتهت هذه المسابقة' });
-            return;
-        }
-        socialLeaveRoom(ws);
-        var added = quizEngine.addPlayer(target, { id: ws.userId, name: ws.userName });
-        if (!added) {
-            socialWsSend(ws, { type: 'quiz:error', error: 'join_failed', message: 'لم نتمكن من الانضمام' });
-            return;
-        }
-        ws.roomCode = joinedCode;
-        socialBroadcastRoom(target, { type: 'quiz:room', room: quizEngine.publicRoom(target), you: ws.userId, joinedId: ws.userId });
-        /* لاعب انضم أثناء اللعب: أرسل له السؤال الجاري */
-        if (target.status === 'playing') {
-            var cq = quizEngine.currentQuestion(target);
-            if (cq) {
-                socialWsSend(ws, {
-                    type: 'quiz:question',
-                    index: target.qIndex,
-                    total: target.questions.length,
-                    question: cq.q,
-                    options: cq.options,
-                    durationMs: 15000,
-                    scores: quizEngine.ranking(target)
-                });
-            }
-        }
-        socialBroadcastRoomList();
+        ws.roomCode = joined.room.code;
+        socialWsSend(ws, { type: 'quiz:room', room: quizEngine.publicRoom(joined.room), you: ws.userId });
+        if (joined.question) socialWsSend(ws, joined.question);
         return;
     }
 
     if (type === 'quiz:leave') {
-        socialLeaveRoom(ws);
+        if (ws.roomCode) { await socialQuizLeave(ws.userId, ws.roomCode); ws.roomCode = null; }
         return;
     }
 
     if (type === 'quiz:start') {
-        var sr = socialQuizRooms[ws.roomCode];
-        if (!sr) { socialWsSend(ws, { type: 'quiz:error', error: 'not_in_room', message: 'أنت لست في غرفة' }); return; }
-        if (String(sr.hostId) !== String(ws.userId)) {
-            socialWsSend(ws, { type: 'quiz:error', error: 'not_host', message: 'المضيف فقط يمكنه البدء' });
-            return;
-        }
-        if (sr.status === 'playing') return;
-        if (sr.status === 'finished') {
-            sr.status = 'waiting';
-            sr.awarded = false;
-            sr.qIndex = -1;
-            sr.answers = {};
-            sr.players.forEach(function(p) { p.score = 0; });
-            sr.questions = [];
-        }
-        if (!quizEngine.startGame(sr, 5)) {
-            socialWsSend(ws, { type: 'quiz:error', error: 'start_failed', message: 'تعذّر بدء المسابقة' });
-            return;
-        }
-        socialBroadcastRoom(sr, { type: 'quiz:room', room: quizEngine.publicRoom(sr) });
-        socialNextQuestion(sr);
-        socialBroadcastRoomList();
+        if (!ws.roomCode) { socialWsSend(ws, { type: 'quiz:error', error: 'not_in_room', message: 'أنت لست في غرفة' }); return; }
+        var started = await socialQuizStart(ws.userId, ws.roomCode);
+        if (!started.ok) socialWsSend(ws, { type: 'quiz:error', error: started.error, message: started.message });
         return;
     }
 
     if (type === 'quiz:answer') {
-        var ar = socialQuizRooms[ws.roomCode];
-        if (!ar) { socialWsSend(ws, { type: 'quiz:error', error: 'not_in_room', message: 'أنت لست في غرفة' }); return; }
-        var out = quizEngine.submitAnswer(ar, ws.userId, msg.answer);
+        if (!ws.roomCode) { socialWsSend(ws, { type: 'quiz:error', error: 'not_in_room', message: 'أنت لست في غرفة' }); return; }
+        var out = await socialQuizAnswer(ws.userId, ws.roomCode, msg.answer);
         socialWsSend(ws, { type: 'quiz:answer:ack', ok: out.ok, error: out.error, correct: out.correct });
-        if (out.ok) {
-            socialBroadcastRoom(ar, {
-                type: 'quiz:progress',
-                answered: out.answered,
-                total: ar.players.length,
-                ranking: quizEngine.ranking(ar)
-            });
-            if (out.allAnswered) {
-                if (ar.timer) { clearTimeout(ar.timer); ar.timer = null; }
-                socialRevealQuestion(ar);
-            }
-        }
         return;
     }
 }
 
-function socialCleanupRooms() {
-    var now = Date.now();
-    var changed = false;
-    Object.keys(socialQuizRooms).forEach(function(code) {
-        var room = socialQuizRooms[code];
-        if (!room) return;
-        var idle = now - (room.finishedAt || room.startedAt || room.createdAt);
-        if ((room.status === 'waiting' && idle > 30 * 60 * 1000) ||
-            (room.status === 'finished' && idle > 10 * 60 * 1000) ||
-            (room.players.length === 0 && idle > 2 * 60 * 1000)) {
-            socialClearRoomTimers(room);
-            delete socialQuizRooms[code];
-            changed = true;
+/* استرجاع الغرف الجارية من Postgres بعد أي إعادة تشغيل لـ Render */
+async function socialRecoverRooms() {
+    try {
+        var all = await db.quizRoomListAll();
+        var now = Date.now();
+        var changed = false;
+        for (var i = 0; i < all.length; i++) {
+            var room = all[i];
+            if (!room || !room.code) continue;
+            var key = String(room.code).toUpperCase();
+            if (room.status === 'playing') {
+                if (!room.phase || room.phase === 'starting' || room.phase === 'question') {
+                    if (room.questionEndsAt && room.questionEndsAt <= now) await socialTimerReveal(key);
+                    else if (!socialRoomTimers[key] && room.questionEndsAt) socialSchedule(key, socialTimerReveal, room.questionEndsAt - now);
+                } else if (room.phase === 'reveal') {
+                    if (room.revealEndsAt && room.revealEndsAt <= now) await socialTimerNext(key);
+                    else if (!socialRoomTimers[key] && room.revealEndsAt) socialSchedule(key, socialTimerNext, room.revealEndsAt - now);
+                }
+                continue;
+            }
+            var idle = now - (room.finishedAt || room.startedAt || room.createdAt || now);
+            if ((room.status === 'waiting' && idle > 30 * 60 * 1000) ||
+                (room.status === 'finished' && idle > 10 * 60 * 1000) ||
+                ((room.players || []).length === 0 && idle > 2 * 60 * 1000)) {
+                socialClearRoomTimer(key);
+                await db.quizRoomDelete(key);
+                changed = true;
+            }
         }
-    });
-    if (changed) socialBroadcastRoomList();
+        if (changed) await socialBroadcastRoomList();
+    } catch (e) {
+        console.error('Quiz recover error:', (e && e.message) || e);
+    }
 }
+
+/* ---------- مسارات REST للمسابقات (العميل يستخدمها مع Ably) ---------- */
+app.get('/api/social/quiz/token', userAuthRequired, async function(req, res) {
+    if (!ablyRest) return res.status(400).json({ error: 'not_configured', message: 'WebSocket الخارجي غير مهيأ' });
+    try {
+        var tokenRequest = await ablyRest.auth.createTokenRequest({
+            clientId: 'u' + req.userId,
+            capability: { '*': ['subscribe'] },
+            ttl: 60 * 60 * 1000
+        });
+        res.json(tokenRequest);
+    } catch (err) {
+        console.error('Ably token error:', err.message);
+        res.status(500).json({ error: 'token_error', message: 'تعذر إنشاء رمز الاتصال' });
+    }
+});
+
+app.get('/api/social/quiz/rooms', userAuthRequired, async function(req, res) {
+    try {
+        res.json({ ok: true, rooms: await socialRoomList() });
+    } catch (err) {
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/create', userAuthRequired, async function(req, res) {
+    try {
+        if (req.body && req.body.leaveCode) await socialQuizLeave(req.userId, req.body.leaveCode);
+        await socialDetachUser(req.userId, null);
+        var room = await socialQuizCreate({ id: req.userId, name: req.userName });
+        res.json({ ok: true, room: quizEngine.publicRoom(room), you: req.userId, host: true });
+    } catch (err) {
+        console.error('Quiz create error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/join', userAuthRequired, async function(req, res) {
+    try {
+        var code = String((req.body && req.body.code) || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: 'bad_code', message: 'اكتب كود الغرفة' });
+        if (req.body.leaveCode && String(req.body.leaveCode).toUpperCase() !== code) await socialQuizLeave(req.userId, req.body.leaveCode);
+        await socialDetachUser(req.userId, code);
+        var out = await socialQuizJoin({ id: req.userId, name: req.userName }, code);
+        if (!out.ok) return res.status(404).json({ error: out.error, message: out.message });
+        res.json({ ok: true, room: quizEngine.publicRoom(out.room), you: req.userId, question: out.question || null });
+    } catch (err) {
+        console.error('Quiz join error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/rooms/:code/leave', userAuthRequired, async function(req, res) {
+    try {
+        var out = await socialQuizLeave(req.userId, req.params.code);
+        res.json({ ok: true, deleted: !!out.deleted });
+    } catch (err) {
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/rooms/:code/start', userAuthRequired, async function(req, res) {
+    try {
+        var out = await socialQuizStart(req.userId, req.params.code);
+        if (!out.ok) return res.status(400).json({ error: out.error, message: out.message });
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Quiz start error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/rooms/:code/answer', userAuthRequired, async function(req, res) {
+    try {
+        var out = await socialQuizAnswer(req.userId, req.params.code, req.body && req.body.answer);
+        if (!out.ok) return res.status(400).json({ ok: false, error: out.error, message: 'لم تُقبل الإجابة' });
+        res.json({ ok: true, correct: out.correct });
+    } catch (err) {
+        console.error('Quiz answer error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
 
 function attachSocialWebSocket(server) {
     socialWss = new WebSocketServer({ server: server, path: '/ws' });
@@ -3808,20 +4047,27 @@ function attachSocialWebSocket(server) {
             }
             return;
         }
-        socialWsSend(ws, { type: 'quiz:hello', you: ws.userId, rooms: socialRoomList() });
+        var helloRooms = [];
+        try { helloRooms = await socialRoomList(); } catch (e) { helloRooms = []; }
+        socialWsSend(ws, { type: 'quiz:hello', you: ws.userId, rooms: helloRooms });
 
         ws.on('message', function(raw) {
             var msg = null;
             try { msg = JSON.parse(String(raw)); } catch (e) { return; }
-            try { socialHandleQuizMessage(ws, msg); } catch (e) { console.error('WS message error:', e.message); }
+            Promise.resolve(socialHandleQuizMessage(ws, msg)).catch(function(e) { console.error('WS message error:', (e && e.message) || e); });
         });
         ws.on('close', function() {
-            try { socialLeaveRoom(ws); } catch (e) { /* تجاهل */ }
+            if (ws.roomCode) {
+                var c = ws.roomCode;
+                ws.roomCode = null;
+                socialQuizLeave(ws.userId, c).catch(function() {});
+            }
         });
         ws.on('error', function() { /* تجاهل */ });
     });
-    setInterval(socialCleanupRooms, 60 * 1000);
-    console.log('✓ Social WebSocket جاهز على المسار /ws');
+    setInterval(function() { socialRecoverRooms(); }, 10 * 1000);
+    setTimeout(function() { socialRecoverRooms(); }, 2500);
+    console.log('✓ مسارات المسابقات جاهزة — المزوّد: ' + socialRealtimeProvider());
 }
 
 /* ============================================================

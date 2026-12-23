@@ -12839,6 +12839,7 @@ function applyPendingFards(list) {
 var socialState = {
     social: null, users: [], user: null,
     ws: null, wsStatus: 'disconnected', pending: [],
+    realtime: 'local', ably: null, roomsChannel: null, roomChannel: null, roomChannelCode: null,
     room: null, rooms: [], answered: false,
     timer: null
 };
@@ -12880,6 +12881,7 @@ function loadSocial() {
         socialState.users = data.users || [];
         socialState.user = data.user || { id: CURRENT_USER.id, name: CURRENT_USER.name };
         socialState.rooms = data.quizRooms || [];
+        socialState.realtime = (data.realtime && data.realtime.provider) || 'local';
         renderSocial();
         socialConnectWS();
         socialWsSend({ type: 'quiz:rooms' });
@@ -13140,13 +13142,14 @@ function socialSetWsStatus(st) {
     socialState.wsStatus = st;
     var el = document.getElementById('socialWsStatus');
     if (!el) return;
-    if (st === 'connected') el.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 me-1"></span>متصل — المسابقات جاهزة';
+    if (st === 'connected') el.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 me-1"></span>متصل — المسابقات جاهزة' + (socialState.realtime === 'ably' ? ' (WebSocket خارجي)' : '');
     else if (st === 'connecting') el.innerHTML = 'جارٍ الاتصال...';
     else el.innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-slate-400 me-1"></span>غير متصل';
 }
 
 function socialConnectWS() {
     if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return;
+    if (socialState.realtime === 'ably') { socialConnectAbly(); return; }
     if (socialState.ws && (socialState.ws.readyState === 0 || socialState.ws.readyState === 1)) return;
     var proto = (location.protocol === 'https:') ? 'wss://' : 'ws://';
     var ws;
@@ -13176,7 +13179,144 @@ function socialConnectWS() {
     ws.onerror = function() { socialSetWsStatus('disconnected'); };
 }
 
+/* ---------- Ably: WebSocket خارجي (wss://realtime.ably.io) ---------- */
+function socialSubscribeRoomsChannel() {
+    if (!socialState.ably || socialState.roomsChannel) return;
+    try {
+        socialState.roomsChannel = socialState.ably.channels.get('quiz:rooms');
+        socialState.roomsChannel.subscribe(function(message) {
+            if (message && message.data) socialHandleWsMessage(message.data);
+        });
+    } catch (e) { /* تجاهل */ }
+}
+
+function socialUnsubscribeRoomChannel() {
+    if (socialState.roomChannel) {
+        try { socialState.roomChannel.unsubscribe(); } catch (e) {}
+    }
+    socialState.roomChannel = null;
+    socialState.roomChannelCode = null;
+}
+
+function socialSubscribeRoomChannel(code) {
+    if (!socialState.ably) return;
+    var c = String(code || (socialState.room && socialState.room.code) || '').trim().toUpperCase();
+    if (!c) return;
+    if (socialState.roomChannelCode === c && socialState.roomChannel) return;
+    socialUnsubscribeRoomChannel();
+    try {
+        socialState.roomChannelCode = c;
+        socialState.roomChannel = socialState.ably.channels.get('quiz:' + c);
+        socialState.roomChannel.subscribe(function(message) {
+            if (message && message.data) socialHandleWsMessage(message.data);
+        });
+    } catch (e) { /* تجاهل */ }
+}
+
+function socialConnectAbly() {
+    if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return;
+    if (typeof Ably === 'undefined') { socialSetWsStatus('disconnected'); return; }
+    if (socialState.ably) return;
+    if (socialState.ws) { try { socialState.ws.close(); } catch (e) {} socialState.ws = null; }
+    socialSetWsStatus('connecting');
+    var rt;
+    try {
+        rt = new Ably.Realtime({
+            clientId: 'u' + CURRENT_USER.id,
+            authCallback: function(tokenParams, callback) {
+                fetch('/api/social/quiz/token', { credentials: 'same-origin' })
+                    .then(function(r) { if (!r.ok) throw new Error('token_failed'); return r.json(); })
+                    .then(function(tr) { callback(null, tr); })
+                    .catch(function(e) { callback(e); });
+            }
+        });
+    } catch (e) { socialSetWsStatus('disconnected'); return; }
+    socialState.ably = rt;
+    rt.connection.on('connected', function() {
+        socialSetWsStatus('connected');
+        socialSubscribeRoomsChannel();
+        socialSubscribeRoomChannel();
+        socialWsSend({ type: 'quiz:rooms' });
+    });
+    rt.connection.on('disconnected', function() { socialSetWsStatus('connecting'); });
+    rt.connection.on('suspended', function() { socialSetWsStatus('connecting'); });
+    rt.connection.on('failed', function() {
+        socialSetWsStatus('disconnected');
+        try { rt.close(); } catch (e) {}
+        socialState.ably = null;
+        socialState.roomsChannel = null;
+        socialUnsubscribeRoomChannel();
+        setTimeout(function() {
+            if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) socialConnectWS();
+        }, 5000);
+    });
+    rt.connection.connect();
+}
+
+/* إرسال عبر REST إلى الخادم، والنتائج تصل لكل اللاعبين عبر Ably */
+function socialAblySend(obj) {
+    if (!obj || !obj.type) return false;
+    var type = obj.type;
+    var oldCode = (socialState.room && socialState.room.code) ? socialState.room.code : null;
+    if (type === 'quiz:rooms') {
+        socialApi('/api/social/quiz/rooms').then(function(d) {
+            socialHandleWsMessage({ type: 'quiz:rooms', rooms: d.rooms || [] });
+        }).catch(function() {});
+        return true;
+    }
+    if (type === 'quiz:create') {
+        socialApi('/api/social/quiz/create', 'POST', { leaveCode: obj.leaveCode || oldCode }).then(function(d) {
+            socialUnsubscribeRoomChannel();
+            socialHandleWsMessage({ type: 'quiz:room', room: d.room, you: d.you, host: true });
+            socialSubscribeRoomChannel(d.room && d.room.code);
+        }).catch(function(e) {
+            showToast('⚠ ' + (e.message || 'تعذر إنشاء الغرفة'));
+        });
+        return true;
+    }
+    if (type === 'quiz:join') {
+        var code = String(obj.code || '').trim().toUpperCase();
+        socialApi('/api/social/quiz/join', 'POST', { code: code, leaveCode: obj.leaveCode || oldCode }).then(function(d) {
+            socialHandleWsMessage({ type: 'quiz:room', room: d.room, you: d.you });
+            socialSubscribeRoomChannel(d.room && d.room.code);
+            if (d.question) {
+                socialState.answered = false;
+                renderQuizQuestion(d.question);
+            }
+        }).catch(function(e) {
+            socialHandleWsMessage({ type: 'quiz:error', error: (e.data && e.data.error) || 'join_failed', message: e.message });
+        });
+        return true;
+    }
+    if (type === 'quiz:start') {
+        var c1 = socialState.room && socialState.room.code;
+        if (!c1) return false;
+        socialApi('/api/social/quiz/rooms/' + encodeURIComponent(c1) + '/start', 'POST', {}).catch(function(e) {
+            socialHandleWsMessage({ type: 'quiz:error', error: (e.data && e.data.error) || 'start_failed', message: e.message });
+        });
+        return true;
+    }
+    if (type === 'quiz:answer') {
+        var c2 = socialState.room && socialState.room.code;
+        if (!c2) return false;
+        socialApi('/api/social/quiz/rooms/' + encodeURIComponent(c2) + '/answer', 'POST', { answer: obj.answer }).then(function(d) {
+            socialHandleWsMessage({ type: 'quiz:answer:ack', ok: d.ok, error: d.error, correct: d.correct });
+        }).catch(function(e) {
+            socialState.answered = false;
+            showToast('⚠ ' + (e.message || 'تعذر إرسال الإجابة'));
+        });
+        return true;
+    }
+    if (type === 'quiz:leave') {
+        var c3 = obj.code || oldCode;
+        if (c3) socialApi('/api/social/quiz/rooms/' + encodeURIComponent(c3) + '/leave', 'POST', {}).catch(function() {});
+        return true;
+    }
+    return false;
+}
+
 function socialWsSend(obj) {
+    if (socialState.realtime === 'ably' || socialState.ably) return socialAblySend(obj);
     var ws = socialState.ws;
     if (!ws || ws.readyState !== 1) {
         socialState.pending = socialState.pending || [];
@@ -13205,6 +13345,7 @@ function socialHandleWsMessage(msg) {
         showToast('⚠ ' + (msg.message || 'خطأ في المسابقة'));
         if (msg.error === 'room_not_found' || msg.error === 'room_finished' || msg.error === 'not_in_room') {
             socialState.room = null;
+            socialUnsubscribeRoomChannel();
             stopQuizTimer();
             renderQuizRoom();
         }
@@ -13213,6 +13354,7 @@ function socialHandleWsMessage(msg) {
     if (msg.type === 'quiz:room') {
         socialState.room = msg.room;
         if (msg.room && msg.room.status === 'waiting') socialState.answered = false;
+        if (msg.room && msg.room.code) socialSubscribeRoomChannel(msg.room.code);
         renderQuizRoom();
         return;
     }
@@ -13416,10 +13558,11 @@ function renderQuizFinished(msg) {
 
 function quizCreateRoom() {
     if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) { showToast('سجّل الدخول أولاً'); return; }
+    var prevCode = socialState.room && socialState.room.code ? socialState.room.code : null;
     socialState.room = null;
     socialState.answered = false;
     renderQuizRoom();
-    socialWsSend({ type: 'quiz:create' });
+    socialWsSend({ type: 'quiz:create', leaveCode: prevCode });
 }
 
 function quizJoinByCode(code) {
@@ -13442,6 +13585,7 @@ function quizStartGame() {
 
 function leaveQuizRoom() {
     socialWsSend({ type: 'quiz:leave' });
+    socialUnsubscribeRoomChannel();
     socialState.room = null;
     socialState.answered = false;
     stopQuizTimer();

@@ -1581,7 +1581,64 @@ async function checkAndUnlockBadges(userId) {
 /* ============================================================
    نهاية الإضافات
    ============================================================ */
+/* ============================================================
+   غرف مسابقات المجتمع (Postgres — تبقى بعد إعادة تشغيل السيرفر)
+   ============================================================ */
+var quizRoomsTableReady = null;
+
+async function ensureQuizRoomsTable() {
+    if (!quizRoomsTableReady) {
+        quizRoomsTableReady = pool.query(
+            `CREATE TABLE IF NOT EXISTS social_quiz_rooms (
+                code TEXT PRIMARY KEY,
+                data JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )`
+        ).catch(function(e) {
+            quizRoomsTableReady = null;
+            throw e;
+        });
+    }
+    return quizRoomsTableReady;
+}
+
+async function quizRoomGet(code) {
+    await ensureQuizRoomsTable();
+    var r = await pool.query('SELECT data FROM social_quiz_rooms WHERE code = $1', [String(code).toUpperCase()]);
+    if (!r.rows[0]) return null;
+    return parseJsonField(r.rows[0].data, null);
+}
+
+async function quizRoomSave(room) {
+    await ensureQuizRoomsTable();
+    var data = Object.assign({}, room);
+    delete data.timer;
+    delete data.nextTimer;
+    await pool.query(
+        `INSERT INTO social_quiz_rooms (code, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (code) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [String(room.code).toUpperCase(), JSON.stringify(data)]
+    );
+}
+
+async function quizRoomDelete(code) {
+    await ensureQuizRoomsTable();
+    await pool.query('DELETE FROM social_quiz_rooms WHERE code = $1', [String(code).toUpperCase()]);
+}
+
+async function quizRoomListAll() {
+    await ensureQuizRoomsTable();
+    var r = await pool.query('SELECT data FROM social_quiz_rooms ORDER BY updated_at DESC LIMIT 300');
+    return r.rows.map(function(row) { return parseJsonField(row.data, null); }).filter(Boolean);
+}
+
 module.exports = {
+    /* غرف مسابقات المجتمع */
+    quizRoomGet: quizRoomGet,
+    quizRoomSave: quizRoomSave,
+    quizRoomDelete: quizRoomDelete,
+    quizRoomListAll: quizRoomListAll,
     pool: pool,
     /* الحسابات */
     createAccount: createAccount,
