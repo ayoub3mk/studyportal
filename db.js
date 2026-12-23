@@ -1762,6 +1762,43 @@ async function disableAccountTotp(accountId) {
     await pool.query('UPDATE account_security SET totp_secret=NULL, totp_enabled=FALSE, updated_at=NOW() WHERE account_id=$1', [accountId]);
 }
 
+/* ============================================================
+   غرف Pomodoro جماعي (Postgres)
+   ============================================================ */
+var focusGroupRoomsTableReady = null;
+async function ensureFocusGroupRoomsTable() {
+    if (!focusGroupRoomsTableReady) {
+        focusGroupRoomsTableReady = pool.query(
+            `CREATE TABLE IF NOT EXISTS focus_group_rooms (
+                code TEXT PRIMARY KEY,
+                data JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )`
+        ).catch(function(e) { focusGroupRoomsTableReady = null; throw e; });
+    }
+    return focusGroupRoomsTableReady;
+}
+async function focusGroupGet(code) {
+    await ensureFocusGroupRoomsTable();
+    var r = await pool.query('SELECT data FROM focus_group_rooms WHERE code = $1', [String(code).toUpperCase()]);
+    if (!r.rows[0]) return null;
+    return parseJsonField(r.rows[0].data, null);
+}
+async function focusGroupSave(room) {
+    await ensureFocusGroupRoomsTable();
+    var data = Object.assign({}, room);
+    await pool.query(
+        `INSERT INTO focus_group_rooms (code, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (code) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [String(room.code).toUpperCase(), JSON.stringify(data)]
+    );
+}
+async function focusGroupDelete(code) {
+    await ensureFocusGroupRoomsTable();
+    await pool.query('DELETE FROM focus_group_rooms WHERE code = $1', [String(code).toUpperCase()]);
+}
+
 module.exports = {
     /* رسائل المجموعات */
     addGroupMessage: addGroupMessage,
@@ -1771,6 +1808,10 @@ module.exports = {
     quizRoomSave: quizRoomSave,
     quizRoomDelete: quizRoomDelete,
     quizRoomListAll: quizRoomListAll,
+    /* غرف Pomodoro جماعي */
+    focusGroupGet: focusGroupGet,
+    focusGroupSave: focusGroupSave,
+    focusGroupDelete: focusGroupDelete,
     pool: pool,
     /* الحسابات */
     createAccount: createAccount,

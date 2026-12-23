@@ -1275,6 +1275,22 @@ app.get('/api/stats', userAuthRequired, async function(req, res) {
     }
 });
 
+/* Heatmap سنوي: أيام تحقيق الهدف في آخر 365 يوم */
+app.get('/api/stats/heatmap', userAuthRequired, async function(req, res) {
+    try {
+        var days = await db.getConsecutiveDays(req.userId, new Date().toISOString().slice(0,10), 400);
+        var out = [];
+        (days || []).forEach(function(d) {
+            var s = typeof d === 'string' ? d.slice(0, 10) : (d && d.day_str ? String(d.day_str).slice(0,10) : '');
+            if (s) out.push(s);
+        });
+        res.json({ ok: true, days: out });
+    } catch (err) {
+        console.error('Heatmap error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
 /* تعيين/تعديل الهدف اليومي */
 app.post('/api/stats/goal', userAuthRequired, async function(req, res) {
     try {
@@ -2533,6 +2549,101 @@ app.get('/api/focus/stats', userAuthRequired, async function(req, res) {
         });
     } catch (err) {
         console.error('Get focus stats error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* ============================================================
+   Pomodoro جماعي — غرف مشتركة
+   ============================================================ */
+function genFocusGroupCode() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var c = '';
+    for (var i = 0; i < 6; i++) c += chars.charAt(Math.floor(Math.random() * chars.length));
+    return c;
+}
+
+app.post('/api/focus/group/create', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+        var duration = Math.max(1, Math.min(180, parseInt(body.duration, 10) || 25));
+        var code = genFocusGroupCode();
+        var room = {
+            code: code,
+            owner: req.userId,
+            duration: duration,
+            phase: 'idle', /* idle | running | break */
+            endAt: null,
+            startedAt: null,
+            participants: [req.userId],
+            createdAt: Date.now()
+        };
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group create error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/focus/group/join', userAuthRequired, async function(req, res) {
+    try {
+        var code = String((req.body && req.body.code) || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: 'missing_code' });
+        var room = await db.focusGroupGet(code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        room.participants = room.participants || [];
+        if (room.participants.indexOf(req.userId) === -1) room.participants.push(req.userId);
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group join error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.get('/api/focus/group/:code', userAuthRequired, async function(req, res) {
+    try {
+        var room = await db.focusGroupGet(req.params.code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group get error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/focus/group/:code/start', userAuthRequired, async function(req, res) {
+    try {
+        var code = req.params.code;
+        var room = await db.focusGroupGet(code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        var body = req.body || {};
+        var duration = Math.max(1, Math.min(180, parseInt(body.duration, 10) || room.duration || 25));
+        room.duration = duration;
+        room.phase = 'running';
+        room.startedAt = Date.now();
+        room.endAt = Date.now() + duration * 60 * 1000;
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group start error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/focus/group/:code/stop', userAuthRequired, async function(req, res) {
+    try {
+        var code = req.params.code;
+        var room = await db.focusGroupGet(code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        room.phase = 'idle';
+        room.endAt = null;
+        room.startedAt = null;
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group stop error:', err);
         res.status(500).json({ error: 'server_error' });
     }
 });
