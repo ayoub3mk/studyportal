@@ -1,0 +1,25 @@
+name: inspect15e
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          import re
+          p='public/js/app.js'
+          lines=open(p,encoding='utf-8').read().splitlines()
+          for i,l in enumerate(lines,1):
+            if 'extras.p14' in l or "p14" in l.lower() or "switchTab" in l and "tabs" in l.lower():
+              print(i, l.strip()[:260])
+          print('--- applyUserData ---')
+          for i,l in enumerate(lines,1):
+            if 'applyUserData' in l:
+              print(i, l.strip()[:260])
+          print('--- saveState extras region ---')
+          for i,l in enumerate(lines,1):
+            if 'extras' in l and ('=' in l or '{' in l):
+              print(i, l.strip()[:200])
+          PY
