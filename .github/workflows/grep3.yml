@@ -1,8 +1,0 @@
-name: grep3
-on: workflow_dispatch
-jobs:
-  grep:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: sed -n '194,205p' dev-plan.html

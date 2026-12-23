@@ -1700,6 +1700,40 @@ async function getGroupMessages(accountId, groupId, limit) {
     });
 }
 
+
+var accountSecurityReady = null;
+async function ensureAccountSecurityTable() {
+    if (accountSecurityReady) return accountSecurityReady;
+    accountSecurityReady = pool.query(`CREATE TABLE IF NOT EXISTS account_security (
+        account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        totp_secret TEXT,
+        totp_enabled BOOLEAN DEFAULT FALSE,
+        pin_hash TEXT,
+        webauthn_credentials JSONB DEFAULT '[]'::jsonb,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    )`).then(function(){}).catch(function(e){ accountSecurityReady=null; throw e; });
+    return accountSecurityReady;
+}
+async function getAccountSecurity(accountId) {
+    await ensureAccountSecurityTable();
+    var r = await pool.query('SELECT * FROM account_security WHERE account_id=$1', [accountId]);
+    if (r.rows[0]) return r.rows[0];
+    await pool.query('INSERT INTO account_security (account_id) VALUES ($1) ON CONFLICT (account_id) DO NOTHING', [accountId]);
+    var r2 = await pool.query('SELECT * FROM account_security WHERE account_id=$1', [accountId]);
+    return r2.rows[0] || null;
+}
+async function setAccountTotp(accountId, secret, enabled) {
+    await ensureAccountSecurityTable();
+    await pool.query(`INSERT INTO account_security (account_id, totp_secret, totp_enabled, updated_at)
+        VALUES ($1,$2,$3,NOW())
+        ON CONFLICT (account_id) DO UPDATE SET totp_secret=$2, totp_enabled=$3, updated_at=NOW()`,
+        [accountId, secret, enabled]);
+}
+async function disableAccountTotp(accountId) {
+    await ensureAccountSecurityTable();
+    await pool.query('UPDATE account_security SET totp_secret=NULL, totp_enabled=FALSE, updated_at=NOW() WHERE account_id=$1', [accountId]);
+}
+
 module.exports = {
     /* رسائل المجموعات */
     addGroupMessage: addGroupMessage,
@@ -1715,6 +1749,9 @@ module.exports = {
     findAccountByUsername: findAccountByUsername,
     findAccountById: findAccountById,
     findAccountByIdWithRole: findAccountByIdWithRole,
+    getAccountSecurity: getAccountSecurity,
+    setAccountTotp: setAccountTotp,
+    disableAccountTotp: disableAccountTotp,
     getAdminOverview: getAdminOverview,
     /* المستخدمون */
     createUser: createUser,
