@@ -3801,6 +3801,7 @@ function attachSocialWebSocket(server) {
         } catch (e) {
             socialWsSend(ws, { type: 'quiz:error', error: 'unauthorized', message: 'يجب تسجيل الدخول لاستخدام المسابقات' });
             try { ws.close(4001); } catch (e2) { /* تجاهل */ }
+            setTimeout(function() { try { ws.terminate(); } catch (e3) { /* تجاهل */ } }, 300);
             return;
         }
         socialWsSend(ws, { type: 'quiz:hello', you: ws.userId, rooms: socialRoomList() });
