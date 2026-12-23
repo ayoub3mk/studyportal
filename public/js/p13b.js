@@ -80,8 +80,9 @@ function p13InjectNoteModalExtras() {
 
 function p13ApplyNoteTemplate(idx) {
     var sel = document.getElementById('p13NoteTpl');
-    var t = p13NoteTplList[Number(idx)];
-    if (!t) return;
+    if (idx === '' || idx == null) return;
+    var t = p13NoteTplList[parseInt(idx, 10)];
+    if (!t) { if (sel) sel.value = ''; return; }
     var titleEl = document.getElementById('noteTitle');
     var contentEl = document.getElementById('noteContent');
     if (titleEl && !titleEl.value.trim()) titleEl.value = t.title;
@@ -314,6 +315,15 @@ function p13ExportNotesPDF() {
         console.error('p13 export pdf error', err);
         if (typeof showToast === 'function') showToast('❌ تعذّر إنشاء PDF. تحقق من اتصالك بالإنترنت.');
     }).then(cleanup);
+}
+
+if (typeof switchTab === 'function') {
+    var _p13OrigSwitchTab = switchTab;
+    switchTab = function() {
+        var r = _p13OrigSwitchTab.apply(this, arguments);
+        try { p13DecorateNotes(); } catch (e) { console.warn('p13 switchTab decorate error', e); }
+        return r;
+    };
 }
 
 p13bStyle();

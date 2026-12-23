@@ -269,7 +269,8 @@ function p13DecorateSubjects() {
             var f = item.folderId ? p13GetFolder(subj, item.folderId) : null;
             var label = f ? f.name : 'مجلد';
             var btn = '<button type="button" class="p13-row-folder" title="نقل إلى مجلد" onclick="p13OpenItemFolderPick(\'' + sid + '\',\'' + sk + '\',' + idx + ')"><i class="fa-solid fa-folder"></i><span>' + p13Esc(label) + '</span></button>';
-            var line = row.firstElementChild;
+            var second = row.children && row.children[1];
+            var line = (second && second.classList && second.classList.contains('flex')) ? second : row.firstElementChild;
             if (line && line.classList && line.classList.contains('flex')) line.insertAdjacentHTML('beforeend', btn);
             else row.insertAdjacentHTML('afterbegin', btn);
         });
