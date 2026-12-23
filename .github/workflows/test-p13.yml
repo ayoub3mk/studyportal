@@ -21,18 +21,55 @@ jobs:
           if (!s.includes('function renderMemorizationItemRow')) {
             const marker = 'function renderSubjects() {';
             if (!s.includes(marker)) throw new Error('stubs marker missing');
-            s = s.replace(marker, "function renderMemorizationItemRow(subjId, item, idx, search, filter) {\n    var h = '<div class=\"subject-item-row rounded-lg hover:bg-slate-50 group/item mb-1 border border-transparent hover:border-slate-200 transition-colors\" data-subject-id=\"' + subjId + '\" data-section-key=\"\" data-item-index=\"' + idx + '\">';\n    h += '<div class=\"flex items-center gap-1.5 py-1 px-2\">';\n    h += '<button class=\"px-2 py-1.5 rounded-lg border text-[10px] font-bold bg-amber-50 border-amber-200\"><i class=\"fa-solid fa-brain\"></i><span>حفظ</span></button>';\n    h += '<input type=\"text\" value=\"' + escapeHtml(item.code || '') + '\" class=\"flex-1 min-w-0 text-[11px] font-semibold bg-transparent border-b border-slate-200 py-1 px-1\">';\n    h += '<button class=\"text-slate-300 text-xs px-1\"><i class=\"fa-solid fa-trash-can\"></i></button>';\n    h += '</div></div>';\n    return h;\n}\n\n" + marker);
-            fs.writeFileSync('p13-test/stubs.js', s);
-            console.log('stubs patched');
+            s = s.replace(marker, `function renderMemorizationItemRow(subjId, item, idx, search, filter) {
+    var h = '<div class="subject-item-row rounded-lg hover:bg-slate-50 group/item mb-1 border border-transparent hover:border-slate-200 transition-colors" data-subject-id="' + subjId + '" data-section-key="" data-item-index="' + idx + '">';
+    h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    h += '<button class="px-2 py-1.5 rounded-lg border text-[10px] font-bold bg-amber-50 border-amber-200"><i class="fa-solid fa-brain"></i><span>حفظ</span></button>';
+    h += '<input type="text" value="' + escapeHtml(item.code || '') + '" class="flex-1 min-w-0 text-[11px] font-semibold bg-transparent border-b border-slate-200 py-1 px-1">';
+    h += '<button class="text-slate-300 text-xs px-1"><i class="fa-solid fa-trash-can"></i></button>';
+    h += '</div></div>';
+    return h;
+}
+
+` + marker);
+            console.log('stubs memorization added');
           }
+          if (!s.includes('function getItemsContainer')) {
+            const marker = 'function renderSubjects() {';
+            if (!s.includes(marker)) throw new Error('stubs marker missing');
+            s = s.replace(marker, `function getItemsContainer(subjId, secKey) {
+    var st = findSubjectById(subjId);
+    if (!st) return null;
+    if (secKey) {
+        if (!st.sections) return null;
+        for (var i = 0; i < st.sections.length; i++) {
+            if (String(st.sections[i].key) === String(secKey)) return st.sections[i].items;
+        }
+        return null;
+    }
+    return st.items || null;
+}
+
+` + marker);
+            console.log('stubs getItemsContainer added');
+          }
+          fs.writeFileSync('p13-test/stubs.js', s);
           let t = fs.readFileSync('p13-test/run-test.js', 'utf8');
           const waitOld = "  await page.waitForSelector('.p13-folders', { timeout: 15000 });\n";
           if (t.includes(waitOld)) {
             const repl = "  try {\n    await page.waitForSelector('.p13-folders', { timeout: 15000 });\n  } catch (e) {\n    results.push('FAIL harness bootstrap — ' + e.message.split('\\n')[0]);\n    results.push('ERRORS: ' + errors.join(' | '));\n    try { results.push('TOASTS: ' + (await page.evaluate(() => (window.p13stubToasts || []).join(' | ')))); } catch (e2) {}\n    fs.mkdirSync('p13-test/shots', { recursive: true });\n    await page.screenshot({ path: 'p13-test/shots/00-bootstrap.png', fullPage: true });\n    fs.writeFileSync('p13-test-result.txt', results.join('\\n') + '\\n');\n    await browser.close();\n    return;\n  }\n";
             t = t.replace(waitOld, repl);
-            fs.writeFileSync('p13-test/run-test.js', t);
-            console.log('run-test patched');
+            console.log('run-test bootstrap diagnostics patched');
           }
+          if (!t.includes("prev = fs.readFileSync('p13-test-result.txt', 'utf8')")) {
+            t = t.replace("const ok = (name, cond, info) => { results.push((cond ? 'PASS ' : 'FAIL ') + name + (info !== undefined && info !== '' ? ' — ' + info : '')); };", `const ok = (name, cond, info) => { results.push((cond ? 'PASS ' : 'FAIL ') + name + (info !== undefined && info !== '' ? ' — ' + info : '')); try { fs.writeFileSync('p13-test-result.txt', results.join('\\n') + '\\n'); } catch (e) {} };`);
+            t = t.replace('})().catch(e => {', `})().catch(e => {
+  var prev = '';
+  try { prev = fs.readFileSync('p13-test-result.txt', 'utf8'); } catch (e2) {}
+  fs.writeFileSync('p13-test-result.txt', prev + 'TEST CRASH: ' + ((e && e.stack) || e) + '\\n');`);
+            console.log('run-test partial results patched');
+          }
+          fs.writeFileSync('p13-test/run-test.js', t);
           NODE
           node --check p13-test/stubs.js
           node --check p13-test/run-test.js
@@ -61,4 +98,4 @@ jobs:
           name: p13-shots
           path: p13-test/shots/
           if-no-files-found: ignore
-# trigger-3
+# trigger-4
