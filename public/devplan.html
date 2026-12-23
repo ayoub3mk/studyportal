@@ -104,8 +104,8 @@
     <p class="sub">تطوير وظيفي وميزات فقط — التصميم الحالي يبقى كما هو.</p>
     <div class="meta">منجز سابقاً: تقسيم <code>index.html</code> إلى CSS و JS.</div>
     <div class="progress-wrap">
-      <div class="progress-top"><span>التقدم</span><span>47 من 56 بنداً منجز</span></div>
-      <div class="progress-bar"><div class="progress-fill" style="width:84%"></div></div>
+      <div class="progress-top"><span>التقدم</span><span>48 من 56 بنداً منجز</span></div>
+      <div class="progress-bar"><div class="progress-fill" style="width:85.7%"></div></div>
     </div>
     <div class="legend">
       <span><b class="ok">✓</b> منجز</span>
@@ -183,7 +183,7 @@
 
   <!-- رابعاً -->
   <section class="card">
-    <div class="sec-head"><h2>رابعاً: المراحل المتقدمة (خارطة الطريق — 20 مرحلة)</h2><span class="count">12 / 20</span></div>
+    <div class="sec-head"><h2>رابعاً: المراحل المتقدمة (خارطة الطريق — 20 مرحلة)</h2><span class="count">13 / 20</span></div>
     <ul class="items">
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> المرحلة 1: العطل المدرسية</div><div class="desc">جدول school_holidays + تخطي أسابيع A/B في currentWeekLetter().</div><div class="desc">تمّ: كل مستخدم يضيف فترات العطل (من/إلى + اسم) من الإعدادات وتُحفظ في extras.holidays، وcurrentWeekLetter() تطرح أيام العطل فتتجمّد أسابيع A/B خلالها (بدون جدول جديد لأن العطل لكل مستخدم).</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> المرحلة 2: الثلاثيات الثلاثة</div><div class="desc">جدول terms + فلتر النتائج حسب الثلاثي + معدل سنوي.</div><div class="desc">تمّ: جدول terms (يُنشأ يدوياً على Supabase) + GET/POST API (المدير يضبط التواريخ) + فلتر نتائج (الكل/ثلاثي 1/2/3) + معدل سنوي (T1×1 + T2×2 + T3×2) مع تجاهل الثلاثيات الفارغة. ربط النتائج بالثلاثي تلقائياً حسب تاريخ الامتحان.</div></div><span class="state ok">منجز</span></li>
@@ -202,7 +202,7 @@
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">15.</span> المرحلة 15: التقارير ⭐</div><div class="desc">تقرير أسبوعي + SMTP + Google Calendar + Dashboard.</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">16.</span> المرحلة 16: الأمان المتقدم</div><div class="desc">2FA (TOTP) + PIN/WebAuthn + تشفير AES-256.</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">17.</span> المرحلة 17: المحتوى الذكي</div><div class="desc">مصادر + YouTube + قاموس + Mind Map + QR.</div></div><span class="state ok">منجز</span></li>
-      <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">18.</span> المرحلة 18: المحمول</div><div class="desc">Web Push + Widget + إشعارات ذكية + Quick Actions.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">18.</span> المرحلة 18: المحمول</div><div class="desc">Web Push + Widget + إشعارات ذكية + Quick Actions.</div><div class="desc">تمّ: مودول `public/js/p18.js` (زر 📱 + نافذة: Web Push subscribe/unsubscribe + اختبار، إشعارات ذكية (Streak، امتحان غداً، واجبات متأخرة) كل 30 دقيقة، Widget ملخص اليوم، اختصارات سريعة). معالجة Deep Links من manifest shortcuts (`?tab=`/`?action=`). بانر تثبيت PWA (beforeinstallprompt). معالج push/notificationclick في Service Worker. اختصارات إضافية في manifest.json (Pomodoro، وضع الامتحان، الملاحظات). `CACHE_NAME = study-portal-v72`, `app.js` غير معدّل.</div></div><span class="state ok">منجز</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">19.</span> المرحلة 19: الصقل</div><div class="desc">اختصارات + Tooltips + i18n كامل + وضع طباعة.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
       <li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">20.</span> المرحلة 20: الفريدة</div><div class="desc">Pomodoro جماعي + Screenshot إنجاز + شهادة PDF + Heatmap سنوي.</div></div><span class="state wait">بانتظار التنفيذ</span></li>
     </ul>

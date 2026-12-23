@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v71';
+var CACHE_NAME = 'study-portal-v72';
 var OFFLINE_DB_NAME = 'study-portal-offline';
 var OFFLINE_DB_VERSION = 2;
 var OFFLINE_SNAPSHOT_STORE = 'snapshots';
@@ -20,8 +20,9 @@ var urlsToCache = [
     '/js/p13b.js',
     '/js/p14.js',
     '/js/p15.js',
-    '/js/p16.js'
-    './js/p17.js',
+    '/js/p16.js',
+    '/js/p17.js',
+    '/js/p18.js',
 ];
 
 self.addEventListener('install', function(event) {
@@ -261,4 +262,33 @@ self.addEventListener('periodicsync', function(event) {
     if (event.tag === 'sp-periodic-sync') {
         event.waitUntil(offlineFlushAll().then(notifyClients));
     }
+});
+
+/* ============================================================
+   المرحلة 18: Mobile — Web Push + smart notifications
+   ============================================================ */
+self.addEventListener('push', function(event) {
+    var data = {};
+    try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data ? event.data.text() : '' }; }
+    var title = data.title || 'Study Portal';
+    var body = data.body || 'لديك إشعار جديد';
+    var tag = data.tag || 'sp-push';
+    event.waitUntil(self.registration.showNotification(title, {
+        body: body,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        tag: tag,
+        data: data.url || '/'
+    }));
+});
+
+self.addEventListener('notificationclick', function(event) {
+    event.notification.close();
+    var url = (event.notification.data) || '/';
+    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].url.indexOf(self.location.origin) === 0) { list[i].focus(); return; }
+        }
+        return clients.openWindow(url);
+    }));
 });

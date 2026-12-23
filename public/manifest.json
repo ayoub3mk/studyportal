@@ -43,6 +43,24 @@
       "short_name": "واجبات",
       "url": "/?tab=homework",
       "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Pomodoro",
+      "short_name": "تركيز",
+      "url": "/?action=pomodoro",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "وضع الامتحان",
+      "short_name": "امتحان",
+      "url": "/?action=exam",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "الملاحظات",
+      "short_name": "ملاحظات",
+      "url": "/?tab=notes",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }
