@@ -44,13 +44,6 @@
 - اختيارية للذكاء الاصطناعي: `CLOUDFLARE_ACCOUNT_ID`، `CLOUDFLARE_EMAIL`، `CLOUDFLARE_API_KEY`.
 - لرفع الملفات (المرحلة 6): حتى 3 حسابات Cloudinary عبر `CLOUDINARY_CLOUD_NAME_1`/`CLOUDINARY_API_KEY_1`/`CLOUDINARY_API_SECRET_1` ثم `_2` ثم `_3` (والأسماء المفردة القديمة `CLOUDINARY_CLOUD_NAME`... ما زالت مدعومة كحساب إضافي). `getCloudinaryAccounts()` تبني القائمة، والرفع بالتناوب (round-robin) مع الانتقال للحساب التالي عند الفشل، والبيانات تُمرَّر لكل طلب في options (بدون تغيير config العام)؛ الحذف يجرب الحسابات واحداً واحداً. بعضوية حساب واحد فقط على الأقل يعمل الرفع. بدون أي حساب يرجع `/api/upload` الرمز 503 بالخطأ `cloudinary_not_configured`.
 
-### الربط مع Render (API)
-- السكربت `scripts/render.mjs` يتصل بـ Render API لإدارة نشر الخدمة `studyportal` (الرابط `studyportal-78tv.onrender.com`).
-- يحتاج متغير البيئة `RENDER_API_KEY` (مفتاح API من Render: Dashboard → Account Settings → API Keys، صلاحيات Deploys: Read/Run على مساحة العمل). يُحفظ في Freebuff → Settings → Project settings → Secrets، وليس في متغيرات بيئة Render ولا في المستودع.
-- `RENDER_SERVICE_ID` اختياري؛ بدونه يجد السكربت الخدمة بالاسم `studyportal` تلقائياً.
-- الأوامر: `node scripts/render.mjs services` (قائمة الخدمات)، `node scripts/render.mjs status` (حالة آخر نشر)، `node scripts/render.mjs deploy [--commit <sha>] [--clear-cache] [--wait]` (تشغيل نشر والانتظار حتى ينتهي).
-- لا تحتاج هذه المتغيرات إلى إضافتها في لوحة Render نفسها.
-
 ### تشغيل محلي
 لا يمكن تشغيل التطبيق كاملاً محلياً بدون `DATABASE_URL` و`JWT_SECRET`.
 لاختبار الواجهة فقط (شاشة الدخول والـ DOM) يمكن تقديم مجلد `public`:
@@ -69,7 +62,6 @@
 ├── db.js                ~1560 سطر: pool الاتصال + كل استعلامات SQL
 ├── package.json         الاعتماديات: express, pg, bcryptjs, jsonwebtoken, cookie-parser
 ├── render.yaml          إعداد نشر Render (اسم الخدمة studyportal + CSP)
-├── scripts/render.mjs   مساعد Render API (services / status / deploy)
 ├── dev-plan.html        قائمة التطوير بصرياً مع علامات ✓ للبنود المنجزة (56 بنداً)
 ├── AI_GUIDE.md          هذا الملف
 └── public/
