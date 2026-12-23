@@ -1,14 +1,11 @@
-import os
+import os, re
 
-def rep(p, old, new, count=1):
-    s = open(p, encoding='utf-8').read()
-    assert old in s, f'not found in {p}: {old[:60]}'
-    s = s.replace(old, new, count)
-    open(p, 'w', encoding='utf-8').write(s)
+def read(p): return open(p, encoding='utf-8').read()
+def write(p, s): open(p, 'w', encoding='utf-8').write(s)
 
 # 1. DB patch (account_security)
 p = 'db.js'
-s = open(p, encoding='utf-8').read()
+s = read(p)
 real_funcs = r'''
 var accountSecurityReady = null;
 async function ensureAccountSecurityTable() {
@@ -45,44 +42,49 @@ async function disableAccountTotp(accountId) {
 '''
 marker = 'module.exports = {'
 assert marker in s, 'db marker missing'
-s = s.replace(marker, real_funcs + '\n' + marker, 1)
-old_export = '    findAccountByIdWithRole: findAccountByIdWithRole,\n'
-new_export = old_export + '    getAccountSecurity: getAccountSecurity,\n    setAccountTotp: setAccountTotp,\n    disableAccountTotp: disableAccountTotp,\n'
-assert old_export in s, 'db export line missing'
-s = s.replace(old_export, new_export, 1)
-open(p, 'w', encoding='utf-8').write(s)
+if 'getAccountSecurity: getAccountSecurity,' not in s:
+    s = s.replace(marker, real_funcs + '\n' + marker, 1)
+    old_export = '    findAccountByIdWithRole: findAccountByIdWithRole,\n'
+    new_export = old_export + '    getAccountSecurity: getAccountSecurity,\n    setAccountTotp: setAccountTotp,\n    disableAccountTotp: disableAccountTotp,\n'
+    assert old_export in s, 'db export line missing'
+    s = s.replace(old_export, new_export, 1)
+write(p, s)
 print('db patched')
 
 # 2. Dev-plan files
 for p in ['dev-plan.html', 'public/devplan.html']:
-    s = open(p, encoding='utf-8').read()
-    assert '45 من 56 بندًا منجز' in s
-    s = s.replace('45 من 56 بندًا منجز', '46 من 56 بندًا منجز', 1)
-    assert 'style="width:80%"' in s
-    s = s.replace('style="width:80%"', 'style="width:82%"', 1)
-    assert '<span class="count">10 / 20</span>' in s
-    s = s.replace('<span class="count">10 / 20</span>', '<span class="count">11 / 20</span>', 1)
-    old_item = '<li class="item pending"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">16.</span> المرحلة 16: الأمان المتقدم</div><div class="desc">2FA (TOTP) + PIN/WebAuthn + تشفير AES-256.</div></div><span class="state wait">بانتظار التنفيذ</span></li>'
-    new_item = '<li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">16.</span> المرحلة 16: الأمان المتقدم</div><div class="desc">2FA (TOTP) + PIN/WebAuthn + تشفير AES-256.</div></div><span class="state ok">منجز</span></li>'
-    assert old_item in s, f'pending item not found in {p}'
-    s = s.replace(old_item, new_item, 1)
-    open(p, 'w', encoding='utf-8').write(s)
+    s = read(p)
+    assert '45 من 56' in s
+    s = s.replace('45 من 56', '46 من 56', 1)
+    assert 'width:80%' in s
+    s = s.replace('width:80%', 'width:82%', 1)
+    assert '10 / 20' in s
+    s = s.replace('10 / 20', '11 / 20', 1)
+    lines = s.split('\n')
+    for i, line in enumerate(lines):
+        if 'المرحلة 16: الأمان المتقدم' in line:
+            line = line.replace('item pending', 'item done')
+            line = line.replace('state wait', 'state ok')
+            line = line.replace('بانتظار التنفيذ', 'منجز')
+            lines[i] = line
+    s = '\n'.join(lines)
+    write(p, s)
     print('devplan patched', p)
 
 # 3. AI_GUIDE.md
 p = 'AI_GUIDE.md'
-s = open(p, encoding='utf-8').read()
+s = read(p)
 addition = "\n- **رابعًا/16 الأمان المتقدم:** `public/js/p16.js` (يُحمَّل بعد `app.js`): 2FA TOTP (إعداد/تحقق/تعطيل) عبر endpoints `/api/account/2fa/*` و`/api/account/login/2fa`، PIN محلي (Web Crypto SHA-256) وAES-GCM (مفتاح من PIN) لتخزين حساس، واجهة في بطاقة «الأمان». `db.js`: جدول `account_security` + `getAccountSecurity`/`setAccountTotp`/`disableAccountTotp`. `CACHE_NAME = study-portal-v70`.\n"
 s = s.rstrip() + "\n" + addition
-open(p, 'w', encoding='utf-8').write(s)
+write(p, s)
 print('ai guide patched')
 
 # 4. Bump CACHE_NAME
 p = 'public/service-worker.js'
-s = open(p, encoding='utf-8').read()
+s = read(p)
 assert 'study-portal-v69' in s
 s = s.replace('study-portal-v69', 'study-portal-v70', 1)
-open(p, 'w', encoding='utf-8').write(s)
+write(p, s)
 print('cache bumped')
 
 # 5. Cleanup temporary files
