@@ -1,0 +1,15 @@
+name: verify3
+on: workflow_dispatch
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set +e
+          echo '=== AI_GUIDE 2FA/TOTP/PIN/AES ==='
+          grep -n -i '2fa\|totp\|webauthn\|aes' AI_GUIDE.md | head -20
+          echo '=== AI_GUIDE stage headings ==='
+          grep -n 'المرحلة' AI_GUIDE.md | tail -20
+          echo '=== AI_GUIDE security ==='
+          grep -n -i 'security\|امان\|أمان' AI_GUIDE.md | head -20
