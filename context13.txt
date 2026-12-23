@@ -1,0 +1,765 @@
+=== function renderNotes :: 1 ===
+--- app.js line 7202 ---
+7192:     saveState();
+7193: }
+7194: 
+7195: function deleteNote(id) {
+7196:     if (!confirm('حذف هذه الملاحظة؟')) return;
+7197:     appState.notes = (appState.notes || []).filter(function(x) { return x.id !== id; });
+7198:     renderNotes();
+7199:     saveState();
+7200: }
+7201: 
+7202: function renderNotes() {
+7203:     fillSubjectSelect('notesFilter', 'كل المواد', true);
+7204:     var list = document.getElementById('notesList');
+7205:     if (!list) return;
+7206:     var q = (document.getElementById('notesSearch').value || '').trim().toLowerCase();
+7207:     var filter = document.getElementById('notesFilter').value;
+7208: 
+7209:     var items = (appState.notes || []).filter(function(n) {
+7210:         if (filter && n.subjectId !== filter) return false;
+7211:         if (q && (n.title + ' ' + n.content).toLowerCase().indexOf(q) === -1) return false;
+7212:         return true;
+7213:     });
+7214:     items.sort(function(a, b) {
+7215:         if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+7216:         return (b.updatedAt || 0) - (a.updatedAt || 0);
+7217:     });
+7218: 
+7219:     if (items.length === 0) {
+7220:         list.innerHTML = '<div class="sm:col-span-2 text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
+7221:             '<i class="fa-solid fa-note-sticky text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
+7222:             '<p class="font-bold text-slate-700 dark:text-slate-300">لا توجد ملاحظات</p></div>';
+7223:         return;
+7224:     }
+7225: 
+7226:     var html = '';
+=== function openNoteModal :: 1 ===
+--- app.js line 7138 ---
+7128: 
+7129: /* ================== Notes ================== */
+7130: var editingNoteId = null;
+7131: var NOTE_COLORS = {
+7132:     amber: 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800',
+7133:     sky: 'bg-sky-50 dark:bg-sky-950/30 border-sky-200 dark:border-sky-800',
+7134:     emerald: 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800',
+7135:     rose: 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'
+7136: };
+7137: 
+7138: function openNoteModal(id) {
+7139:     editingNoteId = id || null;
+7140:     var n = id ? (appState.notes || []).find(function(x) { return x.id === id; }) : null;
+7141:     fillSubjectSelect('noteSubject', 'عام (بدون مادة)', false);
+7142:     document.getElementById('noteModalTitle').textContent = n ? 'تعديل الملاحظة' : 'ملاحظة جديدة';
+7143:     document.getElementById('noteSubject').value = n ? (n.subjectId || '') : '';
+7144:     document.getElementById('noteTitle').value = n ? n.title : '';
+7145:     document.getElementById('noteContent').value = n ? n.content : '';
+7146:     document.getElementById('noteColor').value = n ? (n.color || 'amber') : 'amber';
+7147:     document.getElementById('notePin').checked = n ? !!n.pinned : false;
+7148:     pendingNoteFile = n && n.file ? n.file : null;
+7149:     renderPendingFileUI('note');
+7150:     document.getElementById('noteModal').classList.remove('hidden');
+7151: }
+7152: 
+7153: function closeNoteModal() {
+7154:     document.getElementById('noteModal').classList.add('hidden');
+7155:     pendingNoteFile = null;
+7156:     if (typeof checkTutorialCompletionAfterAdd === 'function') {
+7157:         checkTutorialCompletionAfterAdd();
+7158:     }
+7159: }
+7160: 
+7161: function saveNote() {
+7162:     var title = document.getElementById('noteTitle').value.trim();
+=== function addNote :: 0 ===
+=== function saveNote :: 1 ===
+--- app.js line 7161 ---
+7151: }
+7152: 
+7153: function closeNoteModal() {
+7154:     document.getElementById('noteModal').classList.add('hidden');
+7155:     pendingNoteFile = null;
+7156:     if (typeof checkTutorialCompletionAfterAdd === 'function') {
+7157:         checkTutorialCompletionAfterAdd();
+7158:     }
+7159: }
+7160: 
+7161: function saveNote() {
+7162:     var title = document.getElementById('noteTitle').value.trim();
+7163:     var content = document.getElementById('noteContent').value.trim();
+7164:     if (!title && !content) { alert('اكتب عنوانًا أو نصًا'); return; }
+7165:     var data = {
+7166:         subjectId: document.getElementById('noteSubject').value,
+7167:         title: title,
+7168:         content: content,
+7169:         color: document.getElementById('noteColor').value,
+7170:         pinned: document.getElementById('notePin').checked,
+7171:         file: pendingNoteFile || null,
+7172:         updatedAt: Date.now()
+7173:     };
+7174:     if (!appState.notes) appState.notes = [];
+7175:     if (editingNoteId) {
+7176:         var n = appState.notes.find(function(x) { return x.id === editingNoteId; });
+7177:         if (n) { Object.keys(data).forEach(function(k) { n[k] = data[k]; }); }
+7178:     } else {
+7179:         data.id = 'note_' + Date.now();
+7180:         appState.notes.push(data);
+7181:     }
+7182:     closeNoteModal();
+7183:     renderNotes();
+7184:     saveState();
+7185: }
+=== function deleteNote :: 1 ===
+--- app.js line 7195 ---
+7185: }
+7186: 
+7187: function toggleNotePin(id) {
+7188:     var n = (appState.notes || []).find(function(x) { return x.id === id; });
+7189:     if (!n) return;
+7190:     n.pinned = !n.pinned;
+7191:     renderNotes();
+7192:     saveState();
+7193: }
+7194: 
+7195: function deleteNote(id) {
+7196:     if (!confirm('حذف هذه الملاحظة؟')) return;
+7197:     appState.notes = (appState.notes || []).filter(function(x) { return x.id !== id; });
+7198:     renderNotes();
+7199:     saveState();
+7200: }
+7201: 
+7202: function renderNotes() {
+7203:     fillSubjectSelect('notesFilter', 'كل المواد', true);
+7204:     var list = document.getElementById('notesList');
+7205:     if (!list) return;
+7206:     var q = (document.getElementById('notesSearch').value || '').trim().toLowerCase();
+7207:     var filter = document.getElementById('notesFilter').value;
+7208: 
+7209:     var items = (appState.notes || []).filter(function(n) {
+7210:         if (filter && n.subjectId !== filter) return false;
+7211:         if (q && (n.title + ' ' + n.content).toLowerCase().indexOf(q) === -1) return false;
+7212:         return true;
+7213:     });
+7214:     items.sort(function(a, b) {
+7215:         if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+7216:         return (b.updatedAt || 0) - (a.updatedAt || 0);
+7217:     });
+7218: 
+7219:     if (items.length === 0) {
+=== function renderNotesCard :: 0 ===
+=== function renderNotesList :: 0 ===
+=== NOTES_COLORS :: 0 ===
+=== function renderSubjects :: 2 ===
+--- app.js line 406 ---
+396: /* ============================================================
+397:    الجزء 9: المواد
+398:    ============================================================ */
+399: /* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
+400: function waelQuickFilter(val) {
+401:     var s = document.getElementById('filterSelect');
+402:     if (s) s.value = val;
+403:     renderSubjects();
+404: }
+405: 
+406: function renderSubjects() {
+407:     var c = document.getElementById('subjectsContainer');
+408:     if (!c) return;
+409:     c.innerHTML = '';
+410:     var si = document.getElementById('searchInput');
+411:     var fi = document.getElementById('filterSelect');
+412:     var search = si ? si.value.toLowerCase().trim() : '';
+413:     var filter = fi ? fi.value : 'all';
+414:     var today = new Date(); today.setHours(0, 0, 0, 0);
+415: 
+416:     p12OrderedSubjects().forEach(function(subj) {
+417:         var total = 0, done = 0;
+418:         if (subj.sections) {
+419:             subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { total++; if (it.checked) done++; }); });
+420:         } else if (subj.items) {
+421:             subj.items.forEach(function(it) { total++; if (it.checked) done++; });
+422:         }
+423:         var subPct = total > 0 ? Math.round(done / total * 100) : 0;
+424:         var nm = displayName(subj);
+425:         var isMem = isMemorizationSubject(subj);
+426:         var tagText = (subj.tags || []).join(' ').toLowerCase();
+427:         var nameMatch = !!search && (nm.toLowerCase().indexOf(search) !== -1 || tagText.indexOf(search) !== -1);
+428:         var rowSearch = nameMatch ? '' : search;
+429: 
+430:         var examBadge = '';
+--- app.js line 10110 ---
+10100:             scales: {
+10101:                 y: { beginAtZero: true, ticks: { precision: 0 } },
+10102:                 x: { ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10 } }
+10103:             }
+10104:         }
+10105:     });
+10106: }
+10107: 
+10108: /* -- رسم أعمدة المواد -- */
+10109: 
+10110: function renderSubjectsBarChart() {
+10111:     var ctx = document.getElementById('subjectsBarChart');
+10112:     if (!ctx) return;
+10113:     
+10114:     var subjects = appState.subjects || [];
+10115:     var labels = [];
+10116:     var data = [];
+10117:     var colors = [];
+10118:     
+10119:     subjects.forEach(function(s) {
+10120:         var total = 0, done = 0;
+10121:         if (s.sections) {
+10122:             s.sections.forEach(function(sec) {
+10123:                 sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+10124:             });
+10125:         } else if (s.items) {
+10126:             s.items.forEach(function(it) { total++; if (it.checked) done++; });
+10127:         }
+10128:         if (total === 0) return;
+10129:         
+10130:         labels.push(displayName(s));
+10131:         data.push(Math.round((done / total) * 100));
+10132:         
+10133:         var pct = (done / total) * 100;
+10134:         if (pct >= 70) colors.push('#10b981');
+=== function renderItemRow :: 1 ===
+--- app.js line 637 ---
+627: function itemMatchesFilter(item, search, filter) {
+628:     if (!item) return false;
+629:     var mS = !search ||
+630:         (item.code || '').toLowerCase().indexOf(search) !== -1 ||
+631:         (item.note || '').toLowerCase().indexOf(search) !== -1 ||
+632:         (item.teacher || '').toLowerCase().indexOf(search) !== -1 ||
+633:         !!(item.exercises && item.exercises.label && item.exercises.label.toLowerCase().indexOf(search) !== -1);
+634:     var mF = filter === 'all' || (filter === 'completed' && item.checked) || (filter === 'pending' && !item.checked);
+635:     return mS && mF;
+636: }
+637: function renderItemRow(subjId, secKey, item, idx, search, filter) {
+638:     if (!itemMatchesFilter(item, search, filter)) return '';
+639:     var sk = secKey || '';
+640:     var linkIcon = item.link
+641:         ? '<a href="' + escapeHtml(item.link) + '" target="_blank" class="text-brand-600 dark:text-brand-400 text-xs px-1"><i class="fa-solid fa-link"></i></a>'
+642:         : '<button onclick="openLinkModal(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" class="text-slate-300 dark:text-slate-600 hover:text-brand-500 text-xs px-1"><i class="fa-solid fa-link"></i></button>';
+643:     var fileIcon = item.file
+644:         ? '<button onclick="openItemFile(\'' + subjId + '\', \'' + sk + '\', ' + idx + ')" title="عرض المرفق" class="text-emerald-600 dark:text-emerald-400 text-xs px-1"><i class="fa-solid fa-paperclip"></i></button>'
+645:         : '<button onclick="triggerUpload(\'item\', {subjId:\'' + subjId + '\', secKey:\'' + sk + '\', idx:' + idx + '})" title="إرفاق ملف" class="text-slate-300 dark:text-slate-600 hover:text-emerald-500 text-xs px-1"><i class="fa-solid fa-paperclip"></i></button>';
+646:     
+647:     /* ضمان وجود الحقول الجديدة */
+648:     var corrige = item.corrige || false;
+649:     var teacher = item.teacher || '';
+650:     var exercises = item.exercises || { label: '', checked: false };
+651:     
+652:     var h = '';
+653:     h += '<div class="subject-item-row rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors" data-subject-id="' + subjId + '" data-section-key="' + sk + '" data-item-index="' + idx + '">';
+654:     
+655:     /* ══════════════ السطر 1: الكود + الملاحظة + الرابط + الحذف ══════════════ */
+656:     h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+657:     h += p12BulkCheckboxHtml(subjId, sk, idx);
+658:     /* مقبض السحب + أسهم الترتيب */
+659:     h += '<div class="flex flex-col items-center gap-0.5 flex-shrink-0 mr-1">';
+660:     h += '<i class="fa-solid fa-grip-vertical subject-item-drag-handle text-slate-300 dark:text-slate-600 cursor-grab text-[10px]"></i>';
+661:     h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + sk + '\', ' + idx + ', -1)" title="أعلى" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-up"></i></button>';
+=== function renderMemorizationItemRow :: 1 ===
+--- app.js line 753 ---
+743:     saveState();
+744: }
+745: function toggleSubjectItemsLabel() {
+746:     var cb = document.getElementById('subjectMemorizationToggle');
+747:     var lbl = document.getElementById('subjectItemsLabel');
+748:     var ta = document.getElementById('subjectItemsInput');
+749:     var on = !!(cb && cb.checked);
+750:     if (lbl) lbl.textContent = on ? 'الدروس (سطر لكل درس)' : 'الأوراق (سطر لكل ورقة)';
+751:     if (ta) ta.placeholder = on ? 'الدرس 1\nالدرس 2\nالدرس 3' : '2024\n2023\n2022';
+752: }
+753: function renderMemorizationItemRow(subjId, item, idx, search, filter) {
+754:     if (!itemMatchesFilter(item, search, filter)) return '';
+755:     var meta = MEM_STATUS_META[getMemStatus(item)];
+756:     var h = '';
+757:     h += '<div class="subject-item-row rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors" data-subject-id="' + subjId + '" data-section-key="" data-item-index="' + idx + '">';
+758:     h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+759:     h += p12BulkCheckboxHtml(subjId, '', idx);
+760:     /* مقبض السحب + أسهم الترتيب */
+761:     h += '<div class="flex flex-col items-center gap-0.5 flex-shrink-0 mr-1">';
+762:     h += '<i class="fa-solid fa-grip-vertical subject-item-drag-handle text-slate-300 dark:text-slate-600 cursor-grab text-[10px]"></i>';
+763:     h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + '\', ' + idx + ', -1)" title="أعلى" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-up"></i></button>';
+764:     h += '<button onclick="moveSubjectItem(\'' + subjId + '\', \'' + '\', ' + idx + ', 1)" title="أسفل" class="text-slate-400 hover:text-brand-500 text-[9px] leading-none"><i class="fa-solid fa-chevron-down"></i></button>';
+765:     h += '</div>';
+766:     h += '<button onclick="cycleMemorizationStatus(\'' + subjId + '\', ' + idx + ')" title="اضغط لتغيير حالة الحفظ" class="flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[10px] font-bold flex-shrink-0 transition-colors ' + meta.cls + '">';
+767:     h += '<i class="fa-solid ' + meta.icon + '"></i>';
+768:     h += '<span>' + meta.label + '</span>';
+769:     h += '</button>';
+770:     h += '<input type="text" value="' + escapeHtml(item.code || '') + '" placeholder="اسم الدرس..." onchange="updateItemCode(\'' + subjId + '\', null, ' + idx + ', this.value)" class="flex-1 min-w-0 text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1">';
+771:     h += '<input type="text" value="' + escapeHtml(item.note || '') + '" placeholder="' + t('notePlaceholder') + '" onchange="updateItemNote(\'' + subjId + '\', null, ' + idx + ', this.value)" class="w-20 sm:w-32 text-[10px] text-slate-500 dark:text-slate-400 bg-transparent border-b border-slate-200 dark:border-slate-700 py-1 px-1">';
+772:     h += '<button onclick="deleteItem(\'' + subjId + '\', null, ' + idx + ')" title="حذف الدرس" class="text-slate-300 dark:text-slate-600 hover:text-red-500 text-xs px-1 opacity-0 group-hover/item:opacity-100 transition-opacity"><i class="fa-solid fa-trash-can"></i></button>';
+773:     h += '</div>';
+774:     h += '</div>';
+775:     return h;
+776: }
+777: /* ============================================================
+=== function getItemsContainer :: 1 ===
+--- app.js line 1094 ---
+1084:                 changed = true;
+1085:             }
+1086:         });
+1087:     }
+1088:     
+1089:     return changed;
+1090: }
+1091: /* ============================================================
+1092:    الجزء 10: عمليات الأوراق
+1093:    ============================================================ */
+1094: function getItemsContainer(subjId, secKey) {
+1095:     var s = findSubjectById(subjId);
+1096:     if (!s) return null;
+1097:     if (secKey) {
+1098:         if (!s.sections) return null;
+1099:         for (var i = 0; i < s.sections.length; i++) {
+1100:             if (String(s.sections[i].key) === String(secKey)) return s.sections[i].items;
+1101:         }
+1102:         return null;
+1103:     }
+1104:     return s.items || null;
+1105: }
+1106: 
+1107: function toggleItem(sid, sk, i) {
+1108:     var arr = getItemsContainer(sid, sk);
+1109:     if (!arr || !arr[i]) return;
+1110:     arr[i].checked = !arr[i].checked;
+1111:     renderApp();
+1112:     saveState();
+1113: }
+1114: function updateItemCode(sid, sk, i, v) {
+1115:     var arr = getItemsContainer(sid, sk);
+1116:     if (!arr || !arr[i]) return;
+1117:     arr[i].code = v;
+1118:     saveState();
+=== function p12OrderedSubjects :: 1 ===
+--- app.js line 13756 ---
+13746:     { name: 'برتقالي', value: '#f97316' },
+13747:     { name: 'أصفر', value: '#eab308' },
+13748:     { name: 'أخضر', value: '#10b981' },
+13749:     { name: 'سماوي', value: '#06b6d4' },
+13750:     { name: 'أزرق', value: '#3b82f6' },
+13751:     { name: 'بنفسجي', value: '#8b5cf6' },
+13752:     { name: 'وردي', value: '#ec4899' },
+13753:     { name: 'رمادي', value: '#64748b' }
+13754: ];
+13755: 
+13756: function p12OrderedSubjects() {
+13757:     return (appState.subjects || []).slice().sort(function(a, b) {
+13758:         return (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
+13759:     });
+13760: }
+13761: 
+13762: function p12ToggleFavorite(sid) {
+13763:     var s = findSubjectById(sid);
+13764:     if (!s) return;
+13765:     s.favorite = !s.favorite;
+13766:     renderSubjects();
+13767:     saveState();
+13768:     showToast(s.favorite ? '⭐ أُضيفت إلى المفضلة' : 'أُزيلت من المفضلة');
+13769: }
+13770: 
+13771: function p12ShowEdit(title, html) {
+13772:     var box = document.getElementById('p12EditBox');
+13773:     var tEl = document.getElementById('p12EditTitle');
+13774:     var bEl = document.getElementById('p12EditBody');
+13775:     if (!box || !tEl || !bEl) return;
+13776:     tEl.textContent = title;
+13777:     bEl.innerHTML = html;
+13778:     box.classList.remove('hidden');
+13779: }
+13780: function p12CloseEdit() {
+=== function toggleItem :: 2 ===
+--- app.js line 1107 ---
+1097:     if (secKey) {
+1098:         if (!s.sections) return null;
+1099:         for (var i = 0; i < s.sections.length; i++) {
+1100:             if (String(s.sections[i].key) === String(secKey)) return s.sections[i].items;
+1101:         }
+1102:         return null;
+1103:     }
+1104:     return s.items || null;
+1105: }
+1106: 
+1107: function toggleItem(sid, sk, i) {
+1108:     var arr = getItemsContainer(sid, sk);
+1109:     if (!arr || !arr[i]) return;
+1110:     arr[i].checked = !arr[i].checked;
+1111:     renderApp();
+1112:     saveState();
+1113: }
+1114: function updateItemCode(sid, sk, i, v) {
+1115:     var arr = getItemsContainer(sid, sk);
+1116:     if (!arr || !arr[i]) return;
+1117:     arr[i].code = v;
+1118:     saveState();
+1119: }
+1120: function updateItemNote(sid, sk, i, v) {
+1121:     var arr = getItemsContainer(sid, sk);
+1122:     if (!arr || !arr[i]) return;
+1123:     arr[i].note = v;
+1124:     saveState();
+1125: }
+1126: function deleteItem(sid, sk, i) {
+1127:     var arr = getItemsContainer(sid, sk);
+1128:     if (!arr || !arr[i]) return;
+1129:     var subjDel = findSubjectById(sid);
+1130:     if (!confirm(isMemorizationSubject(subjDel) ? 'حذف الدرس؟' : 'حذف الورقة؟')) return;
+1131:     arr.splice(i, 1);
+--- app.js line 1139 ---
+1129:     var subjDel = findSubjectById(sid);
+1130:     if (!confirm(isMemorizationSubject(subjDel) ? 'حذف الدرس؟' : 'حذف الورقة؟')) return;
+1131:     arr.splice(i, 1);
+1132:     renderApp();
+1133:     saveState();
+1134: }
+1135: /* ═══════════════════════════════════════════════════════════
+1136:    دوال الحقول الجديدة (حل / أستاذ / تمارين)
+1137:    ═══════════════════════════════════════════════════════════ */
+1138: 
+1139: function toggleItemCorrige(sid, sk, i) {
+1140:     var arr = getItemsContainer(sid, sk);
+1141:     if (!arr || !arr[i]) return;
+1142:     arr[i].corrige = !arr[i].corrige;
+1143:     renderSubjects();
+1144:     saveState();
+1145: }
+1146: 
+1147: function updateItemTeacher(sid, sk, i, v) {
+1148:     var arr = getItemsContainer(sid, sk);
+1149:     if (!arr || !arr[i]) return;
+1150:     arr[i].teacher = (v || '').trim();
+1151:     saveState();
+1152: }
+1153: 
+1154: 
+1155: /* ═══════════════════════════════════════════════════════════
+1156:    نافذة إدارة التمارين
+1157:    ═══════════════════════════════════════════════════════════ */
+1158: 
+1159: var exercisesModalState = {
+1160:     subjectId: null,
+1161:     sectionKey: null,
+1162:     itemIndex: null,
+1163:     debounceTimer: null
+=== function exportExtractPDF :: 1 ===
+--- app.js line 12040 ---
+12030:         document.body.removeChild(a);
+12031:         if (typeof showToast === 'function') showToast('✓ تم تصدير الصورة');
+12032:     }).catch(function(err) {
+12033:         console.error('Export image error:', err);
+12034:         if (typeof showToast === 'function') showToast('❌ تعذّر إنشاء الصورة. تحقق من اتصالك بالإنترنت.');
+12035:     }).then(function() {
+12036:         setExtractButtonsBusy(false);
+12037:     });
+12038: }
+12039: 
+12040: function exportExtractPDF() {
+12041:     if (extractBusy) return;
+12042:     var doc = document.getElementById('extractDoc');
+12043:     if (!doc) return;
+12044:     setExtractButtonsBusy(true);
+12045:     if (typeof showToast === 'function') showToast('⏳ جاري إنشاء PDF...');
+12046:     Promise.all([loadExtractScript('html2canvas'), loadExtractScript('jspdf')]).then(function() {
+12047:         return window.html2canvas(doc, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+12048:     }).then(function(canvas) {
+12049:         var jsPDF = window.jspdf.jsPDF;
+12050:         var pdf = new jsPDF('p', 'mm', 'a4');
+12051:         var pageW = 190, pageH = 277, margin = 10;
+12052:         var pxPerMm = canvas.width / pageW;
+12053:         var slicePx = Math.floor(pageH * pxPerMm);
+12054:         var pageCount = Math.max(1, Math.ceil(canvas.height / slicePx));
+12055:         var temp = document.createElement('canvas');
+12056:         var ctx = temp.getContext('2d');
+12057:         for (var p = 0; p < pageCount; p++) {
+12058:             var srcY = p * slicePx;
+12059:             var hPx = Math.min(slicePx, canvas.height - srcY);
+12060:             temp.width = canvas.width;
+12061:             temp.height = hPx;
+12062:             ctx.fillStyle = '#ffffff';
+12063:             ctx.fillRect(0, 0, temp.width, temp.height);
+12064:             ctx.drawImage(canvas, 0, srcY, canvas.width, hPx, 0, 0, canvas.width, hPx);
+=== draggable :: 2 ===
+--- app.js line 1250 ---
+1240:                 '<p class="text-xs text-slate-400 mt-1">اضغط "إضافة تمرين جديد" للبدء</p>' +
+1241:             '</div>';
+1242:         return;
+1243:     }
+1244:     
+1245:     /* اكتب القائمة */
+1246:     list.innerHTML = '';
+1247:     items.forEach(function(ex, idx) {
+1248:         var row = document.createElement('div');
+1249:         row.className = 'exercise-row' + (ex.checked ? ' checked' : '');
+1250:         row.setAttribute('draggable', 'true');
+1251:         row.setAttribute('data-exercise-index', idx);
+1252:         
+1253:         var html = '';
+1254:         
+1255:         /* مقبض السحب (Desktop) */
+1256:         html += '<i class="fa-solid fa-grip-vertical exercise-drag-handle"></i>';
+1257:         
+1258:         /* أسهم الترتيب (Mobile) */
+1259:         html += '<div class="exercise-order-btns">';
+1260:         html += '<button onclick="moveExercise(' + idx + ', -1)" ' + (idx === 0 ? 'disabled' : '') + ' title="أعلى">';
+1261:         html += '<i class="fa-solid fa-chevron-up"></i></button>';
+1262:         html += '<button onclick="moveExercise(' + idx + ', 1)" ' + (idx === items.length - 1 ? 'disabled' : '') + ' title="أسفل">';
+1263:         html += '<i class="fa-solid fa-chevron-down"></i></button>';
+1264:         html += '</div>';
+1265:         
+1266:         /* الرقم */
+1267:         html += '<span class="exercise-number">' + (idx + 1) + '</span>';
+1268:         
+1269:         /* زر ✓ */
+1270:         html += '<button class="exercise-check' + (ex.checked ? ' checked' : '') + '" ' +
+1271:             'onclick="toggleExercise(' + idx + ')">';
+1272:         html += '<i class="fa-solid fa-check"></i>';
+1273:         html += '</button>';
+1274:         
+--- app.js line 1398 ---
+1388: }
+1389: 
+1390: /* ═══════════════════════════════════════════════════════════
+1391:    Drag & Drop for subject items (papers/lessons)
+1392:    ═══════════════════════════════════════════════════════════ */
+1393: var _subjDraggedRow = null;
+1394: 
+1395: function initSubjectItemDragDrop() {
+1396:     var rows = document.querySelectorAll('.subject-item-row');
+1397:     rows.forEach(function(row) {
+1398:         row.setAttribute('draggable', 'true');
+1399:         row.addEventListener('dragstart', handleSubjectDragStart);
+1400:         row.addEventListener('dragend', handleSubjectDragEnd);
+1401:         row.addEventListener('dragover', handleSubjectDragOver);
+1402:         row.addEventListener('dragleave', handleSubjectDragLeave);
+1403:         row.addEventListener('drop', handleSubjectDrop);
+1404:     });
+1405: }
+1406: 
+1407: function _subjContainer(row) {
+1408:     return row && row.parentElement;
+1409: }
+1410: 
+1411: function handleSubjectDragStart(e) {
+1412:     _subjDraggedRow = this;
+1413:     this.classList.add('dragging');
+1414:     e.dataTransfer.effectAllowed = 'move';
+1415:     try { e.dataTransfer.setData('text/html', this.innerHTML); } catch (err) {}
+1416: }
+1417: 
+1418: function handleSubjectDragEnd(e) {
+1419:     this.classList.remove('dragging');
+1420:     document.querySelectorAll('.subject-item-row').forEach(function(r) {
+1421:         r.classList.remove('drag-over');
+1422:     });
+=== ondragstart :: 0 ===
+=== ondrop :: 0 ===
+=== function loadNotes :: 0 ===
+=== extras.notes :: 4 ===
+--- app.js line 334 ---
+324: function applyUserData(u) {
+325:     if (!u) return;
+326:         appState.lang = u.lang || 'ar';
+327:         appState.darkMode = !!u.darkMode;
+328:         appState.subjects = u.subjects || [];
+329:         appState.timetable = u.timetable || {};
+330:         appState.homework = u.homework || [];
+331:         appState.preparation = u.preparation || {};
+332:         appState.prepChecked = u.prepChecked || { date: null, checked: {} };
+333:         appState.series = (u.extras && u.extras.series) || [];
+334:         appState.notes = (u.extras && u.extras.notes) || [];
+335:         appState.tutorial = (u.extras && u.extras.tutorial) || null;
+336:         appState.notifications = (u.extras && u.extras.notifications) || null;
+337:         appState.exams = (u.extras && u.extras.exams) || [];
+338:         appState.theme = (u.extras && u.extras.theme) || 'navy';
+339:         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
+340:         appState.holidays = (u.extras && u.extras.holidays) || [];
+341:         /* Migration تلقائي للأوراق */
+342:         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
+343:         CURRENT_USER = u;
+344:         purgeOldHomework();
+345:         applyDirection();
+346:         applyTheme();
+347:         applyThemeColor();
+348:         applyLanguage();
+349:         renderApp();
+350: }
+351: 
+352: /* ============================================================
+353:    الجزء 8: عرض التطبيق
+354:    ============================================================ */
+355: function renderApp() {
+356:     document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+357:     document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+358:     document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+--- app.js line 2921 ---
+2911:         appState.series = parsed.series;
+2912:         imported.push('السلاسل (' + parsed.series.length + ')');
+2913:     } else if (parsed.extras && Array.isArray(parsed.extras.series)) {
+2914:         appState.series = parsed.extras.series;
+2915:         imported.push('السلاسل (' + parsed.extras.series.length + ')');
+2916:     }
+2917:     /* الملاحظات */
+2918:     if (Array.isArray(parsed.notes)) {
+2919:         appState.notes = parsed.notes;
+2920:         imported.push('الملاحظات (' + parsed.notes.length + ')');
+2921:     } else if (parsed.extras && Array.isArray(parsed.extras.notes)) {
+2922:         appState.notes = parsed.extras.notes;
+2923:         imported.push('الملاحظات (' + parsed.extras.notes.length + ')');
+2924:     }
+2925:     /* الامتحانات */
+2926:     if (Array.isArray(parsed.exams)) {
+2927:         appState.exams = parsed.exams;
+2928:         imported.push('الامتحانات (' + parsed.exams.length + ')');
+2929:     }
+2930:     /* النتائج والمعاملات (تُرسل للخادم) */
+2931:     var resList = null, coefs = null;
+2932:     if (parsed.results) {
+2933:         if (Array.isArray(parsed.results)) {
+2934:             resList = parsed.results;
+2935:         } else if (typeof parsed.results === 'object') {
+2936:             if (Array.isArray(parsed.results.results)) resList = parsed.results.results;
+2937:             if (parsed.results.coefficients) coefs = parsed.results.coefficients;
+2938:         }
+2939:     }
+2940:     if (parsed.coefficients) coefs = parsed.coefficients;
+2941:     if (resList) {
+2942:         CURRENT_RESULTS = resList;
+2943:         imported.push('النتائج (' + resList.length + ')');
+2944:         resList.forEach(function(r) {
+2945:             var body = {
+--- app.js line 2922 ---
+2912:         imported.push('السلاسل (' + parsed.series.length + ')');
+2913:     } else if (parsed.extras && Array.isArray(parsed.extras.series)) {
+2914:         appState.series = parsed.extras.series;
+2915:         imported.push('السلاسل (' + parsed.extras.series.length + ')');
+2916:     }
+2917:     /* الملاحظات */
+2918:     if (Array.isArray(parsed.notes)) {
+2919:         appState.notes = parsed.notes;
+2920:         imported.push('الملاحظات (' + parsed.notes.length + ')');
+2921:     } else if (parsed.extras && Array.isArray(parsed.extras.notes)) {
+2922:         appState.notes = parsed.extras.notes;
+2923:         imported.push('الملاحظات (' + parsed.extras.notes.length + ')');
+2924:     }
+2925:     /* الامتحانات */
+2926:     if (Array.isArray(parsed.exams)) {
+2927:         appState.exams = parsed.exams;
+2928:         imported.push('الامتحانات (' + parsed.exams.length + ')');
+2929:     }
+2930:     /* النتائج والمعاملات (تُرسل للخادم) */
+2931:     var resList = null, coefs = null;
+2932:     if (parsed.results) {
+2933:         if (Array.isArray(parsed.results)) {
+2934:             resList = parsed.results;
+2935:         } else if (typeof parsed.results === 'object') {
+2936:             if (Array.isArray(parsed.results.results)) resList = parsed.results.results;
+2937:             if (parsed.results.coefficients) coefs = parsed.results.coefficients;
+2938:         }
+2939:     }
+2940:     if (parsed.coefficients) coefs = parsed.coefficients;
+2941:     if (resList) {
+2942:         CURRENT_RESULTS = resList;
+2943:         imported.push('النتائج (' + resList.length + ')');
+2944:         resList.forEach(function(r) {
+2945:             var body = {
+2946:                 subjectId: r.subject_id || r.subjectId,
+=== index tab-notes :: 1 ===
+--- index line 1392 ---
+1386:     </div>
+1387: 
+1388:     <!-- عرض القائمة -->
+1389:     <div id="examsListView" class="hidden space-y-3"></div>
+1390: </section>
+1391: <!-- ===== تبويب الملاحظات ===== -->
+1392: <section id="tab-notes" class="hidden">
+1393:     <div class="bg-gradient-to-r from-amber-500 to-orange-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
+1394:         <div class="flex items-center justify-between gap-3">
+1395:             <div>
+1396:                 <h3 class="text-lg font-black">📝 Notes</h3>
+1397:                 <p class="text-[11px] text-amber-100 mt-0.5">ملاحظاتك لكل مادة</p>
+1398:             </div>
+1399:             <button onclick="openNoteModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold">
+1400:                 <i class="fa-solid fa-plus"></i><span>ملاحظة</span>
+1401:             </button>
+1402:         </div>
+1403:     </div>
+1404:     <div class="flex gap-2 mb-4">
+1405:         <input id="notesSearch" oninput="renderNotes()" type="text" placeholder="بحث..." class="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+1406:         <select id="notesFilter" onchange="renderNotes()" class="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold">
+1407:             <option value="">كل المواد</option>
+=== index notesList :: 1 ===
+--- index line 1410 ---
+1404:     <div class="flex gap-2 mb-4">
+1405:         <input id="notesSearch" oninput="renderNotes()" type="text" placeholder="بحث..." class="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+1406:         <select id="notesFilter" onchange="renderNotes()" class="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold">
+1407:             <option value="">كل المواد</option>
+1408:         </select>
+1409:     </div>
+1410:     <div id="notesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+1411: </section>
+1412: <!-- ============================================================
+1413:      تبويب الآلة الحاسبة العلمية (Sharp EL-W506T)
+1414:      ============================================================ -->
+1415: <section id="tab-calculator" class="hidden">
+1416:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-6 mb-4 text-center">
+1417:         <h3 class="text-xl font-black text-slate-900 dark:text-white mb-4">
+1418:             <i class="fa-solid fa-calculator text-brand-500 me-2"></i>
+1419:             الحاسبة (Mathda)
+1420:         </h3>
+1421:         <iframe src="https://mathda.com/calculator" title="Mathda Calculator"
+1422:             class="w-full rounded-xl border border-slate-200 dark:border-slate-700"
+1423:             style="height: 600px;" loading="lazy" referrerpolicy="no-referrer"></iframe>
+1424:         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+1425:             إذا لم تظهر، افتح في
+=== index noteModal :: 2 ===
+--- index line 3238 ---
+3232:             <button onclick="saveSeries()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">حفظ</button>
+3233:         </div>
+3234:     </div>
+3235: </div>
+3236: 
+3237: <!-- ===== نافذة ملاحظة ===== -->
+3238: <div id="noteModal" class="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+3239:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
+3240:         <h3 id="noteModalTitle" class="text-base font-bold text-slate-900 dark:text-white mb-4">ملاحظة جديدة</h3>
+3241:         <div class="space-y-3">
+3242:             <select id="noteSubject" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold"></select>
+3243:             <input id="noteTitle" type="text" placeholder="العنوان" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+3244:             <textarea id="noteContent" rows="6" placeholder="اكتب ملاحظتك..." class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></textarea>
+3245:             <div class="flex items-center gap-2">
+3246:                 <select id="noteColor" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+3247:                     <option value="amber">🟨 أصفر</option>
+3248:                     <option value="sky">🟦 أزرق</option>
+3249:                     <option value="emerald">🟩 أخضر</option>
+3250:                     <option value="rose">🟥 وردي</option>
+3251:                 </select>
+3252:                 <label class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+3253:                     <input id="notePin" type="checkbox"> تثبيت 📌
+--- index line 3240 ---
+3234:     </div>
+3235: </div>
+3236: 
+3237: <!-- ===== نافذة ملاحظة ===== -->
+3238: <div id="noteModal" class="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+3239:     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
+3240:         <h3 id="noteModalTitle" class="text-base font-bold text-slate-900 dark:text-white mb-4">ملاحظة جديدة</h3>
+3241:         <div class="space-y-3">
+3242:             <select id="noteSubject" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold"></select>
+3243:             <input id="noteTitle" type="text" placeholder="العنوان" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+3244:             <textarea id="noteContent" rows="6" placeholder="اكتب ملاحظتك..." class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></textarea>
+3245:             <div class="flex items-center gap-2">
+3246:                 <select id="noteColor" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+3247:                     <option value="amber">🟨 أصفر</option>
+3248:                     <option value="sky">🟦 أزرق</option>
+3249:                     <option value="emerald">🟩 أخضر</option>
+3250:                     <option value="rose">🟥 وردي</option>
+3251:                 </select>
+3252:                 <label class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+3253:                     <input id="notePin" type="checkbox"> تثبيت 📌
+3254:                 </label>
+3255:             </div>
+=== index notesContainer :: 0 ===
+=== index notesGrid :: 0 ===
