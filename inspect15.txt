@@ -1,0 +1,1524 @@
+
+===== server.js lines =====
+4144
+
+===== server routes =====
+35: app.use(express.json({ limit: '10mb' }));
+36: app.use(cookieParser());
+37: app.use(express.static(path.join(__dirname, 'public')));
+115: app.post('/api/account/register', async function(req, res) {
+150: app.post('/api/account/login', async function(req, res) {
+180: app.post('/api/account/logout', function(req, res) {
+187: app.get('/api/account/me', accountAuthRequired, async function(req, res) {
+204: app.get('/api/users', accountAuthRequired, async function(req, res) {
+215: app.post('/api/users', accountAuthRequired, async function(req, res) {
+243: app.post('/api/users/:userId/login', accountAuthRequired, async function(req, res) {
+282: app.delete('/api/users/:userId', accountAuthRequired, async function(req, res) {
+308: app.get('/api/me', userAuthRequired, async function(req, res) {
+356: app.put('/api/me', userAuthRequired, async function(req, res) {
+417: app.post('/api/users/copy', accountAuthRequired, async function(req, res) {
+458: app.get('/api/tutoring', userAuthRequired, async function(req, res) {
+469: app.post('/api/tutoring', userAuthRequired, async function(req, res) {
+496: app.put('/api/tutoring/:id', userAuthRequired, async function(req, res) {
+525: app.delete('/api/tutoring/:id', userAuthRequired, async function(req, res) {
+537: app.get('/api/tutoring/:id/items', userAuthRequired, async function(req, res) {
+554: app.post('/api/tutoring/:id/items', userAuthRequired, async function(req, res) {
+579: app.put('/api/tutoring/items/:itemId', userAuthRequired, async function(req, res) {
+602: app.delete('/api/tutoring/items/:itemId', userAuthRequired, async function(req, res) {
+820: app.post('/api/ai/chat', userAuthRequired, async function(req, res) {
+921: app.get('/api/ai/chat', userAuthRequired, async function(req, res) {
+936: app.delete('/api/ai/chat', userAuthRequired, async function(req, res) {
+945: app.get('/api/ai/status', userAuthRequired, async function(req, res) {
+962: app.put('/api/me/name', userAuthRequired, async function(req, res) {
+984: app.put('/api/me/password', userAuthRequired, async function(req, res) {
+1025: app.get('/api/stats', userAuthRequired, async function(req, res) {
+1144: app.post('/api/stats/goal', userAuthRequired, async function(req, res) {
+1170: app.post('/api/stats/complete-task', userAuthRequired, async function(req, res) {
+1339: app.post('/api/stats/repair', userAuthRequired, async function(req, res) {
+1447: app.post('/api/stats/reset-repair-cost', userAuthRequired, async function(req, res) {
+1488: app.get('/api/stats/today', userAuthRequired, async function(req, res) {
+1592: app.get('/api/rewards', userAuthRequired, async function(req, res) {
+1619: app.post('/api/rewards/box', userAuthRequired, async function(req, res) {
+1673: app.post('/api/rewards/buy', userAuthRequired, async function(req, res) {
+1740: app.get('/api/results', userAuthRequired, async function(req, res) {
+1757: app.post('/api/results', userAuthRequired, async function(req, res) {
+1783: app.put('/api/results/:id', userAuthRequired, async function(req, res) {
+1811: app.delete('/api/results/:id', userAuthRequired, async function(req, res) {
+1823: app.post('/api/results/coefficient', userAuthRequired, async function(req, res) {
+1839: app.get('/api/terms', userAuthRequired, async function(req, res) {
+1850: app.post('/api/admin/terms', adminRequired, async function(req, res) {
+1886: app.get('/api/exam-schedule', userAuthRequired, async function(req, res) {
+1900: app.post('/api/exam-schedule', userAuthRequired, async function(req, res) {
+1928: app.put('/api/exam-schedule/:id', userAuthRequired, async function(req, res) {
+1960: app.delete('/api/exam-schedule/:id', userAuthRequired, async function(req, res) {
+2008: app.post('/api/parent/register', async function(req, res) {
+2045: app.post('/api/parent/login', async function(req, res) {
+2079: app.post('/api/parent/logout', function(req, res) {
+2085: app.get('/api/parent/me', parentAuthRequired, async function(req, res) {
+2098: app.get('/api/parent/children', parentAuthRequired, async function(req, res) {
+2109: app.post('/api/parent/link', parentAuthRequired, async function(req, res) {
+2138: app.delete('/api/parent/children/:userId', parentAuthRequired, async function(req, res) {
+2153: app.post('/api/me/generate-link-code', userAuthRequired, async function(req, res) {
+2164: app.get('/api/me/parent-requests', userAuthRequired, async function(req, res) {
+2175: app.post('/api/me/parent-requests/accept', userAuthRequired, async function(req, res) {
+2190: app.post('/api/me/parent-requests/reject', userAuthRequired, async function(req, res) {
+2205: app.get('/api/me/parents', userAuthRequired, async function(req, res) {
+2215: app.get('/api/parent/children/:userId/data', parentAuthRequired, async function(req, res) {
+2296: app.post('/api/focus/start', userAuthRequired, async function(req, res) {
+2329: app.post('/api/focus/end', userAuthRequired, async function(req, res) {
+2358: app.get('/api/focus/active', userAuthRequired, async function(req, res) {
+2369: app.get('/api/focus/today', userAuthRequired, async function(req, res) {
+2386: app.get('/api/focus/stats', userAuthRequired, async function(req, res) {
+2410: app.get('/api/parent/children/:userId/focus', parentAuthRequired, async function(req, res) {
+2461: app.get('/api/admin/overview', adminRequired, async function(req, res) {
+2478: app.get('/api/announcement', async function(req, res) {
+2493: app.get('/api/messages', userAuthRequired, async function(req, res) {
+2509: app.post('/api/messages', userAuthRequired, async function(req, res) {
+2528: app.post('/api/messages/read', userAuthRequired, async function(req, res) {
+2543: app.post('/api/admin/users/:userId/disable', adminRequired, async function(req, res) {
+2564: app.post('/api/admin/users/:userId/enable', adminRequired, async function(req, res) {
+2589: app.post('/api/admin/users/:userId/reset-password', adminRequired, async function(req, res) {
+2624: app.get('/api/admin/activity', adminRequired, async function(req, res) {
+2640: app.get('/api/admin/conversations', adminRequired, async function(req, res) {
+2656: app.get('/api/admin/conversations/:userId', adminRequired, async function(req, res) {
+2685: app.post('/api/admin/conversations/:userId/reply', adminRequired, async function(req, res) {
+2718: app.post('/api/admin/announcement', adminRequired, async function(req, res) {
+2738: app.delete('/api/admin/announcement', adminRequired, async function(req, res) {
+2752: app.get('/api/badges', userAuthRequired, async function(req, res) {
+2772: app.post('/api/badges/check', userAuthRequired, async function(req, res) {
+2783: app.get('/api/admin/users/:userId/badges', adminRequired, async function(req, res) {
+2795: app.post('/api/admin/users/:userId/badges', adminRequired, async function(req, res) {
+2813: app.delete('/api/admin/users/:userId/badges/:badgeId', adminRequired, async function(req, res) {
+2829: app.post('/api/users/copy-badges', accountAuthRequired, async function(req, res) {
+2924: app.post('/api/upload', userAuthRequired, function(req, res) {
+2977: app.delete('/api/upload', userAuthRequired, async function(req, res) {
+3132: app.get('/api/social', userAuthRequired, async function(req, res) {
+3156: app.post('/api/social/friends/request', userAuthRequired, async function(req, res) {
+3197: app.post('/api/social/friends/respond', userAuthRequired, async function(req, res) {
+3231: app.delete('/api/social/friends/:id', userAuthRequired, async function(req, res) {
+3255: app.post('/api/social/challenges', userAuthRequired, async function(req, res) {
+3292: app.post('/api/social/challenges/:id/progress', userAuthRequired, async function(req, res) {
+3305: app.delete('/api/social/challenges/:id', userAuthRequired, async function(req, res) {
+3328: app.post('/api/social/groups', userAuthRequired, async function(req, res) {
+3392: app.post('/api/social/groups/join', userAuthRequired, async function(req, res) {
+3453: app.post('/api/social/groups/:id/leave', userAuthRequired, async function(req, res) {
+3483: app.get('/api/social/groups/:id/leaderboard', userAuthRequired, async function(req, res) {
+3533: app.get('/api/social/groups/:id/messages', userAuthRequired, async function(req, res) {
+3546: app.post('/api/social/groups/:id/messages', userAuthRequired, async function(req, res) {
+3999: app.get('/api/social/quiz/token', userAuthRequired, async function(req, res) {
+4014: app.get('/api/social/quiz/rooms', userAuthRequired, async function(req, res) {
+4022: app.post('/api/social/quiz/create', userAuthRequired, async function(req, res) {
+4034: app.post('/api/social/quiz/join', userAuthRequired, async function(req, res) {
+4049: app.post('/api/social/quiz/rooms/:code/leave', userAuthRequired, async function(req, res) {
+4058: app.post('/api/social/quiz/rooms/:code/start', userAuthRequired, async function(req, res) {
+4069: app.post('/api/social/quiz/rooms/:code/answer', userAuthRequired, async function(req, res) {
+4130: app.get('*', function(req, res) {
+
+===== api/me GET+PUT =====
+--- line 308 ---
+   ============================================================ */
+
+/* جلب بيانات المستخدم الحالي */
+app.get('/api/me', userAuthRequired, async function(req, res) {
+    try {
+        var user = await db.findUserById(req.userId);
+        if (!user || user.disabled) {
+            res.clearCookie('user_token');
+            return res.status(401).json({ error: user ? 'user_disabled' : 'not_found' });
+        }
+
+        var data = (await db.getUserData(req.userId)) || {};
+
+        var subjects = [];
+var timetable = {};
+var homework = [];
+var preparation = {};
+var prepChecked = { date: null, checked: {} };
+
+try { subjects = JSON.parse(data.subjects || '[]'); } catch (e) { subjects = []; }
+try { timetable = JSON.parse(data.timetable || '{}'); } catch (e) { timetable = {}; }
+try { homework = JSON.parse(data.homework || '[]'); } catch (e) { homework = []; }
+preparation = parseJsonField(data.preparation, {});
+prepChecked = parseJsonField(data.prep_checked, { date: null, checked: {} });
+var extras = parseJsonField(data.extras, {});       
+res.json({
+    user: {
+        id: user.id,
+        name: user.name,
+        avatar: user.avatar || '',
+        grade: user.grade || '',
+        term: user.term || '',
+        examType: user.exam_type || '',
+        schoolYear: user.school_year || '',
+        subjects: subjects,
+        timetable: timetable,
+        homework: homework,
+        preparation: preparation,
+        prepChecked: prepChecked,
+        extras: extras,
+        lang: data.lang || 'ar',
+        darkMode: !!data.dark_mode
+    }
+});
+    } catch (err) {
+        console.error('Me error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* حفظ بيانات المستخدم الحالي */
+app.put('/api/me', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+
+        if (body.avatar != null || body.grade != null || body.term != null ||
+            body.examType != null || body.schoolYear != null) {
+            await db.updateUserProfile(req.userId, {
+                avatar: body.avatar,
+                grade: body.grade,
+                term: body.term,
+                examType: body.examType,
+                schoolYear: body.schoolYear
+--- line 356 ---
+});
+
+/* حفظ بيانات المستخدم الحالي */
+app.put('/api/me', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+
+        if (body.avatar != null || body.grade != null || body.term != null ||
+            body.examType != null || body.schoolYear != null) {
+            await db.updateUserProfile(req.userId, {
+                avatar: body.avatar,
+                grade: body.grade,
+                term: body.term,
+                examType: body.examType,
+                schoolYear: body.schoolYear
+            });
+        }
+
+        var currentData = (await db.getUserData(req.userId)) || {};
+
+        var subjects = body.subjects != null ? body.subjects : null;
+var timetable = body.timetable != null ? body.timetable : null;
+var homework = body.homework != null ? body.homework : null;
+var preparation = body.preparation != null ? body.preparation : null;
+var prepChecked = body.prepChecked != null ? body.prepChecked : null;
+var extras = body.extras != null ? body.extras : null;       
+var lang = body.lang != null ? body.lang : null;
+var darkMode = body.darkMode != null ? body.darkMode : null;
+
+if (subjects == null) {
+    try { subjects = JSON.parse(currentData.subjects || '[]'); } catch (e) { subjects = []; }
+}
+if (timetable == null) {
+    try { timetable = JSON.parse(currentData.timetable || '{}'); } catch (e) { timetable = {}; }
+}
+if (homework == null) {
+    try { homework = JSON.parse(currentData.homework || '[]'); } catch (e) { homework = []; }
+}
+if (preparation == null) preparation = parseJsonField(currentData.preparation, {});
+if (prepChecked == null) prepChecked = parseJsonField(currentData.prep_checked, { date: null, checked: {} });
+if (extras == null) extras = parseJsonField(currentData.extras, {});
+if (lang == null) lang = currentData.lang || 'ar';
+if (darkMode == null) darkMode = !!currentData.dark_mode;
+
+await db.saveUserData(req.userId, {
+    subjects: subjects,
+    timetable: timetable,
+    homework: homework,
+    preparation: preparation,
+    prepChecked: prepChecked,
+    extras: extras,
+    lang: lang,
+    darkMode: darkMode
+});
+
+        res.json({ ok: true, savedAt: new Date().toISOString() });
+    } catch (err) {
+        console.error('Save error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+/* ============================================================
+   نسخ إعدادات من مستخدم
+
+===== express init + middlewares =====
+/* ============================================================
+   server.js — سيرفر بوابة المساعد الدراسي
+   نظام: حساب واحد فيه عدة مستخدمين
+   ============================================================ */
+
+var express = require('express');
+var http = require('http');
+var crypto = require('crypto');
+var WebSocketServer = require('ws').WebSocketServer;
+var quizEngine = require('./quiz-engine');
+var Ably = require('ably');
+var bcrypt = require('bcryptjs');
+var jwt = require('jsonwebtoken');
+var cookieParser = require('cookie-parser');
+var path = require('path');
+var db = require('./db');
+function parseJsonField(value, fallback) {
+    if (value == null) return fallback;
+    if (typeof value === 'object') return value;   // JSONB يرجع كائنًا جاهزًا
+    try { return JSON.parse(value); } catch (e) { return fallback; }
+}
+var app = express();
+var PORT = process.env.PORT || 3000;
+
+var JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+    console.error('❌ FATAL: JWT_SECRET غير موجود في Environment Variables');
+    console.error('   اذهب إلى Render → Environment → أضف JWT_SECRET بقيمة عشوائية طويلة');
+    process.exit(1);
+}
+if (JWT_SECRET.length < 32) {
+    console.error('❌ FATAL: JWT_SECRET قصير جداً (32 حرف على الأقل)');
+    process.exit(1);
+}
+app.use(express.json({ limit: '10mb' }));
+app.use(cookieParser());
+app.use(express.static(path.join(__dirname, 'public')));
+
+/* ============================================================
+   دوال مساعدة
+   ============================================================ */
+
+/* رمز الحساب */
+function signAccountToken(account) {
+    return jwt.sign(
+        { accountId: account.id, username: account.username, role: account.role || 'user', type: 'account' },
+        JWT_SECRET,
+        { expiresIn: '30d' }
+    );
+}
+/* رمز المستخدم */
+function signUserToken(user, accountId) {
+    return jwt.sign(
+        { userId: user.id, accountId: accountId, name: user.name, type: 'user' },
+        JWT_SECRET,
+        { expiresIn: '30d' }
+    );
+}
+
+/* التحقق من رمز الحساب */
+function accountAuthRequired(req, res, next) {
+    var token = req.cookies.account_token ||
+        (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
+    if (!token) {
+        return res.status(401).json({ error: 'not_authenticated' });
+    }
+    try {
+        var payload = jwt.verify(token, JWT_SECRET);
+        if (payload.type !== 'account') {
+            return res.status(401).json({ error: 'wrong_token_type' });
+        }
+        req.accountId = payload.accountId;
+        req.accountUsername = payload.username;
+        next();
+    } catch (e) {
+        return res.status(401).json({ error: 'invalid_token' });
+    }
+}
+
+/* التحقق من رمز المستخدم */
+function userAuthRequired(req, res, next) {
+    var token = req.cookies.user_token ||
+        (req.headers.authorization && req.headers.authorization.replace('Bearer ', ''));
+    if (!token) {
+        return res.status(401).json({ error: 'not_authenticated' });
+    }
+    try {
+        var payload = jwt.verify(token, JWT_SECRET);
+        if (payload.type !== 'user') {
+            return res.status(401).json({ error: 'wrong_token_type' });
+        }
+        req.userId = payload.userId;
+        req.accountId = payload.accountId;
+        req.userName = payload.name;
+        next();
+    } catch (e) {
+        return res.status(401).json({ error: 'invalid_token' });
+    }
+}
+
+function setCookie(res, name, token, days) {
+    res.cookie(name, token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: days * 24 * 3600 * 1000
+    });
+}
+
+/* ============================================================
+   المصادقة — الحسابات
+   ============================================================ */
+
+/* إنشاء حساب جديد */
+app.post('/api/account/register', async function(req, res) {
+    try {
+        var username = (req.body.username || '').trim();
+        var password = req.body.password || '';
+
+        if (!username || !password) {
+
+===== app.listen tail =====
+    try {
+        var code = String((req.body && req.body.code) || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: 'bad_code', message: 'اكتب كود الغرفة' });
+        if (req.body.leaveCode && String(req.body.leaveCode).toUpperCase() !== code) await socialQuizLeave(req.userId, req.body.leaveCode);
+        await socialDetachUser(req.userId, code);
+        var out = await socialQuizJoin({ id: req.userId, name: req.userName }, code);
+        if (!out.ok) return res.status(404).json({ error: out.error, message: out.message });
+        res.json({ ok: true, room: quizEngine.publicRoom(out.room), you: req.userId, question: out.question || null });
+    } catch (err) {
+        console.error('Quiz join error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/rooms/:code/leave', userAuthRequired, async function(req, res) {
+    try {
+        var out = await socialQuizLeave(req.userId, req.params.code);
+        res.json({ ok: true, deleted: !!out.deleted });
+    } catch (err) {
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/rooms/:code/start', userAuthRequired, async function(req, res) {
+    try {
+        var out = await socialQuizStart(req.userId, req.params.code);
+        if (!out.ok) return res.status(400).json({ error: out.error, message: out.message });
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Quiz start error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/quiz/rooms/:code/answer', userAuthRequired, async function(req, res) {
+    try {
+        var out = await socialQuizAnswer(req.userId, req.params.code, req.body && req.body.answer);
+        if (!out.ok) return res.status(400).json({ ok: false, error: out.error, message: 'لم تُقبل الإجابة' });
+        res.json({ ok: true, correct: out.correct });
+    } catch (err) {
+        console.error('Quiz answer error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+function attachSocialWebSocket(server) {
+    socialWss = new WebSocketServer({ server: server, path: '/ws' });
+    socialWss.on('connection', async function(ws, req) {
+        ws.roomCode = null;
+        try {
+            var cookies = socialParseCookies(req.headers && req.headers.cookie);
+            var token = cookies.user_token || null;
+            if (!token) throw new Error('no_token');
+            var payload = jwt.verify(token, JWT_SECRET);
+            if (payload.type !== 'user') throw new Error('wrong_token');
+            var user = await db.findUserById(payload.userId);
+            if (!user || user.disabled) throw new Error('user_invalid');
+            ws.userId = user.id;
+            ws.userName = user.name;
+        } catch (e) {
+            try {
+                ws.send(JSON.stringify({ type: 'quiz:error', error: 'unauthorized', message: 'يجب تسجيل الدخول لاستخدام المسابقات' }), function() {
+                    try { ws.terminate(); } catch (e2) { /* تجاهل */ }
+                });
+            } catch (e) {
+                try { ws.terminate(); } catch (e3) { /* تجاهل */ }
+            }
+            return;
+        }
+        var helloRooms = [];
+        try { helloRooms = await socialRoomList(); } catch (e) { helloRooms = []; }
+        socialWsSend(ws, { type: 'quiz:hello', you: ws.userId, rooms: helloRooms });
+
+        ws.on('message', function(raw) {
+            var msg = null;
+            try { msg = JSON.parse(String(raw)); } catch (e) { return; }
+            Promise.resolve(socialHandleQuizMessage(ws, msg)).catch(function(e) { console.error('WS message error:', (e && e.message) || e); });
+        });
+        ws.on('close', function() {
+            if (ws.roomCode) {
+                var c = ws.roomCode;
+                ws.roomCode = null;
+                socialQuizLeave(ws.userId, c).catch(function() {});
+            }
+        });
+        ws.on('error', function() { /* تجاهل */ });
+    });
+    setInterval(function() { socialRecoverRooms(); }, 10 * 1000);
+    setTimeout(function() { socialRecoverRooms(); }, 2500);
+    console.log('✓ مسارات المسابقات جاهزة — المزوّد: ' + socialRealtimeProvider());
+}
+
+/* ============================================================
+   نهاية الإضافات
+   ============================================================ */
+app.get('*', function(req, res) {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+/* ============================================================
+   تشغيل السيرفر
+   ============================================================ */
+var server = http.createServer(app);
+attachSocialWebSocket(server);
+server.listen(PORT, '0.0.0.0', function() {
+    console.log('============================================');
+    console.log('  بوابة المساعد الدراسي');
+    console.log('  السيرفر يعمل على المنفذ: ' + PORT);
+    console.log('============================================');
+});
+
+===== intervals =====
+802: setInterval(function() {
+3622:     var t = setTimeout(function() {
+4122:     setInterval(function() { socialRecoverRooms(); }, 10 * 1000);
+4123:     setTimeout(function() { socialRecoverRooms(); }, 2500);
+
+===== require lines =====
+/* ============================================================
+   server.js — سيرفر بوابة المساعد الدراسي
+   نظام: حساب واحد فيه عدة مستخدمين
+   ============================================================ */
+
+var express = require('express');
+var http = require('http');
+var crypto = require('crypto');
+var WebSocketServer = require('ws').WebSocketServer;
+var quizEngine = require('./quiz-engine');
+var Ably = require('ably');
+var bcrypt = require('bcryptjs');
+var jwt = require('jsonwebtoken');
+var cookieParser = require('cookie-parser');
+var path = require('path');
+var db = require('./db');
+function parseJsonField(value, fallback) {
+    if (value == null) return fallback;
+    if (typeof value === 'object') return value;   // JSONB يرجع كائنًا جاهزًا
+    try { return JSON.parse(value); } catch (e) { return fallback; }
+}
+var app = express();
+var PORT = process.env.PORT || 3000;
+
+var JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+    console.error('❌ FATAL: JWT_SECRET غير موجود في Environment Variables');
+    console.error('   اذهب إلى Render → Environment → أضف JWT_SECRET بقيمة عشوائية طويلة');
+    process.exit(1);
+}
+if (JWT_SECRET.length < 32) {
+    console.error('❌ FATAL: JWT_SECRET قصير جداً (32 حرف على الأقل)');
+    process.exit(1);
+}
+app.use(express.json({ limit: '10mb' }));
+app.use(cookieParser());
+app.use(express.static(path.join(__dirname, 'public')));
+
+/* ============================================================
+   دوال مساعدة
+
+===== nodemailer/smtp mentions =====
+647: var CF_EMAIL = process.env.CLOUDFLARE_EMAIL;
+660: if (CF_ACCOUNT_ID && CF_EMAIL && CF_API_KEY) AI_PROVIDERS.push('cloudflare');
+770:                 headers: { 'X-Auth-Email': CF_EMAIL, 'X-Auth-Key': CF_API_KEY, 'Content-Type': 'application/json' },
+1981:         { parentId: parent.id, email: parent.email, type: 'parent' },
+2000:         req.parentEmail = payload.email;
+2010:         var email = (req.body.email || '').trim().toLowerCase();
+2015:         if (!email || !password || !name) {
+2018:         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+2019:             return res.status(400).json({ error: 'invalid_email', message: 'البريد الإلكتروني غير صالح' });
+2025:         var existing = await db.findParentByEmail(email);
+2027:             return res.status(409).json({ error: 'email_taken', message: 'البريد مستعمل' });
+2031:         var parentId = await db.createParent(email, hashed, name, phone);
+2033:         var parent = { id: parentId, email: email, name: name };
+2047:         var email = (req.body.email || '').trim().toLowerCase();
+2050:         if (!email || !password) {
+2054:         var parent = await db.findParentByEmail(email);
+2069:             parent: { id: parent.id, email: parent.email, name: parent.name },
+2091:         res.json({ parent: { id: parent.id, email: parent.email, name: parent.name, phone: parent.phone } });
+
+===== db functions =====
+7: function parseJsonField(value, fallback) {
+39: async function createAccount(username, hashedPassword) {
+47: async function findAccountByUsername(username) {
+52: async function findAccountById(id) {
+56: async function findAccountByIdWithRole(id) {
+64: async function createUser(accountId, name, hashedPassword) {
+75: async function getUsersByAccount(accountId) {
+83: async function findUserById(userId) {
+88: async function findUserByName(accountId, name) {
+96: async function updateUserProfile(userId, profile) {
+115: async function deleteUser(userId) {
+148: async function getAdminOverview() {
+194: async function getUserData(userId) {
+199: async function saveUserData(userId, data) {
+233: async function updateUserName(userId, newName) {
+242: async function updateUserPassword(userId, hashedPassword) {
+251: async function getUserWithPassword(userId) {
+259: async function copyUserSettings(sourceUserId, targetUserId) {
+325: async function getTutoringSessions(userId) {
+334: async function getTutoringSessionById(sessionId, userId) {
+343: async function createTutoringSession(userId, data) {
+368: async function updateTutoringSession(sessionId, userId, data) {
+401: async function deleteTutoringSession(sessionId, userId) {
+409: async function getTutoringItems(sessionId) {
+418: async function createTutoringItem(sessionId, data) {
+435: async function updateTutoringItem(itemId, userId, data) {
+457: async function deleteTutoringItem(itemId, userId) {
+472: async function getUserStats(userId) {
+483: async function updateUserPoints(userId, delta) {
+493: async function saveUserStats(userId, stats) {
+518: async function getDailyProgress(userId, day) {
+527: async function getRecentProgress(userId, days) {
+537: async function upsertDailyProgress(userId, day, data) {
+579: async function incrementDailyProgress(userId, day, delta) {
+589: async function calculateCurrentStreak(userId) {
+649: async function getConsecutiveDays(userId, fromDay, count) {
+661: async function getMissedDays(userId, sinceDay, untilDay) {
+674: async function repairDay(userId, day) {
+685: async function ensureDayMet(userId, day) {
+702: async function getExamResults(userId) {
+711: async function getExamResultById(resultId, userId) {
+720: async function createExamResult(userId, data) {
+741: async function updateExamResult(resultId, userId, data) {
+769: async function deleteExamResult(resultId, userId) {
+774: async function getSubjectCoefficients(userId) {
+783: async function setSubjectCoefficient(userId, subjectId, coefficient) {
+797: async function getTerms() {
+809: async function setTerms(terms) {
+835: async function getExamSchedule(userId) {
+844: async function getExamScheduleById(scheduleId, userId) {
+853: async function createExamSchedule(userId, data) {
+874: async function updateExamSchedule(scheduleId, userId, data) {
+902: async function deleteExamSchedule(scheduleId, userId) {
+910: async function createParent(email, hashedPassword, name, phone) {
+919: async function findParentByEmail(email) {
+925: async function findParentById(id) {
+931: async function createLinkCode(userId) {
+961: async function findLinkCode(code) {
+970: async function useLinkCode(codeId) {
+975: async function createParentChild(parentId, userId) {
+984: async function confirmParentChild(parentId, userId) {
+992: async function removeParentChild(parentId, userId) {
+1000: async function getParentChildren(parentId) {
+1013: async function getUserParents(userId) {
+1025: async function getPendingParentRequests(userId) {
+1040: async function startFocusSession(userId, data) {
+1058: async function endFocusSession(sessionId, userId, actualMinutes, completed) {
+1072: async function getActiveFocusSession(userId) {
+1083: async function getTodayFocusSessions(userId) {
+1095: async function getRecentFocusSessions(userId, days) {
+1107: async function getFocusStats(userId, days) {
+1124: async function getFocusBySubject(userId, days) {
+1143: async function cleanupStaleSessions(userId) {
+1157: async function setUserDisabled(userId, disabled) {
+1167: async function setAnnouncement(text) {
+1183: async function getAnnouncement() {
+1195: async function clearAnnouncement() {
+1208: async function sendMessage(userId, sender, body) {
+1224: async function getUserMessages(userId) {
+1235: async function markMessagesRead(userId, as) {
+1248: async function getUnreadCount(userId, as) {
+1262: async function getConversationsList() {
+1303: async function getAdminActivity(days) {
+1330: async function getNewUsersCount(days) {
+1341: async function getDisabledCount() {
+1349: async function getTotalUnreadForAdmin() {
+1363: async function getUserBadges(userId) {
+1372: async function unlockBadge(userId, badgeId) {
+1388: async function checkAndUnlockBadges(userId) {
+1589: async function ensureQuizRoomsTable() {
+1605: async function quizRoomGet(code) {
+1612: async function quizRoomSave(room) {
+1625: async function quizRoomDelete(code) {
+1630: async function quizRoomListAll() {
+1641: async function ensureGroupMessagesTable() {
+1661: async function addGroupMessage(accountId, groupId, userId, userName, body) {
+1680: async function getGroupMessages(accountId, groupId, limit) {
+1703: module.exports = {
+
+===== db user_data + stats + focus + exam_schedule =====
+71:     await pool.query('INSERT INTO user_data (user_id) VALUES ($1)', [userId]);
+126:         await client.query('DELETE FROM exam_schedule WHERE user_id = $1', [userId]);
+128:         await client.query('DELETE FROM daily_progress WHERE user_id = $1', [userId]);
+129:         await client.query('DELETE FROM user_stats WHERE user_id = $1', [userId]);
+130:         await client.query('DELETE FROM user_badges WHERE user_id = $1', [userId]);
+131:         await client.query('DELETE FROM focus_sessions WHERE user_id = $1', [userId]);
+135:         await client.query('DELETE FROM user_data WHERE user_id = $1', [userId]);
+166:         activeDay: await count("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '1 day'"),
+167:         activeWeek: await count("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '7 days'")
+179:             LEFT JOIN user_data d ON d.user_id = u.id
+180:             LEFT JOIN user_stats s ON s.user_id = u.id
+195:     var result = await pool.query('SELECT * FROM user_data WHERE user_id = $1', [userId]);
+201:         UPDATE user_data SET
+473:     var result = await pool.query('SELECT * FROM user_stats WHERE user_id = $1', [userId]);
+476:         await pool.query('INSERT INTO user_stats (user_id) VALUES ($1)', [userId]);
+477:         result = await pool.query('SELECT * FROM user_stats WHERE user_id = $1', [userId]);
+485:         UPDATE user_stats SET
+495:         UPDATE user_stats SET
+520:         'SELECT * FROM daily_progress WHERE user_id = $1 AND day = $2',
+529:         SELECT * FROM daily_progress 
+544:             UPDATE daily_progress SET
+563:             INSERT INTO daily_progress 
+581:         UPDATE daily_progress SET
+594:             FROM daily_progress 
+652:         FROM daily_progress 
+663:         SELECT day FROM daily_progress 
+677:         UPDATE daily_progress SET
+691:             INSERT INTO daily_progress 
+837:         'SELECT * FROM exam_schedule WHERE user_id = $1 ORDER BY exam_date ASC, time_start ASC, created_at ASC',
+846:         'SELECT * FROM exam_schedule WHERE id = $1 AND user_id = $2',
+855:         INSERT INTO exam_schedule
+876:         UPDATE exam_schedule SET
+903:     await pool.query('DELETE FROM exam_schedule WHERE id = $1 AND user_id = $2', [scheduleId, userId]);
+1042:         INSERT INTO focus_sessions
+1061:         UPDATE focus_sessions SET
+1074:         SELECT * FROM focus_sessions 
+1085:         SELECT * FROM focus_sessions 
+1097:         SELECT * FROM focus_sessions 
+1115:         FROM focus_sessions 
+1131:         FROM focus_sessions 
+1145:         DELETE FROM focus_sessions 
+1313:                 FROM user_data ud
+1365:         'SELECT badge_id, unlocked_at FROM user_badges WHERE user_id = $1 ORDER BY unlocked_at DESC',
+1375:             INSERT INTO user_badges (user_id, badge_id, unlocked_at)
+
+===== db exports tail =====
+            groupId: String(groupId),
+            userId: String(row.user_id),
+            userName: row.user_name,
+            body: row.body,
+            createdAt: row.created_at
+        };
+    });
+}
+
+module.exports = {
+    /* رسائل المجموعات */
+    addGroupMessage: addGroupMessage,
+    getGroupMessages: getGroupMessages,
+    /* غرف مسابقات المجتمع */
+    quizRoomGet: quizRoomGet,
+    quizRoomSave: quizRoomSave,
+    quizRoomDelete: quizRoomDelete,
+    quizRoomListAll: quizRoomListAll,
+    pool: pool,
+    /* الحسابات */
+    createAccount: createAccount,
+    findAccountByUsername: findAccountByUsername,
+    findAccountById: findAccountById,
+    findAccountByIdWithRole: findAccountByIdWithRole,
+    getAdminOverview: getAdminOverview,
+    /* المستخدمون */
+    createUser: createUser,
+    getUsersByAccount: getUsersByAccount,
+    findUserById: findUserById,
+    findUserByName: findUserByName,
+    updateUserProfile: updateUserProfile,
+    deleteUser: deleteUser,
+    copyUserSettings: copyUserSettings,
+    updateUserName: updateUserName,
+    updateUserPassword: updateUserPassword,
+    getUserWithPassword: getUserWithPassword,
+       /* الميزات الجديدة */
+    setUserDisabled: setUserDisabled,
+    setAnnouncement: setAnnouncement,
+    getAnnouncement: getAnnouncement,
+    clearAnnouncement: clearAnnouncement,
+    sendMessage: sendMessage,
+    getUserMessages: getUserMessages,
+    markMessagesRead: markMessagesRead,
+    getUnreadCount: getUnreadCount,
+    getConversationsList: getConversationsList,
+    getAdminActivity: getAdminActivity,
+    getNewUsersCount: getNewUsersCount,
+    getDisabledCount: getDisabledCount,
+    getTotalUnreadForAdmin: getTotalUnreadForAdmin,
+    getAdminOverview: getAdminOverview,
+    /* الشارات */
+    getUserBadges: getUserBadges,
+    unlockBadge: unlockBadge,
+    checkAndUnlockBadges: checkAndUnlockBadges,
+    /* البيانات */
+    getUserData: getUserData,
+    saveUserData: saveUserData,
+    /* دروس خصوصية */
+    getTutoringSessions: getTutoringSessions,
+    getTutoringSessionById: getTutoringSessionById,
+    createTutoringSession: createTutoringSession,
+    updateTutoringSession: updateTutoringSession,
+    deleteTutoringSession: deleteTutoringSession,
+    getTutoringItems: getTutoringItems,
+    createTutoringItem: createTutoringItem,
+    updateTutoringItem: updateTutoringItem,
+    deleteTutoringItem: deleteTutoringItem,
+    /* نظام التقدم والـ Streak */
+    getUserStats: getUserStats,
+    updateUserPoints: updateUserPoints,
+    saveUserStats: saveUserStats,
+    getDailyProgress: getDailyProgress,
+    getRecentProgress: getRecentProgress,
+    upsertDailyProgress: upsertDailyProgress,
+    incrementDailyProgress: incrementDailyProgress,
+    getConsecutiveDays: getConsecutiveDays,
+    calculateCurrentStreak: calculateCurrentStreak,
+    getMissedDays: getMissedDays,
+    repairDay: repairDay,
+    ensureDayMet: ensureDayMet,
+    /* نظام النتائج */
+    getExamResults: getExamResults,
+    getExamResultById: getExamResultById,
+    createExamResult: createExamResult,
+    updateExamResult: updateExamResult,
+    deleteExamResult: deleteExamResult,
+    getSubjectCoefficients: getSubjectCoefficients,
+    setSubjectCoefficient: setSubjectCoefficient,
+    getTerms: getTerms,
+    setTerms: setTerms,
+    /* توزيع الفروض */
+    getExamSchedule: getExamSchedule,
+    getExamScheduleById: getExamScheduleById,
+    createExamSchedule: createExamSchedule,
+    updateExamSchedule: updateExamSchedule,
+    deleteExamSchedule: deleteExamSchedule,
+    /* لوحة ولي الأمر */
+    createParent: createParent,
+    findParentByEmail: findParentByEmail,
+    findParentById: findParentById,
+    createLinkCode: createLinkCode,
+    findLinkCode: findLinkCode,
+    useLinkCode: useLinkCode,
+    createParentChild: createParentChild,
+    confirmParentChild: confirmParentChild,
+    removeParentChild: removeParentChild,
+    getParentChildren: getParentChildren,
+    getUserParents: getUserParents,
+    getPendingParentRequests: getPendingParentRequests,
+    /* جلسات التركيز */
+    startFocusSession: startFocusSession,
+    endFocusSession: endFocusSession,
+    getActiveFocusSession: getActiveFocusSession,
+    getTodayFocusSessions: getTodayFocusSessions,
+    getRecentFocusSessions: getRecentFocusSessions,
+    getFocusStats: getFocusStats,
+    getFocusBySubject: getFocusBySubject,
+    cleanupStaleSessions: cleanupStaleSessions
+};
+
+===== index lines =====
+3526
+
+===== index sidebar tabs =====
+--- line 360 ---
+            <button class="wael-nav-btn" data-tab="tutoring" onclick="switchTab('tutoring')"><i class="fa-solid fa-chalkboard-user"></i><span>دروس خصوصية</span></button>
+            <button class="wael-nav-btn" data-tab="progress" onclick="switchTab('progress')"><i class="fa-solid fa-trophy"></i><span>التقدم</span></button>
+            <button class="wael-nav-btn" data-tab="social" onclick="switchTab('social')"><i class="fa-solid fa-users"></i><span>المجتمع</span></button>
+            <button class="wael-nav-btn" data-tab="results" onclick="switchTab('results')"><i class="fa-solid fa-graduation-cap"></i><span>النتائج</span></button>
+            <button class="wael-nav-btn" data-tab="fards" onclick="switchTab('fards')"><i class="fa-solid fa-file-pen"></i><span>الفروض</span></button>
+            <button class="wael-nav-btn" data-tab="extract" onclick="switchTab('extract')"><i class="fa-solid fa-file-export"></i><span>الاستخراج</span></button>
+            <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
+            <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
+            <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
+            <button class="wael-nav-btn" data-tab="exams" onclick="switchTab('exams')"><i class="fa-solid fa-calendar-days"></i><span>الامتحانات</span></button>
+--- line 362 ---
+            <button class="wael-nav-btn" data-tab="social" onclick="switchTab('social')"><i class="fa-solid fa-users"></i><span>المجتمع</span></button>
+            <button class="wael-nav-btn" data-tab="results" onclick="switchTab('results')"><i class="fa-solid fa-graduation-cap"></i><span>النتائج</span></button>
+            <button class="wael-nav-btn" data-tab="fards" onclick="switchTab('fards')"><i class="fa-solid fa-file-pen"></i><span>الفروض</span></button>
+            <button class="wael-nav-btn" data-tab="extract" onclick="switchTab('extract')"><i class="fa-solid fa-file-export"></i><span>الاستخراج</span></button>
+            <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
+            <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
+            <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
+            <button class="wael-nav-btn" data-tab="exams" onclick="switchTab('exams')"><i class="fa-solid fa-calendar-days"></i><span>الامتحانات</span></button>
+            <button class="wael-nav-btn" data-tab="calculator" onclick="switchTab('calculator')"><i class="fa-solid fa-calculator"></i><span>الآلة الحاسبة</span></button>
+        </nav>
+--- line 363 ---
+            <button class="wael-nav-btn" data-tab="results" onclick="switchTab('results')"><i class="fa-solid fa-graduation-cap"></i><span>النتائج</span></button>
+            <button class="wael-nav-btn" data-tab="fards" onclick="switchTab('fards')"><i class="fa-solid fa-file-pen"></i><span>الفروض</span></button>
+            <button class="wael-nav-btn" data-tab="extract" onclick="switchTab('extract')"><i class="fa-solid fa-file-export"></i><span>الاستخراج</span></button>
+            <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
+            <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
+            <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
+            <button class="wael-nav-btn" data-tab="exams" onclick="switchTab('exams')"><i class="fa-solid fa-calendar-days"></i><span>الامتحانات</span></button>
+            <button class="wael-nav-btn" data-tab="calculator" onclick="switchTab('calculator')"><i class="fa-solid fa-calculator"></i><span>الآلة الحاسبة</span></button>
+        </nav>
+        <div class="wael-nav-sep"></div>
+--- line 366 ---
+            <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
+            <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
+            <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
+            <button class="wael-nav-btn" data-tab="exams" onclick="switchTab('exams')"><i class="fa-solid fa-calendar-days"></i><span>الامتحانات</span></button>
+            <button class="wael-nav-btn" data-tab="calculator" onclick="switchTab('calculator')"><i class="fa-solid fa-calculator"></i><span>الآلة الحاسبة</span></button>
+        </nav>
+        <div class="wael-nav-sep"></div>
+        <nav class="wael-nav">
+            <button class="wael-nav-btn" onclick="openBadgesModal()"><i class="fa-solid fa-medal"></i><span>الشارات</span></button>
+            <button class="wael-nav-btn" onclick="openFocusModal()"><i class="fa-solid fa-hourglass-half"></i><span>جلسة تركيز</span></button>
+--- line 698 ---
+    <i class="fa-solid fa-trophy me-1"></i> <span>التقدم</span>
+</button>
+<button onclick="switchTab('social')" data-tab="social" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-users me-1"></i> <span>المجتمع</span>
+</button>
+<button onclick="switchTab('results')" data-tab="results" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-graduation-cap me-1"></i> <span>النتائج</span>
+</button>
+<button onclick="switchTab('fards')" data-tab="fards" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-pen me-1"></i> <span>الفروض</span>
+--- line 704 ---
+    <i class="fa-solid fa-graduation-cap me-1"></i> <span>النتائج</span>
+</button>
+<button onclick="switchTab('fards')" data-tab="fards" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-pen me-1"></i> <span>الفروض</span>
+    <span id="fardsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+</button>
+<button onclick="switchTab('extract')" data-tab="extract" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-export me-1"></i> <span>الاستخراج</span>
+</button>
+<button onclick="switchTab('preparation')" data-tab="preparation" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+--- line 708 ---
+    <span id="fardsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+</button>
+<button onclick="switchTab('extract')" data-tab="extract" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-export me-1"></i> <span>الاستخراج</span>
+</button>
+<button onclick="switchTab('preparation')" data-tab="preparation" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-clipboard-check me-1"></i> <span>التحضير</span>
+</button>
+    <button onclick="switchTab('series')" data-tab="series" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-pen-ruler me-1"></i> <span>السلاسل</span>
+--- line 717 ---
+    <i class="fa-solid fa-pen-ruler me-1"></i> <span>السلاسل</span>
+</button>
+<button onclick="switchTab('notes')" data-tab="notes" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-note-sticky me-1"></i> <span>Notes</span>
+</button>
+<button onclick="switchTab('exams')" data-tab="exams" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-calendar-days me-1"></i> <span>الامتحانات</span>
+    <span id="examsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+</button>
+<button onclick="switchTab('calculator')" data-tab="calculator" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+
+===== index tabsBar =====
+--- line 678 ---
+
+        <!-- التبويبات -->
+        <div id="tabsBar" class="flex flex-wrap items-center gap-1 mb-4 border-b border-slate-200 dark:border-slate-700 pb-2 overflow-x-auto">
+            <button onclick="switchTab('checklist')" data-tab="checklist" class="tab-btn active px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <i class="fa-solid fa-list-check me-1"></i> <span data-i18n="tabChecklist">قائمة المراجعة</span>
+            </button>
+            <button onclick="switchTab('timetable')" data-tab="timetable" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <i class="fa-solid fa-table-cells me-1"></i> <span data-i18n="tabTimetable">جدول الأوقات</span>
+            </button>
+            <button onclick="switchTab('homework')" data-tab="homework" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                <i class="fa-solid fa-book-bookmark me-1"></i> <span data-i18n="tabHomework">الواجبات</span>
+                <span id="hwBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+            </button>
+            <button onclick="switchTab('stats')" data-tab="stats" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-chart-line me-1"></i> <span data-i18n="tabStats">الإحصائيات</span>
+</button>
+<button onclick="switchTab('tutoring')" data-tab="tutoring" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-chalkboard-user me-1"></i> <span>دروس خصوصية</span>
+</button>
+<button onclick="switchTab('progress')" data-tab="progress" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-trophy me-1"></i> <span>التقدم</span>
+</button>
+<button onclick="switchTab('social')" data-tab="social" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-users me-1"></i> <span>المجتمع</span>
+</button>
+<button onclick="switchTab('results')" data-tab="results" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-graduation-cap me-1"></i> <span>النتائج</span>
+</button>
+<button onclick="switchTab('fards')" data-tab="fards" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-pen me-1"></i> <span>الفروض</span>
+    <span id="fardsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+</button>
+<button onclick="switchTab('extract')" data-tab="extract" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-file-export me-1"></i> <span>الاستخراج</span>
+</button>
+<button onclick="switchTab('preparation')" data-tab="preparation" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-clipboard-check me-1"></i> <span>التحضير</span>
+</button>
+    <button onclick="switchTab('series')" data-tab="series" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-pen-ruler me-1"></i> <span>السلاسل</span>
+</button>
+<button onclick="switchTab('notes')" data-tab="notes" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+
+===== index section tab-extract =====
+--- line 1211 ---
+</section>
+<!-- ===== تبويب الاستخراج حسب المدة ===== -->
+<section id="tab-extract" class="hidden">
+    <div class="bg-gradient-to-r from-violet-500 to-purple-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center text-2xl flex-shrink-0">
+                <i class="fa-solid fa-file-export"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-black">📄 الاستخراج حسب المدة</h3>
+                <p class="text-[11px] text-violet-100 mt-0.5">اختر الفترة والخيارات ثم صدّر تقريرك PDF أو صورة</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+
+===== index script tags end =====
+                <p id="wheelResultText" class="text-4xl font-black text-slate-900 dark:text-white mb-2">—</p>
+                <p id="wheelResultSub" class="text-xs text-slate-500 dark:text-slate-400">—</p>
+            </div>
+            <div id="wheelEmpty" class="hidden text-center py-8">
+                <i class="fa-solid fa-circle-check text-4xl text-emerald-500 mb-3"></i>
+                <p class="font-black text-slate-900 dark:text-white">🎉 ما شاء الله!</p>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">لا توجد أوراق غير منجزة في هذا القسم</p>
+            </div>
+            <div id="wheelControls" class="flex gap-2">
+                <button onclick="spinWheel()" id="spinBtn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-black text-base shadow-lg transition-all">
+                    <i class="fa-solid fa-rotate me-2"></i>
+                    أدر العجلة
+                </button>
+                <button onclick="closeWheelModal()" class="px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 font-bold text-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                    إغلاق
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<input type="file" id="globalUploadInput" accept="image/*,application/pdf" class="hidden" onchange="onGlobalUploadChange(event)">
+
+<!-- ===== عارض المرفقات ===== -->
+<div id="attachmentViewerModal" class="fixed inset-0 z-[140] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 hidden" onclick="if(event.target===this) closeAttachmentViewer()">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 id="attachmentViewerTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">مرفق</h3>
+            <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="attachmentViewerReplace" onclick="replaceCurrentAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>
+                <a id="attachmentViewerOpen" href="#" target="_blank" rel="noopener" class="text-[11px] font-bold text-brand-600 dark:text-brand-400"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح في نافذة</a>
+                <button onclick="closeAttachmentViewer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        <div id="attachmentViewerBody" class="flex-1 overflow-auto p-3 bg-slate-100 dark:bg-slate-900 flex items-center justify-center min-h-[200px]"></div>
+    </div>
+</div>
+
+<div id="printArea"></div>
+</body>
+</html>
+
+===== index settings modal tail =====
+--- line 1559 ---
+<div id="settingsModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white" id="modalSettingsTitle">إعدادات المستخدم</h3>
+            <button onclick="closeSettingsModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="saveProfileSettings(event)" class="space-y-3">
+            <div class="flex flex-col items-center mb-2">
+                <img id="settingsAvatarPreview" class="w-16 h-16 rounded-2xl object-cover border-2 border-brand-500 bg-slate-100 dark:bg-slate-700" src="" alt="">
+                <input type="file" id="avatarFileInput" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden">
+
+===== app.js lines =====
+14083
+
+===== app switchTab =====
+--- line 2137 ---
+   الجزء 17: التبويبات
+   ============================================================ */
+function switchTab(tab) {
+    /* ألغِ أي إضافة سريعة نشطة */
+    if (typeof quickAddState !== 'undefined' && quickAddState.active) {
+        cancelQuickAdd();
+    }
+    
+    /* أغلق نافذة التمارين إن كانت مفتوحة */
+    if (typeof exercisesModalState !== 'undefined' && exercisesModalState.subjectId != null) {
+        closeExercisesModal();
+    }
+    
+    currentTab = tab;
+    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
+     var el = document.getElementById('tab-'+x);
+        if (el) el.classList.toggle('hidden', x !== tab);
+    });
+    document.querySelectorAll('.tab-btn').forEach(function(b){
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    document.querySelectorAll('.wael-nav-btn[data-tab]').forEach(function(b){
+        b.classList.toggle('active', b.dataset.tab === tab);
+    });
+    if (tab === 'timetable') renderTimetable();
+    if (tab === 'homework') renderHomework();
+    if (tab === 'stats') renderStats();
+    if (tab === 'checklist') renderSubjects();
+    if (tab === 'tutoring') renderTutoringList();
+    if (tab === 'progress') renderStats();
+    if (tab === 'fards') { renderExamSchedule(); loadExamSchedule(); }
+    if (tab === 'extract') { renderExtractPreview(); loadExamSchedule(); loadResults(); }
+}
+
+/* ============================================================
+   الجزء 18: العدّاد
+   ============================================================ */
+function renderCountdown() {
+    var d = document.getElementById('countdownDisplay');
+    var s = document.getElementById('countdownSubject');
+    if (!d) return;
+    var today = new Date(); today.setHours(0,0,0,0);
+    var up = [];
+    appState.subjects.forEach(function(sub){
+        if (!sub.examDate) return;
+        var dd = new Date(sub.examDate); dd.setHours(0,0,0,0);
+        var diff = Math.round((dd - today) / 86400000);
+        if (diff >= 0) up.push({name:displayName(sub), date:dd, diff:diff});
+    });
+    if (up.length === 0) {
+        d.textContent = t('notSet');
+        s.textContent = t('addExamDateHint');
+        return;
+    }
+    up.sort(function(a,b){return a.diff - b.diff;});
+    var n = up[0];
+    if (n.diff === 0) d.textContent = t('dayToday');
+    else if (n.diff === 1) d.textContent = t('dayTomorrow');
+    else d.textContent = n.diff + ' ' + t('dayCount');
+    s.textContent = n.name + ' · ' + n.date.toLocaleDateString(localeTag());
+}
+
+/* ============================================================
+   الجزء 19: المساعد الذكي
+   ============================================================ */
+function renderSmartAssistant() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0');
+    var mm = String(now.getMinutes()).padStart(2, '0');
+    var ss = String(now.getSeconds()).padStart(2, '0');
+    var hr = now.getHours();
+    
+
+===== app saveState extras =====
+--- line 2673 ---
+        subjects: appState.subjects,
+        timetable: appState.timetable,
+        homework: appState.homework,
+        preparation: appState.preparation,
+        prepChecked: appState.prepChecked,
+                      extras: { 
+            series: appState.series || [], 
+            notes: appState.notes || [],
+            tutorial: appState.tutorial || null,
+            notifications: appState.notifications || null,
+            exams: appState.exams || [],
+            theme: appState.theme || 'orange',
+            tutoringAttendance: appState.tutoringAttendance || {},
+            holidays: appState.holidays || [],
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+        },
+        lang: appState.lang,
+        darkMode: appState.darkMode
+    };
+    /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
+    var snapUser = offlineBuildSnapUser(body);
+    offlineSaveSnapshot(snapUser, true, body);
+    offlinePendingSync = true;
+    if (navigator.onLine === false) {
+        offlineUpdateIndicator();
+        offlineRequestBackgroundSync();
+        if (typeof showToast === 'function') showToast('📴 بدون اتصال — تم الحفظ على جهازك');
+        return Promise.resolve(false);
+    }
+    return fetch('/api/me', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+    }).then(function(r){ return r.json(); }).then(function(d){
+        var ok = !!(d && d.ok);
+        if (ok) { console.log('✓ تم الحفظ'); offlinePendingSync = false; offlineSaveSnapshot(snapUser, false); }
+        offlineUpdateIndicator();
+        return ok;
+    }).catch(function(err){ console.error('Save error:', err); offlineUpdateIndicator(); offlineRequestBackgroundSync(); return false; });
+--- line 12548 ---
+        subjects: body.subjects,
+        timetable: body.timetable,
+        homework: body.homework,
+        preparation: body.preparation,
+        prepChecked: body.prepChecked,
+        extras: body.extras,
+        lang: body.lang,
+        darkMode: body.darkMode
+    };
+    return u;
+}
+
+function offlineUpdateIndicator() {
+    var el = document.getElementById('offlineIndicator');
+    if (!el) return;
+    var online = navigator.onLine !== false;
+    if (!online) {
+        el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800';
+        el.innerHTML = '<i class="fa-solid fa-plug-circle-xmark"></i><span>بدون اتصال</span>';
+        el.title = 'التعديلات تُحفظ على جهازك وتُرسل عند عودة الاتصال';
+    } else if (offlinePendingSync || offlineQueueRead().length > 0) {
+        el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800';
+        el.innerHTML = '<i class="fa-solid fa-clock-rotate-left"></i><span>في انتظار المزامنة</span>';
+        el.title = 'هناك تعديلات لم تُحفظ على السيرفر بعد';
+    } else {
+        el.className = 'hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800';
+        el.innerHTML = '<i class="fa-solid fa-cloud"></i><span>متزامن</span>';
+        el.title = 'البيانات محفوظة على السيرفر وعلى الجهاز';
+    }
+}
+
+window.addEventListener('offline', function() {
+    offlineUpdateIndicator();
+    if (typeof showToast === 'function') showToast('📴 انقطع الاتصال — سنحفظ تعديلاتك على الجهاز');
+});
+
+window.addEventListener('online', function() {
+    offlineUpdateIndicator();
+    if (CURRENT_USER && (offlinePendingSync || offlineQueueRead().length > 0)) {
+        if (typeof showToast === 'function') showToast('🔄 عاد الاتصال — جاري المزامنة...');
+
+===== app applyUserData =====
+--- line 324 ---
+}
+
+function applyUserData(u) {
+    if (!u) return;
+        appState.lang = u.lang || 'ar';
+        appState.darkMode = !!u.darkMode;
+        appState.subjects = u.subjects || [];
+        appState.timetable = u.timetable || {};
+        appState.homework = u.homework || [];
+        appState.preparation = u.preparation || {};
+        appState.prepChecked = u.prepChecked || { date: null, checked: {} };
+        appState.series = (u.extras && u.extras.series) || [];
+        appState.notes = (u.extras && u.extras.notes) || [];
+        appState.tutorial = (u.extras && u.extras.tutorial) || null;
+        appState.notifications = (u.extras && u.extras.notifications) || null;
+        appState.exams = (u.extras && u.extras.exams) || [];
+        appState.theme = (u.extras && u.extras.theme) || 'navy';
+        appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
+        appState.holidays = (u.extras && u.extras.holidays) || [];
+        /* Migration تلقائي للأوراق */
+        try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
+        CURRENT_USER = u;
+        purgeOldHomework();
+        applyDirection();
+        applyTheme();
+        applyThemeColor();
+        applyLanguage();
+        renderApp();
+}
+
+/* ============================================================
+   الجزء 8: عرض التطبيق
+   ============================================================ */
+function renderApp() {
+    document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+    document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+    document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
+    document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
+    document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
+    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+
+===== app showToast =====
+--- line 4025 ---
+/* إشعار صغير */
+function showToast(msg) {
+    var toast = document.createElement('div');
+    toast.className = 'fixed top-20 left-1/2 -translate-x-1/2 z-[200] bg-slate-900 dark:bg-slate-700 text-white px-4 py-2.5 rounded-xl shadow-2xl font-bold text-sm';
+    toast.style.animation = 'fadeIn 0.3s ease-out';
+    toast.textContent = msg;
+    document.body.appendChild(toast);
+    setTimeout(function() {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s';
+        setTimeout(function() { toast.remove(); }, 300);
+    }, 2500);
+}
+
+/* ============================================================
+   ربط المهام بنظام النقاط
+
+===== app openSettingsModal =====
+--- line 2457 ---
+}
+function openSettingsModal() {
+    if (!CURRENT_USER) return;
+    document.getElementById('settingUsername').value = CURRENT_USER.name || '';
+    document.getElementById('settingGrade').value = CURRENT_USER.grade || '';
+    document.getElementById('settingTerm').value = CURRENT_USER.term || '';
+    document.getElementById('settingExamType').value = CURRENT_USER.examType || 'مراقبة';
+    document.getElementById('settingSchoolYear').value = CURRENT_USER.schoolYear || '';
+    document.getElementById('settingWeekAStart').value = appState.weekAStart || '';
+    renderHolidayRows(appState.holidays || []);
+    document.getElementById('settingsAvatarPreview').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+    document.getElementById('settingsModal').classList.remove('hidden');
+}
+function closeSettingsModal() {
+    document.getElementById('settingsModal').classList.add('hidden');
+}
+function handleAvatarUpload(e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function(ev){ document.getElementById('settingsAvatarPreview').src = ev.target.result; };
+    r.readAsDataURL(f);
+}
+function saveProfileSettings(e) {
+    e.preventDefault();
+    var newName = document.getElementById('settingUsername').value.trim();
+
+===== app p14 wrappers =====
+--- line 2682 ---
+            tutoringAttendance: appState.tutoringAttendance || {},
+            holidays: appState.holidays || [],
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+        },
+        lang: appState.lang,
+        darkMode: appState.darkMode
+    };
+    /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
+    var snapUser = offlineBuildSnapUser(body);
+    offlineSaveSnapshot(snapUser, true, body);
+    offlinePendingSync = true;
+    if (navigator.onLine === false) {
+        offlineUpdateIndicator();
+        offlineRequestBackgroundSync();
+
+===== app renderApp =====
+--- line 355 ---
+   ============================================================ */
+function renderApp() {
+    document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+    document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+    document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
+    document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
+    document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
+    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+
+    updateProgress();
+    renderCountdown();
+    renderSubjects();
+    renderSmartAssistant();
+    switchTab(currentTab);
+    updateHwBadge();
+    renderWeekToggle();
+}
+
+function updateProgress() {
+    var total = 0, done = 0;
+    appState.subjects.forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+                sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+            });
+        } else if (s.items) {
+            s.items.forEach(function(it) { total++; if (it.checked) done++; });
+        }
+    });
+
+===== app switchTab wrappers tail =====
+        }
+    });
+    if (rows.length === 1) { showToast('لا توجد بيانات للتصدير'); return; }
+    var content = '\uFEFF' + rows.map(function(r) { return r.map(p12CsvCell).join(','); }).join('\r\n');
+    var blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'study_items_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+    showToast('✓ تم تصدير ' + (rows.length - 1) + ' سطر');
+}
+
+/* ---------- البحث السريع Ctrl+K ---------- */
+var p12PaletteItems = [];
+var p12PaletteIndex = 0;
+function p12OpenPalette() {
+    var ov = document.getElementById('p12Palette');
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    var inp = document.getElementById('p12PaletteInput');
+    if (inp) { inp.value = ''; inp.focus(); }
+    p12PaletteIndex = 0;
+    p12RenderPalette();
+}
+function p12ClosePalette() {
+    var ov = document.getElementById('p12Palette');
+    if (ov) ov.classList.add('hidden');
+}
+function p12GotoSubject(sid, q) {
+    switchTab('checklist');
+    var si = document.getElementById('searchInput');
+    if (si) si.value = q || '';
+    if (typeof renderSubjects === 'function') renderSubjects();
+    p12ClosePalette();
+    setTimeout(function() {
+        var cards = document.querySelectorAll('#subjectsContainer .wael-subject-card');
+        for (var i = 0; i < cards.length; i++) {
+            var btns = cards[i].querySelectorAll('[onclick*="' + sid + '"]');
+            if (btns.length) {
+                cards[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                break;
+            }
+        }
+    }, 80);
+}
+function p12BuildPaletteResults(q) {
+    var out = [];
+    var query = (q || '').trim().toLowerCase();
+    function match(txt) {
+        return !query || String(txt || '').toLowerCase().indexOf(query) !== -1;
+    }
+    (appState.subjects || []).forEach(function(subj) {
+        var nm = displayName(subj);
+        var tags = (subj.tags || []).join(' ');
+        if (match(nm) || (query && match(tags))) {
+            out.push({ icon: 'fa-book', label: nm, sub: 'مادة' + ((subj.tags || []).length ? ' · #' + (subj.tags || []).join(' #') : ''), action: function() { p12GotoSubject(subj.id, ''); } });
+        }
+        var lists = [];
+        if (subj.sections) {
+            subj.sections.forEach(function(sec) {
+                (sec.items || []).forEach(function(it, i) { lists.push({ it: it, sk: sec.key, i: i }); });
+            });
+        } else if (subj.items) {
+            subj.items.forEach(function(it, i) { lists.push({ it: it, sk: '', i: i }); });
+        }
+        if (!query) return;
+        lists.forEach(function(row) {
+            if (match(row.it.code) || match(row.it.note) || match(row.it.teacher)) {
+                out.push({ icon: 'fa-file-lines', label: (row.it.code || 'ورقة') + (row.it.note ? ' — ' + row.it.note : ''), sub: nm, action: function() { p12GotoSubject(subj.id, row.it.code || ''); } });
+            }
+        });
+    });
+    (appState.notes || []).forEach(function(n) {
+        if (match(n.title) || match(n.content)) {
+            out.push({ icon: 'fa-note-sticky', label: n.title || 'بدون عنوان', sub: 'ملاحظة: ' + subjectNameById(n.subjectId), action: function() {
+                switchTab('notes');
+                var s = document.getElementById('notesSearch');
+                if (s) s.value = n.title || '';
+                if (typeof renderNotes === 'function') renderNotes();
+                p12ClosePalette();
+            } });
+        }
+    });
+    if (query) {
+        (appState.homework || []).forEach(function(hw) {
+            var title = hw.title || hw.name || hw.subject || hw.subjectName || 'فرض';
+            if (match(title) || match(hw.note)) {
+                out.push({ icon: 'fa-clipboard-list', label: title, sub: 'فرض', action: function() { switchTab('homework'); p12ClosePalette(); } });
+            }
+        });
+    }
+    return out.slice(0, 25);
+}
+function p12RenderPalette() {
+    var inp = document.getElementById('p12PaletteInput');
+    var list = document.getElementById('p12PaletteList');
+    if (!list) return;
+    p12PaletteItems = p12BuildPaletteResults(inp ? inp.value : '');
+    if (p12PaletteIndex >= p12PaletteItems.length) p12PaletteIndex = 0;
+    if (!p12PaletteItems.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500 p-3 text-center">لا نتائج</p>';
+        return;
+    }
+    list.innerHTML = p12PaletteItems.map(function(r, i) {
+        return '<button type="button" onclick="p12RunPalette(' + i + ')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-start ' +
+            (i === p12PaletteIndex ? 'bg-brand-50 dark:bg-brand-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50') + '">' +
+            '<i class="fa-solid ' + r.icon + ' text-brand-500 text-xs w-4"></i>' +
+            '<span class="min-w-0 flex-1"><span class="block text-xs font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.label) + '</span>' +
+            '<span class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">' + escapeHtml(r.sub || '') + '</span></span></button>';
+    }).join('');
+}
+function p12RunPalette(i) {
+    var r = p12PaletteItems[i];
+    if (r && typeof r.action === 'function') r.action();
+}
+function p12PaletteKey(e) {
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        p12PaletteIndex = Math.min(p12PaletteIndex + 1, Math.max(p12PaletteItems.length - 1, 0));
+        p12RenderPalette();
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        p12PaletteIndex = Math.max(p12PaletteIndex - 1, 0);
+        p12RenderPalette();
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        p12RunPalette(p12PaletteIndex);
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        p12ClosePalette();
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        var ov = document.getElementById('p12Palette');
+        if (ov && !ov.classList.contains('hidden')) p12ClosePalette();
+        else p12OpenPalette();
+    }
+});
+
+var _origRenderSubjectsP12 = renderSubjects;
+renderSubjects = function() {
+    _origRenderSubjectsP12();
+    p12UpdateBulkBar();
+};
+
+===== app homework object =====
+--- line 2095 ---
+    if (!h) return;
+    h.completed = !h.completed;
+    h.completedAt = h.completed ? Date.now() : null;
+    renderHomework();
+    renderSmartAssistant();
+    saveState();
+}
+function deleteHw(id) {
+--- line 6870 ---
+    (appState.homework || []).forEach(function(h) {
+        if (h.completed) {
+            if (!h.completedAt) {
+                h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
+                changed = true;
+            } else if (now - h.completedAt >= LIMIT) {
+                changed = true;
+                return;                   /* لا تحتفظ به */
+--- line 6871 ---
+        if (h.completed) {
+            if (!h.completedAt) {
+                h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
+                changed = true;
+            } else if (now - h.completedAt >= LIMIT) {
+                changed = true;
+                return;                   /* لا تحتفظ به */
+            }
+--- line 6873 ---
+                h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
+                changed = true;
+            } else if (now - h.completedAt >= LIMIT) {
+                changed = true;
+                return;                   /* لا تحتفظ به */
+            }
+        }
+        kept.push(h);
