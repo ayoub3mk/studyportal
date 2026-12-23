@@ -1,0 +1,8 @@
+name: grepscript
+on: workflow_dispatch
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -n "p1[0-9].js\|service-worker\|CACHE_NAME" public/index.html | head -40
