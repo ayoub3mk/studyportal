@@ -1,8 +1,0 @@
-name: printp16
-on: workflow_dispatch
-jobs:
-  g:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: sed -n '1,240p' public/js/p16.js

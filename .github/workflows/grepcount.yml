@@ -1,8 +1,0 @@
-name: grepcount
-on: workflow_dispatch
-jobs:
-  g:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: grep -n "46/56\|82%\|11/20\|advanced 11" dev-plan.html public/devplan.html | head

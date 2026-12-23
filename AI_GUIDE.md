@@ -361,3 +361,8 @@
 - **رابعاً/14 البصري:** `public/js/p14.js` (يُحمَّل بعد `p13b.js`): خلفيات ديناميكية (أورورا/غروب/محيط/غابة/نجوم + نسخ داكنة) عبر أصناف `body.p14-bg-*`، أصوات واجهة (نقر خفيف + نغمة نجاح + احترام إيقاف `playBadgeSound`)، موسيقى Lo-Fi مولّدة داخلياً بـ Web Audio (كوردات + ضجيج + نبض) مع زر عائم `#p14LofiBtn`، وضع ليلي تلقائي (19:00–07:00) كل دقيقة؛ الإعدادات في `appState.p14` وتُحفظ في `extras.p14` (سطر واحد في `saveState`) وبطاقة «البصري» في مودال الإعدادات. `CACHE_NAME = study-portal-v66`، `p14.js?v=1`.
 
 - **رابعًا/16 الأمان المتقدم:** `public/js/p16.js` (يُحمَّل بعد `app.js`): 2FA TOTP (إعداد/تحقق/تعطيل) عبر endpoints `/api/account/2fa/*` و`/api/account/login/2fa`، PIN محلي (Web Crypto SHA-256) وAES-GCM (مفتاح من PIN) لتخزين حساس، واجهة في بطاقة «الأمان». `db.js`: جدول `account_security` + `getAccountSecurity`/`setAccountTotp`/`disableAccountTotp`. `CACHE_NAME = study-portal-v70`.
+
+
+## المرحلة 17: المحتوى الذكي — منجز
+- مصادر + YouTube + قاموس + Mind Map + QR (public/js/p17.js).
+- CACHE_NAME: study-portal-v71.

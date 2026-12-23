@@ -1,9 +1,0 @@
-name: grep17
-on: workflow_dispatch
-jobs:
-  g:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: grep -n "17" AI_GUIDE.md | head -50
-      - run: grep -n "المحتوى الذكي" AI_GUIDE.md
