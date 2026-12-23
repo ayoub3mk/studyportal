@@ -27,10 +27,11 @@ jobs:
           rep('public/service-worker.js', "var CACHE_NAME = 'study-portal-v66';", "var CACHE_NAME = 'study-portal-v67';")
           rep('public/service-worker.js', "'/js/p14.js'", "'/js/p14.js',\n    '/js/p15.js'")
           for p in ['dev-plan.html', 'public/devplan.html']:
-            rep(p, '44 من 56 بندًا منجز', '45 من 56 بندًا منجز')
-            rep(p, 'width:79%', 'width:80%')
-            rep(p, '9 / 20', '10 / 20')
-            lines = open(p, encoding='utf-8').read().splitlines(keepends=True)
+            s = open(p, encoding='utf-8').read()
+            s = s.replace('44 من 56', '45 من 56', 1)
+            s = s.replace('width:79%', 'width:80%', 1)
+            s = s.replace('9 / 20', '10 / 20', 1)
+            lines = s.splitlines(keepends=True)
             for i, l in enumerate(lines):
               if '<span class="num">15.</span>' in l:
                 l = l.replace('class="item pending"', 'class="item done"', 1)
@@ -40,7 +41,7 @@ jobs:
           s = open('AI_GUIDE.md', encoding='utf-8').read()
           s = s.replace('12 تبويباً', '13 تبويباً', 1)
           s = s.replace('الآلة الحاسبة.', 'الآلة الحاسبة، التقارير.', 1)
-          s = s.replace('CACHE_NAME = study-portal-v7', 'CACHE_NAME = study-portal-v67', 1)
+          s = s.replace('study-portal-v7', 'study-portal-v67')
           open('AI_GUIDE.md', 'w', encoding='utf-8').write(s)
           print('patched')
           PY
