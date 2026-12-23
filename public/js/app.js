@@ -2678,7 +2678,8 @@ function saveState() {
             exams: appState.exams || [],
             theme: appState.theme || 'orange',
             tutoringAttendance: appState.tutoringAttendance || {},
-            holidays: appState.holidays || []
+            holidays: appState.holidays || [],
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
         },
         lang: appState.lang,
         darkMode: appState.darkMode

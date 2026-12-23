@@ -1,0 +1,8 @@
+public/js/p14.js syntax rc=0 
+public/js/app.js syntax rc=0 
+index has p14: True
+sw v66: True / p14 cached: True
+app p14 save: True
+plan 44/56: True 9/20: True
+plan item14 done: True
+plan footer: True
