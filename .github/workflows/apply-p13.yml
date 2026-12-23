@@ -63,9 +63,7 @@ jobs:
 
           p = 'AI_GUIDE.md'
           g = open(p, encoding='utf-8').read()
-          rec = """
-- **رابعاً/13 التنظيم:** `public/js/p13.js` + `public/js/p13b.js` (يُحمَّلان بعد `app.js` في `index.html`): مجلدات داخل كل مادة (`subj.folders: [{id, name, parent}]` + `item.folderId`) مع شريط مجلدات وتصفية وإنشاء/تعديل/حذف ونقل الأوراق؛ قوالب ملاحظات جاهزة في مودال الملاحظة؛ روابط داخلية `[[note_id]]` قابلة للنقر؛ زر «PDF» في تبويب الملاحظات يصدّر الملاحظات والجدول الأسبوعي عبر html2canvas/jspdf. تعديل `app.js` سطران فقط (data-p13-subject وdata-p13-note). `CACHE_NAME = study-portal-v64`.
-"""
+          rec = '\n- **رابعاً/13 التنظيم:** `public/js/p13.js` + `public/js/p13b.js` (يُحمَّلان بعد `app.js` في `index.html`): مجلدات داخل كل مادة (`subj.folders: [{id, name, parent}]` + `item.folderId`) مع شريط مجلدات وتصفية وإنشاء/تعديل/حذف ونقل الأوراق؛ قوالب ملاحظات جاهزة في مودال الملاحظة؛ روابط داخلية `[[note_id]]` قابلة للنقر؛ زر «PDF» في تبويب الملاحظات يصدّر الملاحظات والجدول الأسبوعي عبر html2canvas/jspdf. تعديل `app.js` سطران فقط (data-p13-subject وdata-p13-note). `CACHE_NAME = study-portal-v64`.\n'
           g = g.rstrip() + rec + '\n'
           open(p, 'w', encoding='utf-8').write(g)
           print('PATCH OK')
