@@ -1,0 +1,8 @@
+name: grep6
+on: workflow_dispatch
+jobs:
+  grep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tail -40 AI_GUIDE.md
