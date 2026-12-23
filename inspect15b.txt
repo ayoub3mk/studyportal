@@ -1,6 +1,6 @@
 
 ===== switchTab =====
---- line 2137 ---
+--- line 2138 ---
    الجزء 17: التبويبات
    ============================================================ */
 function switchTab(tab) {
@@ -15,7 +15,7 @@ function switchTab(tab) {
     }
     
     currentTab = tab;
-    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
+    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator','reports'].forEach(function(x) {
      var el = document.getElementById('tab-'+x);
         if (el) el.classList.toggle('hidden', x !== tab);
     });
@@ -80,7 +80,7 @@ function renderSmartAssistant() {
     /* الأفاتار يتغير حسب الوقت */
 
 ===== saveState =====
---- line 2653 ---
+--- line 2654 ---
    ============================================================ */
 function saveState() {
     if (!CURRENT_USER) return Promise.resolve(false);
@@ -111,7 +111,8 @@ function saveState() {
             theme: appState.theme || 'orange',
             tutoringAttendance: appState.tutoringAttendance || {},
             holidays: appState.holidays || [],
-            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,
+            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -161,7 +162,6 @@ function manualSave() {
 /* ============================================================
    الجزء 24: التصدير والاستيراد
    ============================================================ */
-/* ============================================================
 
 ===== applyUserData =====
 --- line 324 ---
@@ -183,6 +183,7 @@ function applyUserData(u) {
         appState.theme = (u.extras && u.extras.theme) || 'navy';
         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
         appState.holidays = (u.extras && u.extras.holidays) || [];
+        appState.p15 = (u.extras && u.extras.p15) || null;
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
@@ -220,10 +221,9 @@ function updateProgress() {
     var total = 0, done = 0;
     appState.subjects.forEach(function(s) {
         if (s.sections) {
-            s.sections.forEach(function(sec) {
 
 ===== renderApp =====
---- line 355 ---
+--- line 356 ---
    ============================================================ */
 function renderApp() {
     document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
@@ -272,7 +272,7 @@ function updateProgress() {
 /* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
 
 ===== showToast =====
---- line 4025 ---
+--- line 4027 ---
 /* إشعار صغير */
 function showToast(msg) {
     var toast = document.createElement('div');
@@ -294,7 +294,7 @@ function showToast(msg) {
 /* عند إتمام ورقة في قائمة المراجعة */
 
 ===== openSettingsModal =====
---- line 2457 ---
+--- line 2458 ---
 }
 function openSettingsModal() {
     if (!CURRENT_USER) return;
@@ -320,42 +320,42 @@ function handleAvatarUpload(e) {
 ===== globals EXAM_SCHEDULE/HOMEWORK =====
 330:         appState.homework = u.homework || [];
 337:         appState.exams = (u.extras && u.extras.exams) || [];
-1697:     appState.homework = appState.homework.filter(function(h){return h.subjectId !== id;});
-1951:     var hw = appState.homework || [];
-2029:     var pending = (appState.homework || []).filter(function(h){return !h.completed;}).length;
-2050:     var h = (appState.homework || []).find(function(x){return x.id === id;});
-2081:         var h = appState.homework.find(function(x){return x.id === editingHomeworkId;});
-2084:         appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false, file: pendingHomeworkFile || null});
-2092:     var h = appState.homework.find(function(x){return x.id === id;});
-2102:     appState.homework = appState.homework.filter(function(x){return x.id !== id;});
-2119:     document.getElementById('statsActiveHw').textContent = (appState.homework||[]).filter(function(h){return !h.completed;}).length;
-2316:     var pendingHw = (appState.homework || []).filter(function(h){ return !h.completed; });
-2670:         homework: appState.homework,
-2746:     { id: 'homework',      label: 'الواجبات',              icon: 'fa-book-bookmark',default: true,  source: function() { return appState.homework || []; } },
-2900:         appState.homework = parsed.homework;
-4079:     var h = appState.homework.find(function(x){return x.id === id;});
-6409:         var homeworks = (appState.homework || []).filter(function(h) {
-6602:             homework: appState.homework,
-6868:     (appState.homework || []).forEach(function(h) {
-6881:         appState.homework = kept;
-8451:             return appState.homework && appState.homework.length > 0;
-11160:             case 'homework': return (appState.homework || []).filter(function(h) { return h.completed; }).length;
-11474: var EXAM_SCHEDULE = [];
-11496:         EXAM_SCHEDULE = data.schedule || [];
-11509:         EXAM_SCHEDULE = cached;
-11934:         var hws = (appState.homework || []).filter(function(h) { return extractInRange(h.due, from, to); });
-12455:     var h = (appState.homework || []).find(function(x) { return x.id === id; });
-12813:         EXAM_SCHEDULE = EXAM_SCHEDULE.filter(function(f) { return String(f.id) !== did; });
-14022:         (appState.homework || []).forEach(function(hw) {
+1698:     appState.homework = appState.homework.filter(function(h){return h.subjectId !== id;});
+1952:     var hw = appState.homework || [];
+2030:     var pending = (appState.homework || []).filter(function(h){return !h.completed;}).length;
+2051:     var h = (appState.homework || []).find(function(x){return x.id === id;});
+2082:         var h = appState.homework.find(function(x){return x.id === editingHomeworkId;});
+2085:         appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false, file: pendingHomeworkFile || null});
+2093:     var h = appState.homework.find(function(x){return x.id === id;});
+2103:     appState.homework = appState.homework.filter(function(x){return x.id !== id;});
+2120:     document.getElementById('statsActiveHw').textContent = (appState.homework||[]).filter(function(h){return !h.completed;}).length;
+2317:     var pendingHw = (appState.homework || []).filter(function(h){ return !h.completed; });
+2671:         homework: appState.homework,
+2748:     { id: 'homework',      label: 'الواجبات',              icon: 'fa-book-bookmark',default: true,  source: function() { return appState.homework || []; } },
+2902:         appState.homework = parsed.homework;
+4081:     var h = appState.homework.find(function(x){return x.id === id;});
+6411:         var homeworks = (appState.homework || []).filter(function(h) {
+6604:             homework: appState.homework,
+6870:     (appState.homework || []).forEach(function(h) {
+6883:         appState.homework = kept;
+8453:             return appState.homework && appState.homework.length > 0;
+11162:             case 'homework': return (appState.homework || []).filter(function(h) { return h.completed; }).length;
+11476: var EXAM_SCHEDULE = [];
+11498:         EXAM_SCHEDULE = data.schedule || [];
+11511:         EXAM_SCHEDULE = cached;
+11936:         var hws = (appState.homework || []).filter(function(h) { return extractInRange(h.due, from, to); });
+12457:     var h = (appState.homework || []).find(function(x) { return x.id === id; });
+12815:         EXAM_SCHEDULE = EXAM_SCHEDULE.filter(function(f) { return String(f.id) !== did; });
+14024:         (appState.homework || []).forEach(function(hw) {
 
 ===== homework fields =====
-2095:     h.completedAt = h.completed ? Date.now() : null;
-5460:                     (hw.due ? '<span class="text-[10px] text-slate-400">' + hw.due + '</span>' : '');
-6510:                 if (hw.due) {
-6512:                     html += '<i class="fa-regular fa-clock me-0.5"></i> ' + formatDue(hw.due);
-6870:             if (!h.completedAt) {
-6871:                 h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
-6873:             } else if (now - h.completedAt >= LIMIT) {
+2096:     h.completedAt = h.completed ? Date.now() : null;
+5462:                     (hw.due ? '<span class="text-[10px] text-slate-400">' + hw.due + '</span>' : '');
+6512:                 if (hw.due) {
+6514:                     html += '<i class="fa-regular fa-clock me-0.5"></i> ' + formatDue(hw.due);
+6872:             if (!h.completedAt) {
+6873:                 h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
+6875:             } else if (now - h.completedAt >= LIMIT) {
 
 ===== app tail 100 =====
     var out = [];
@@ -460,7 +460,7 @@ renderSubjects = function() {
 };
 
 ===== app p14 lines =====
-2682:             p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+2683:             p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,
 
 ===== p13 tail 60 =====
 function p13AssignItemFolder(sid, sk, idx, fid) {
@@ -607,7 +607,7 @@ if (typeof switchTab === 'function') {
 p13bStyle();
 
 ===== index tab-extract section =====
---- line 1211 ---
+--- line 1219 ---
 <!-- ===== تبويب الاستخراج حسب المدة ===== -->
 <section id="tab-extract" class="hidden">
     <div class="bg-gradient-to-r from-violet-500 to-purple-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
@@ -626,7 +626,7 @@ p13bStyle();
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
 
 ===== index tab-calculator section =====
---- line 1415 ---
+--- line 1423 ---
      ============================================================ -->
 <section id="tab-calculator" class="hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-6 mb-4 text-center">
@@ -638,21 +638,22 @@ p13bStyle();
             class="w-full rounded-xl border border-slate-200 dark:border-slate-700"
 
 ===== index sections ids =====
-730: <section id="tab-checklist">
-761: <section id="tab-timetable" class="hidden">
-791: <section id="tab-homework" class="hidden">
-821: <section id="tab-stats" class="hidden">
-903: <section id="tab-tutoring" class="hidden">
-923: <section id="tab-progress" class="hidden">
-1092: <section id="tab-results" class="hidden">
-1180: <section id="tab-fards" class="hidden">
-1211: <section id="tab-extract" class="hidden">
-1255: <section id="tab-preparation" class="hidden">
-1306: <section id="tab-series" class="hidden">
-1324: <section id="tab-exams" class="hidden">
-1392: <section id="tab-notes" class="hidden">
-1415: <section id="tab-calculator" class="hidden">
-1434: <section id="tab-social" class="hidden">
+733: <section id="tab-checklist">
+764: <section id="tab-timetable" class="hidden">
+794: <section id="tab-homework" class="hidden">
+824: <section id="tab-stats" class="hidden">
+906: <section id="tab-reports" class="hidden">
+911: <section id="tab-tutoring" class="hidden">
+931: <section id="tab-progress" class="hidden">
+1100: <section id="tab-results" class="hidden">
+1188: <section id="tab-fards" class="hidden">
+1219: <section id="tab-extract" class="hidden">
+1263: <section id="tab-preparation" class="hidden">
+1314: <section id="tab-series" class="hidden">
+1332: <section id="tab-exams" class="hidden">
+1400: <section id="tab-notes" class="hidden">
+1423: <section id="tab-calculator" class="hidden">
+1442: <section id="tab-social" class="hidden">
 
 ===== index scripts tail =====
                 <p class="font-black text-slate-900 dark:text-white">🎉 ما شاء الله!</p>
@@ -692,13 +693,13 @@ p13bStyle();
 </html>
 
 ===== index settings form tail =====
---- line 1559 ---
+--- line 1567 ---
 <div id="settingsModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
 
 ===== index settings form buttons =====
---- line 1565 ---
+--- line 1573 ---
         <form onsubmit="saveProfileSettings(event)" class="space-y-3">
             <div class="flex flex-col items-center mb-2">
                 <img id="settingsAvatarPreview" class="w-16 h-16 rounded-2xl object-cover border-2 border-brand-500 bg-slate-100 dark:bg-slate-700" src="" alt="">
