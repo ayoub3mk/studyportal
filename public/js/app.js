@@ -521,6 +521,7 @@ function renderSubjects() {
         }
 
         var card = document.createElement('div');
+        card.setAttribute('data-p13-subject', subj.id);
         card.className = 'wael-subject-card bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
         if (subj.color) card.style.borderTop = '4px solid ' + subj.color;
         var ch = '';
@@ -7226,7 +7227,7 @@ function renderNotes() {
     var html = '';
     items.forEach(function(n) {
         var cls = NOTE_COLORS[n.color] || NOTE_COLORS.amber;
-        html += '<div class="rounded-2xl border p-3 shadow-sm ' + cls + '">';
+        html += '<div class="rounded-2xl border p-3 shadow-sm ' + cls + '" data-p13-note="' + escapeHtml(n.id) + '">';
         html += '<div class="flex items-start justify-between gap-2 mb-1">';
         html += '<p class="text-sm font-black text-slate-900 dark:text-white">' + (n.pinned ? '📌 ' : '') + escapeHtml(n.title || 'بدون عنوان') + '</p>';
         html += '<div class="flex items-center gap-1 flex-shrink-0">' +

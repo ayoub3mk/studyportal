@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v63';
+var CACHE_NAME = 'study-portal-v64';
 var OFFLINE_DB_NAME = 'study-portal-offline';
 var OFFLINE_DB_VERSION = 2;
 var OFFLINE_SNAPSHOT_STORE = 'snapshots';
@@ -15,7 +15,9 @@ var urlsToCache = [
     '/js/defaults.js',
     '/js/state.js',
     '/js/utils.js',
-    '/js/app.js'
+    '/js/app.js',
+    '/js/p13.js',
+    '/js/p13b.js'
 ];
 
 self.addEventListener('install', function(event) {
