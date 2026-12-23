@@ -1,0 +1,8 @@
+name: grep4
+on: workflow_dispatch
+jobs:
+  grep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -n "45 من 56\|80%\|10/20\|10 / 20\|متقدمة" dev-plan.html | head -40
