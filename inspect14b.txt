@@ -1,0 +1,460 @@
+=== settings functions 2440-2540 ===
+        '</div>' +
+        '<input type="text" class="h-name w-full px-2 py-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-[11px]" placeholder="اسم العطلة (اختياري)">';
+    row.querySelector('.h-start').value = start || '';
+    row.querySelector('.h-end').value = end || '';
+    row.querySelector('.h-name').value = name || '';
+    box.appendChild(row);
+}
+function collectHolidayRows() {
+    var out = [];
+    document.querySelectorAll('#holidayList .holiday-row').forEach(function(row) {
+        var s = row.querySelector('.h-start').value;
+        var e = row.querySelector('.h-end').value || s;
+        if (!s) return;
+        out.push({ start: s, end: e, name: row.querySelector('.h-name').value.trim() });
+    });
+    return out;
+}
+function openSettingsModal() {
+    if (!CURRENT_USER) return;
+    document.getElementById('settingUsername').value = CURRENT_USER.name || '';
+    document.getElementById('settingGrade').value = CURRENT_USER.grade || '';
+    document.getElementById('settingTerm').value = CURRENT_USER.term || '';
+    document.getElementById('settingExamType').value = CURRENT_USER.examType || 'مراقبة';
+    document.getElementById('settingSchoolYear').value = CURRENT_USER.schoolYear || '';
+    document.getElementById('settingWeekAStart').value = appState.weekAStart || '';
+    renderHolidayRows(appState.holidays || []);
+    document.getElementById('settingsAvatarPreview').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+    document.getElementById('settingsModal').classList.remove('hidden');
+}
+function closeSettingsModal() {
+    document.getElementById('settingsModal').classList.add('hidden');
+}
+function handleAvatarUpload(e) {
+    var f = e.target.files[0];
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function(ev){ document.getElementById('settingsAvatarPreview').src = ev.target.result; };
+    r.readAsDataURL(f);
+}
+function saveProfileSettings(e) {
+    e.preventDefault();
+    var newName = document.getElementById('settingUsername').value.trim();
+    var oldName = CURRENT_USER.name;
+    
+    /* حدّث محليا */
+    CURRENT_USER.grade = document.getElementById('settingGrade').value.trim();
+    CURRENT_USER.term = document.getElementById('settingTerm').value.trim();
+    CURRENT_USER.examType = document.getElementById('settingExamType').value;
+    CURRENT_USER.schoolYear = document.getElementById('settingSchoolYear').value.trim();
+    CURRENT_USER.avatar = document.getElementById('settingsAvatarPreview').src;
+    appState.weekAStart = document.getElementById('settingWeekAStart').value;
+    appState.holidays = collectHolidayRows();
+    
+    /* إذا تغير الاسم، أرسله للسيرفر */
+    var namePromise = Promise.resolve();
+    if (newName && newName !== oldName) {
+        namePromise = fetch('/api/me/name', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ name: newName })
+        }).then(function(r) { return r.json().then(function(j){ return {ok: r.ok, data: j}; }); })
+        .then(function(res) {
+            if (!res.ok) throw new Error(res.data.message || 'فشل تغيير الاسم');
+            CURRENT_USER.name = newName;
+        });
+    }
+    
+    namePromise.then(function() {
+        /* حدّث البيانات */
+        saveState();
+        closeSettingsModal();
+        renderApp();
+    }).catch(function(err) {
+        alert(err.message);
+    });
+}
+
+/* نافذة تغيير كلمة السر */
+function openChangePasswordModal() {
+    document.getElementById('cpOldPassword').value = '';
+    document.getElementById('cpNewPassword').value = '';
+    document.getElementById('cpNewPassword2').value = '';
+    document.getElementById('cpError').classList.add('hidden');
+    document.getElementById('changePasswordModal').classList.remove('hidden');
+}
+function closeChangePasswordModal() {
+    document.getElementById('changePasswordModal').classList.add('hidden');
+}
+function submitChangePassword(e) {
+    e.preventDefault();
+    var oldPwd = document.getElementById('cpOldPassword').value;
+    var newPwd = document.getElementById('cpNewPassword').value;
+    var newPwd2 = document.getElementById('cpNewPassword2').value;
+    var err = document.getElementById('cpError');
+    var btn = document.getElementById('cpSubmitBtn');
+    
+    err.classList.add('hidden');
+    if (newPwd !== newPwd2) {
+        err.textContent = 'كلمتا السر الجديدتان مختلفتان';
+        err.classList.remove('hidden');
+=== toggleDark 2600-2640 ===
+    saveState();
+}
+function applyLanguage() {
+    document.title = t('pageTitle');
+    var elts = document.querySelectorAll('[data-i18n]');
+    for (var i = 0; i < elts.length; i++) {
+        var k = elts[i].getAttribute('data-i18n');
+        var v = t(k);
+        if (v) elts[i].textContent = v;
+    }
+}
+function toggleDarkMode() {
+    appState.darkMode = !appState.darkMode;
+    applyTheme();
+    saveState();
+}
+function applyTheme() {
+    var icon = document.getElementById('themeIcon');
+    if (appState.darkMode) {
+        document.documentElement.classList.add('dark');
+        if (icon) icon.className = 'fa-solid fa-sun text-amber-400 text-xs';
+    } else {
+        document.documentElement.classList.remove('dark');
+        if (icon) icon.className = 'fa-solid fa-moon text-xs';
+    }
+}
+
+/* ============================================================
+   الجزء 22: التنقل
+   ============================================================ */
+function backToUsers() {
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('usersScreen').classList.remove('hidden');
+    CURRENT_USER = null;
+    if (SYNC_INTERVAL) { clearInterval(SYNC_INTERVAL); SYNC_INTERVAL = null; }
+    loadUsers();
+}
+
+function logoutAccount() {
+    if (!confirm('تسجيل الخروج من الحساب؟')) return;
+    fetch('/api/account/logout', { method:'POST', credentials:'include' })
+=== renderApp 340-400 ===
+        appState.holidays = (u.extras && u.extras.holidays) || [];
+        /* Migration تلقائي للأوراق */
+        try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
+        CURRENT_USER = u;
+        purgeOldHomework();
+        applyDirection();
+        applyTheme();
+        applyThemeColor();
+        applyLanguage();
+        renderApp();
+}
+
+/* ============================================================
+   الجزء 8: عرض التطبيق
+   ============================================================ */
+function renderApp() {
+    document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
+    document.getElementById('userGradeHeader').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserName').textContent = CURRENT_USER.name;
+    document.getElementById('viewUserGrade').textContent = CURRENT_USER.grade || '—';
+    document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
+    document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
+    document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
+    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
+
+    updateProgress();
+    renderCountdown();
+    renderSubjects();
+    renderSmartAssistant();
+    switchTab(currentTab);
+    updateHwBadge();
+    renderWeekToggle();
+}
+
+function updateProgress() {
+    var total = 0, done = 0;
+    appState.subjects.forEach(function(s) {
+        if (s.sections) {
+            s.sections.forEach(function(sec) {
+                sec.items.forEach(function(it) { total++; if (it.checked) done++; });
+            });
+        } else if (s.items) {
+            s.items.forEach(function(it) { total++; if (it.checked) done++; });
+        }
+    });
+    var pct = total > 0 ? Math.round(done / total * 100) : 0;
+    document.getElementById('overallPercentage').textContent = pct;
+    document.getElementById('completedItemsCount').textContent = done;
+    document.getElementById('totalItemsCount').textContent = total;
+    var circle = document.getElementById('progressCircle');
+    if (circle) {
+        var circ = 2 * Math.PI * 20;
+        circle.style.strokeDashoffset = circ - (pct / 100) * circ;
+    }
+}
+
+/* ============================================================
+   الجزء 9: المواد
+   ============================================================ */
+/* فلتر سريع من كبسولات «نقراو مع بعضنا» داخل بطاقة المادة */
+function waelQuickFilter(val) {
+=== settings wrappers 5630-5720 ===
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-key me-1"></i> توليد كود 6 أرقام';
+    });
+}
+
+function acceptParentRequest(parentId) {
+    fetch('/api/me/parent-requests/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ parentId: parentId })
+    })
+    .then(function() { loadMyParents(); })
+    .catch(function(err) { console.error(err); });
+}
+
+function rejectParentRequest(parentId) {
+    fetch('/api/me/parent-requests/reject', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ parentId: parentId })
+    })
+    .then(function() { loadMyParents(); })
+    .catch(function(err) { console.error(err); });
+}
+
+/* إضافة زر أولياء الأمور في نافذة الإعدادات */
+var _originalOpenSettingsModal = openSettingsModal;
+openSettingsModal = function() {
+    _originalOpenSettingsModal();
+    /* إذا لم يكن الزر موجوداً، أضفه */
+    if (!document.getElementById('btnManageParents')) {
+        var form = document.querySelector('#settingsModal form');
+        if (form) {
+            var div = document.createElement('div');
+            div.className = 'pt-3 border-t border-slate-200 dark:border-slate-700';
+            div.innerHTML = '<button type="button" id="btnManageParents" onclick="openMyParentsModal()" class="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors">' +
+                '<i class="fa-solid fa-user-shield"></i>' +
+                '<span>إدارة أولياء الأمور</span>' +
+                '</button>';
+            /* أضف قبل آخر div (أزرار الحفظ) */
+            var lastDiv = form.querySelector('.pt-4, .pt-3');
+            if (lastDiv) {
+                form.insertBefore(div, lastDiv);
+            } else {
+                form.appendChild(div);
+            }
+        }
+    }
+};
+
+/* تحميل أولياء الأمور عند فتح الإعدادات */
+var _originalOpenSettingsModal2 = openSettingsModal;
+openSettingsModal = function() {
+    _originalOpenSettingsModal2();
+};
+
+/* استرجاع جلسة ولي الأمر عند التحميل (فقط إذا كانت هناك جلسة محفوظة) */
+window.addEventListener('DOMContentLoaded', function() {
+    /* لا نطلب /api/parent/me إذا لم يكن هناك كوكي */
+    try {
+        if (document.cookie.indexOf('parent_token') === -1) {
+            return;
+        }
+    } catch(e) {
+        return;
+    }
+    
+    fetch('/api/parent/me', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (data && data.parent) {
+            CURRENT_PARENT = data.parent;
+        }
+    })
+    .catch(function() {});
+});
+/* ============================================================
+   الجزء 35: نظام جلسات التركيز (Pomodoro)
+   ============================================================ */
+
+var FOCUS = {
+    currentSession: null,
+    timerInterval: null,
+    secondsRemaining: 0,
+    totalSeconds: 0,
+    endTime: null,
+    completedGuard: false,
+=== applyThemeColor 11390-11460 ===
+        var startTime = Date.now();
+        window.location.href = 'scientific-calculator-991://';
+        setTimeout(function() {
+            if (Date.now() - startTime < 2500 && !document.hidden) {
+                window.location.href = appStoreUrl;
+            }
+        }, 2000);
+    } else {
+        window.open(playStoreUrl, '_blank');
+    }
+}
+/* ============================================================
+   🎨 نظام المظهرات (Themes)
+   ============================================================ */
+
+function openThemeModal() {
+    document.getElementById('themeModal').classList.remove('hidden');
+    updateThemeModalUI();
+}
+
+function closeThemeModal() {
+    document.getElementById('themeModal').classList.add('hidden');
+}
+
+function setTheme(theme) {
+    appState.theme = theme || 'navy';
+    applyThemeColor();
+    updateThemeModalUI();
+    saveState();
+    showToast('✓ تم تغيير المظهر');
+    // إغلاق تلقائي بعد 600ms
+    setTimeout(closeThemeModal, 600);
+}
+
+function applyThemeColor() {
+    var theme = appState.theme || 'navy';
+    if (theme === 'navy' || theme === 'orange') {
+        document.documentElement.removeAttribute('data-theme');
+    } else {
+        document.documentElement.setAttribute('data-theme', theme);
+    }
+}
+
+function updateThemeModalUI() {
+    var current = appState.theme || 'navy';
+    document.querySelectorAll('.theme-option').forEach(function(btn) {
+        var t = btn.getAttribute('data-theme');
+        var isActive = t === current;
+        btn.classList.toggle('border-brand-500', isActive);
+        btn.classList.toggle('bg-brand-50', isActive);
+        btn.classList.toggle('dark:bg-brand-950/30', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+    });
+}
+
+
+function closeWheelModal() {
+    document.getElementById('wheelModal').classList.add('hidden');
+    
+    var svg = document.getElementById('wheelSVG');
+    if (svg) {
+        svg.style.transition = 'none';
+        svg.style.transform = 'rotate(0deg)';
+        setTimeout(function() {
+            svg.style.transition = 'transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+        }, 50);
+    }
+    
+    wheelState.isSpinning = false;
+    wheelState.rotation = 0;
+    wheelState.lastResult = null;
+=== index settings end ===
+                </div>
+            </div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">English Name</label>
+                <div class="flex gap-2">
+                    <input type="text" id="subjectTitleEn" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                    <button type="button" onclick="autoTranslate('subjectTitleEn')" class="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 hover:bg-brand-500 hover:text-white flex items-center justify-center"><i class="fa-solid fa-language text-sm"></i></button>
+                </div>
+            </div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">تاريخ الامتحان (اختياري)</label>
+                <input type="date" id="subjectExamDateInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div>
+                <label class="flex items-center gap-2 cursor-pointer py-1">
+                    <input type="checkbox" id="subjectMemorizationToggle" onchange="toggleSubjectItemsLabel()" class="w-4 h-4 rounded accent-emerald-600">
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-300"><i class="fa-solid fa-brain text-emerald-500 me-1"></i>مادة حفظ (دروس حفظ بدل الأوراق)</span>
+                </label>
+            </div>
+            <div><label id="subjectItemsLabel" class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الأوراق (سطر لكل ورقة)</label>
+                <textarea id="subjectItemsInput" rows="4" placeholder="2024&#10;2023&#10;2022" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-mono"></textarea></div>
+            <div class="flex gap-2 justify-end pt-2">
+                <button type="button" onclick="closeSubjectModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">حفظ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- مودال إضافة ورقة -->
+<div id="itemModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">إضافة ورقة</h3>
+            <button onclick="closeItemModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="saveItem(event)" class="space-y-3">
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">السنة / الرمز</label>
+                <input type="text" id="itemCodeInput" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-mono"></div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">ملاحظة (اختياري)</label>
+                <input type="text" id="itemNoteInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div class="flex gap-2 justify-end pt-2">
+                <button type="button" onclick="closeItemModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">حفظ</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- مودال الرابط -->
+<div id="linkModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white"><i class="fa-solid fa-link text-brand-500 me-2"></i>رابط مرجعي</h3>
+            <button onclick="closeLinkModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="saveItemLink(event)" class="space-y-3">
+            <p class="text-xs text-slate-500 dark:text-slate-400">الورقة: <strong id="linkItemLabel" class="text-brand-600 dark:text-brand-400 font-mono"></strong></p>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الرابط</label>
+                <input type="url" id="linkUrlInput" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div class="flex gap-2 justify-end pt-2">
+                <button type="button" onclick="clearItemLink()" class="px-4 py-2 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold">حذف</button>
+                <button type="button" onclick="closeLinkModal()" class="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
+                <button type="submit" class="px-5 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">حفظ</button>
+=== index scripts tail ===
+        <div id="p12PaletteList" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>
+    </div>
+</div>
+<div id="p12EditBox" class="hidden fixed inset-0 z-[130] bg-black/40 p-4 pt-[15vh]" onclick="if(event.target===this)p12CloseEdit()">
+    <div class="max-w-sm mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4">
+        <div class="flex items-center justify-between mb-3">
+            <p id="p12EditTitle" class="text-sm font-black text-slate-900 dark:text-white"></p>
+            <button type="button" onclick="p12CloseEdit()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="p12EditBody"></div>
+    </div>
+</div>
+<script src="/js/vendor/ably.min.js"></script>
+<script src="/js/app.js?v=57"></script>
+<script src="/js/p13.js?v=2"></script>
+<script src="/js/p13b.js?v=2"></script>
+<!-- ============================================================
+     نافذة إضافة/تعديل درس خصوصي
+     ============================================================ -->
+<div id="tutoringModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 id="tutoringModalTitle" class="text-base font-bold text-slate-900 dark:text-white">درس خصوصي جديد</h3>
+            <button onclick="closeTutoringModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="saveTutoring(event)" class="space-y-3">
+=== app.js extras usage ===
