@@ -413,7 +413,7 @@ function renderSubjects() {
     var filter = fi ? fi.value : 'all';
     var today = new Date(); today.setHours(0, 0, 0, 0);
 
-    appState.subjects.forEach(function(subj) {
+    p12OrderedSubjects().forEach(function(subj) {
         var total = 0, done = 0;
         if (subj.sections) {
             subj.sections.forEach(function(sec) { sec.items.forEach(function(it) { total++; if (it.checked) done++; }); });
@@ -423,7 +423,8 @@ function renderSubjects() {
         var subPct = total > 0 ? Math.round(done / total * 100) : 0;
         var nm = displayName(subj);
         var isMem = isMemorizationSubject(subj);
-        var nameMatch = !!search && nm.toLowerCase().indexOf(search) !== -1;
+        var tagText = (subj.tags || []).join(' ').toLowerCase();
+        var nameMatch = !!search && (nm.toLowerCase().indexOf(search) !== -1 || tagText.indexOf(search) !== -1);
         var rowSearch = nameMatch ? '' : search;
 
         var examBadge = '';
@@ -521,6 +522,7 @@ function renderSubjects() {
 
         var card = document.createElement('div');
         card.className = 'wael-subject-card bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
+        if (subj.color) card.style.borderTop = '4px solid ' + subj.color;
         var ch = '';
         ch += '<div class="wael-subject-head p-3">';
         ch += '<div class="flex items-center justify-between gap-2">';
@@ -529,11 +531,21 @@ function renderSubjects() {
         ch += '<h3 class="font-bold text-sm text-white truncate">' + escapeHtml(nm) + '</h3>';
         ch += '</div>';
         ch += '<div class="flex items-center gap-1 flex-shrink-0">';
+        ch += '<button onclick="p12ToggleFavorite(\'' + subj.id + '\')" title="مفضلة" class="wael-head-btn w-6 h-6 text-[10px]">' + (subj.favorite ? '<i class="fa-solid fa-star text-amber-300"></i>' : '<i class="fa-regular fa-star"></i>') + '</button>';
+        ch += '<button onclick="p12OpenColorModal(\'' + subj.id + '\')" title="لون المادة" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-palette"></i></button>';
+        ch += '<button onclick="p12OpenTagModal(\'' + subj.id + '\')" title="وسوم" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-tags"></i></button>';
         ch += '<button onclick="openEditSubject(\'' + subj.id + '\')" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-pen"></i></button>';
         ch += '<button onclick="deleteSubject(\'' + subj.id + '\')" class="wael-head-btn w-6 h-6 text-[10px]"><i class="fa-solid fa-trash-can"></i></button>';
         ch += '<span class="wael-count-pill text-[10px] font-bold">' + done + '/' + total + '</span>';
         ch += '</div></div>';
-        if (examBadge) ch += '<div class="mt-1.5">' + examBadge + '</div>';
+        if (examBadge || (subj.tags && subj.tags.length)) {
+            ch += '<div class="mt-1.5 flex flex-wrap items-center gap-1">';
+            if (examBadge) ch += examBadge;
+            (subj.tags || []).forEach(function(tg) {
+                ch += '<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/20 text-white border border-white/30">#' + escapeHtml(tg) + '</span>';
+            });
+            ch += '</div>';
+        }
         ch += '<div class="wael-progress"><div style="width:' + subPct + '%"></div></div>';
         ch += '</div>';
         /* بلوك «نقراو مع بعضنا»: حلقة النسبة + الفازة الكحلية الكبيرة + كبسولات الاختيار */
@@ -642,6 +654,7 @@ function renderItemRow(subjId, secKey, item, idx, search, filter) {
     
     /* ══════════════ السطر 1: الكود + الملاحظة + الرابط + الحذف ══════════════ */
     h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    h += p12BulkCheckboxHtml(subjId, sk, idx);
     /* مقبض السحب + أسهم الترتيب */
     h += '<div class="flex flex-col items-center gap-0.5 flex-shrink-0 mr-1">';
     h += '<i class="fa-solid fa-grip-vertical subject-item-drag-handle text-slate-300 dark:text-slate-600 cursor-grab text-[10px]"></i>';
@@ -743,6 +756,7 @@ function renderMemorizationItemRow(subjId, item, idx, search, filter) {
     var h = '';
     h += '<div class="subject-item-row rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/50 group/item mb-1 border border-transparent hover:border-slate-200 dark:hover:border-slate-700 transition-colors" data-subject-id="' + subjId + '" data-section-key="" data-item-index="' + idx + '">';
     h += '<div class="flex items-center gap-1.5 py-1 px-2">';
+    h += p12BulkCheckboxHtml(subjId, '', idx);
     /* مقبض السحب + أسهم الترتيب */
     h += '<div class="flex flex-col items-center gap-0.5 flex-shrink-0 mr-1">';
     h += '<i class="fa-solid fa-grip-vertical subject-item-drag-handle text-slate-300 dark:text-slate-600 cursor-grab text-[10px]"></i>';
@@ -2668,7 +2682,7 @@ function saveState() {
         lang: appState.lang,
         darkMode: appState.darkMode
     };
-    return     /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
+    /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
     var snapUser = offlineBuildSnapUser(body);
     offlineSaveSnapshot(snapUser, true, body);
     offlinePendingSync = true;
@@ -13721,4 +13735,347 @@ enterUserApp = function() {
     socialState.rooms = [];
     socialState.answered = false;
     setTimeout(function() { loadSocial(); }, 300);
+};
+
+/* ============================================================
+   الجزء 41: المرحلة 12 — وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV
+   ============================================================ */
+var P12_COLORS = [
+    { name: 'افتراضي', value: '' },
+    { name: 'أحمر', value: '#ef4444' },
+    { name: 'برتقالي', value: '#f97316' },
+    { name: 'أصفر', value: '#eab308' },
+    { name: 'أخضر', value: '#10b981' },
+    { name: 'سماوي', value: '#06b6d4' },
+    { name: 'أزرق', value: '#3b82f6' },
+    { name: 'بنفسجي', value: '#8b5cf6' },
+    { name: 'وردي', value: '#ec4899' },
+    { name: 'رمادي', value: '#64748b' }
+];
+
+function p12OrderedSubjects() {
+    return (appState.subjects || []).slice().sort(function(a, b) {
+        return (b.favorite ? 1 : 0) - (a.favorite ? 1 : 0);
+    });
+}
+
+function p12ToggleFavorite(sid) {
+    var s = findSubjectById(sid);
+    if (!s) return;
+    s.favorite = !s.favorite;
+    renderSubjects();
+    saveState();
+    showToast(s.favorite ? '⭐ أُضيفت إلى المفضلة' : 'أُزيلت من المفضلة');
+}
+
+function p12ShowEdit(title, html) {
+    var box = document.getElementById('p12EditBox');
+    var tEl = document.getElementById('p12EditTitle');
+    var bEl = document.getElementById('p12EditBody');
+    if (!box || !tEl || !bEl) return;
+    tEl.textContent = title;
+    bEl.innerHTML = html;
+    box.classList.remove('hidden');
+}
+function p12CloseEdit() {
+    var box = document.getElementById('p12EditBox');
+    if (box) box.classList.add('hidden');
+}
+function p12OpenColorModal(sid) {
+    var s = findSubjectById(sid);
+    if (!s) return;
+    var html = '<div class="grid grid-cols-5 gap-2">';
+    P12_COLORS.forEach(function(c) {
+        var active = (s.color || '') === c.value;
+        var bg = c.value || 'transparent';
+        html += '<button type="button" onclick="p12SetColor(\'' + sid + '\', \'' + c.value + '\')" title="' + c.name + '" class="h-9 rounded-xl border-2 ' +
+            (active ? 'border-slate-900 dark:border-white' : 'border-slate-200 dark:border-slate-600') +
+            ' flex items-center justify-center text-[10px] font-bold text-slate-500 dark:text-slate-300" style="background:' + bg + '">' +
+            (c.value ? '' : '✕') + '</button>';
+    });
+    html += '</div><p class="text-[10px] text-slate-500 dark:text-slate-400 mt-2">اختر لوناً للمادة. اللون يظهر كشريط أعلى البطاقة.</p>';
+    p12ShowEdit('لون المادة: ' + displayName(s), html);
+}
+function p12SetColor(sid, color) {
+    var s = findSubjectById(sid);
+    if (!s) return;
+    if (color) s.color = color; else delete s.color;
+    p12CloseEdit();
+    renderSubjects();
+    saveState();
+    showToast('تغيّر لون المادة');
+}
+function p12OpenTagModal(sid) {
+    var s = findSubjectById(sid);
+    if (!s) return;
+    var current = (s.tags || []).join('، ');
+    var html = '<input type="text" id="p12TagInput" value="' + escapeHtml(current) + '" placeholder="وسم1، وسم2..." class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-xs">' +
+        '<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">افصل بين الوسوم بفاصلة. تظهر كشارات وتُستعمل في البحث.</p>' +
+        '<div class="flex justify-end gap-2 mt-3"><button type="button" onclick="p12CloseEdit()" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold">إلغاء</button><button type="button" onclick="p12SaveTags(\'' + sid + '\')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">حفظ</button></div>';
+    p12ShowEdit('وسوم: ' + displayName(s), html);
+    setTimeout(function() { var i = document.getElementById('p12TagInput'); if (i) i.focus(); }, 40);
+}
+function p12SaveTags(sid) {
+    var s = findSubjectById(sid);
+    var inp = document.getElementById('p12TagInput');
+    if (!s || !inp) return;
+    var parts = inp.value.split(/[،,]/).map(function(x) { return x.trim().replace(/^#/, ''); }).filter(Boolean);
+    var uniq = [];
+    parts.forEach(function(x) { if (uniq.indexOf(x) === -1) uniq.push(x); });
+    s.tags = uniq.slice(0, 12);
+    p12CloseEdit();
+    renderSubjects();
+    saveState();
+    showToast(s.tags.length ? 'حُفظت الوسوم' : 'حُذفت الوسوم');
+}
+
+/* ---------- الحذف الجماعي ---------- */
+var p12Bulk = { active: false, selected: {} };
+function p12BulkKey(sid, sk, idx) {
+    return String(sid) + '|' + String(sk || '') + '|' + String(idx);
+}
+function p12BulkCheckboxHtml(subjId, sk, idx) {
+    if (!p12Bulk.active) return '';
+    var key = p12BulkKey(subjId, sk, idx);
+    var on = !!p12Bulk.selected[key];
+    return '<button type="button" onclick="p12ToggleSelect(\'' + subjId + '\', \'' + String(sk || '') + '\', ' + idx + ')" title="تحديد" class="w-5 h-5 rounded-md border flex items-center justify-center flex-shrink-0 ' +
+        (on ? 'bg-red-600 border-red-600 text-white' : 'bg-white dark:bg-slate-700 border-slate-300 dark:border-slate-500 text-transparent') +
+        '"><i class="fa-solid fa-check text-[9px]"></i></button>';
+}
+function p12ToggleBulk() {
+    p12Bulk.active = !p12Bulk.active;
+    p12Bulk.selected = {};
+    renderSubjects();
+    p12UpdateBulkBar();
+}
+function p12ToggleSelect(sid, sk, idx) {
+    var key = p12BulkKey(sid, sk, idx);
+    if (p12Bulk.selected[key]) delete p12Bulk.selected[key];
+    else p12Bulk.selected[key] = true;
+    renderSubjects();
+    p12UpdateBulkBar();
+}
+function p12UpdateBulkBar() {
+    var bar = document.getElementById('p12BulkBar');
+    var cnt = document.getElementById('p12BulkCount');
+    var btn = document.getElementById('p12BulkBtn');
+    if (btn) {
+        if (p12Bulk.active) {
+            btn.classList.add('bg-red-600', 'text-white');
+            btn.innerHTML = '<i class="fa-solid fa-square-check me-1"></i>إلغاء التحديد';
+        } else {
+            btn.classList.remove('bg-red-600', 'text-white');
+            btn.innerHTML = '<i class="fa-solid fa-square-check me-1"></i>تحديد متعدد';
+        }
+    }
+    if (!bar) return;
+    if (!p12Bulk.active) {
+        bar.classList.add('hidden');
+        bar.classList.remove('flex');
+        return;
+    }
+    var n = Object.keys(p12Bulk.selected).length;
+    if (cnt) cnt.textContent = n + ' محدد';
+    bar.classList.remove('hidden');
+    bar.classList.add('flex');
+}
+function p12DeleteSelected() {
+    var keys = Object.keys(p12Bulk.selected);
+    if (!keys.length) { showToast('حدّد أوراقاً أولاً'); return; }
+    if (!confirm('حذف ' + keys.length + ' ورقة محددة؟')) return;
+    var byContainer = {};
+    keys.forEach(function(k) {
+        var p = k.split('|');
+        var sid = p[0], sk = p[1] || '';
+        var idx = parseInt(p[2], 10);
+        if (isNaN(idx)) return;
+        var ck = sid + '|' + sk;
+        if (!byContainer[ck]) byContainer[ck] = [];
+        byContainer[ck].push(idx);
+    });
+    Object.keys(byContainer).forEach(function(ck) {
+        var p = ck.split('|');
+        var arr = getItemsContainer(p[0], p[1] || null);
+        if (!arr) return;
+        byContainer[ck].sort(function(a, b) { return b - a; }).forEach(function(i) {
+            if (i >= 0 && i < arr.length) arr.splice(i, 1);
+        });
+    });
+    p12Bulk.selected = {};
+    p12Bulk.active = false;
+    renderApp();
+    p12UpdateBulkBar();
+    saveState();
+    showToast('حُذفت الأوراق المحددة');
+}
+
+/* ---------- تصدير CSV ---------- */
+function p12CsvCell(v) {
+    var s = v == null ? '' : String(v);
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    return s;
+}
+function p12ExportCSV() {
+    var rows = [['المادة', 'القسم', 'الكود', 'ملاحظة', 'الحالة', 'الأستاذ', 'حل', 'رابط']];
+    (appState.subjects || []).forEach(function(subj) {
+        var nm = displayName(subj);
+        if (subj.sections) {
+            subj.sections.forEach(function(sec) {
+                (sec.items || []).forEach(function(it) {
+                    rows.push([nm, sec.key === '1' ? 'القسم 1' : 'القسم 2', it.code || '', it.note || '', it.checked ? 'منجز' : 'غير منجز', it.teacher || '', it.corrige ? 'نعم' : 'لا', it.link || '']);
+                });
+            });
+        } else if (subj.items) {
+            subj.items.forEach(function(it) {
+                rows.push([nm, '', it.code || '', it.note || '', it.checked ? 'منجز' : 'غير منجز', it.teacher || '', it.corrige ? 'نعم' : 'لا', it.link || '']);
+            });
+        }
+    });
+    if (rows.length === 1) { showToast('لا توجد بيانات للتصدير'); return; }
+    var content = '\uFEFF' + rows.map(function(r) { return r.map(p12CsvCell).join(','); }).join('\r\n');
+    var blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'study_items_' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 2000);
+    showToast('✓ تم تصدير ' + (rows.length - 1) + ' سطر');
+}
+
+/* ---------- البحث السريع Ctrl+K ---------- */
+var p12PaletteItems = [];
+var p12PaletteIndex = 0;
+function p12OpenPalette() {
+    var ov = document.getElementById('p12Palette');
+    if (!ov) return;
+    ov.classList.remove('hidden');
+    var inp = document.getElementById('p12PaletteInput');
+    if (inp) { inp.value = ''; inp.focus(); }
+    p12PaletteIndex = 0;
+    p12RenderPalette();
+}
+function p12ClosePalette() {
+    var ov = document.getElementById('p12Palette');
+    if (ov) ov.classList.add('hidden');
+}
+function p12GotoSubject(sid, q) {
+    switchTab('checklist');
+    var si = document.getElementById('searchInput');
+    if (si) si.value = q || '';
+    if (typeof renderSubjects === 'function') renderSubjects();
+    p12ClosePalette();
+    setTimeout(function() {
+        var cards = document.querySelectorAll('#subjectsContainer .wael-subject-card');
+        for (var i = 0; i < cards.length; i++) {
+            var btns = cards[i].querySelectorAll('[onclick*="' + sid + '"]');
+            if (btns.length) {
+                cards[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+                break;
+            }
+        }
+    }, 80);
+}
+function p12BuildPaletteResults(q) {
+    var out = [];
+    var query = (q || '').trim().toLowerCase();
+    function match(txt) {
+        return !query || String(txt || '').toLowerCase().indexOf(query) !== -1;
+    }
+    (appState.subjects || []).forEach(function(subj) {
+        var nm = displayName(subj);
+        var tags = (subj.tags || []).join(' ');
+        if (match(nm) || (query && match(tags))) {
+            out.push({ icon: 'fa-book', label: nm, sub: 'مادة' + ((subj.tags || []).length ? ' · #' + (subj.tags || []).join(' #') : ''), action: function() { p12GotoSubject(subj.id, ''); } });
+        }
+        var lists = [];
+        if (subj.sections) {
+            subj.sections.forEach(function(sec) {
+                (sec.items || []).forEach(function(it, i) { lists.push({ it: it, sk: sec.key, i: i }); });
+            });
+        } else if (subj.items) {
+            subj.items.forEach(function(it, i) { lists.push({ it: it, sk: '', i: i }); });
+        }
+        if (!query) return;
+        lists.forEach(function(row) {
+            if (match(row.it.code) || match(row.it.note) || match(row.it.teacher)) {
+                out.push({ icon: 'fa-file-lines', label: (row.it.code || 'ورقة') + (row.it.note ? ' — ' + row.it.note : ''), sub: nm, action: function() { p12GotoSubject(subj.id, row.it.code || ''); } });
+            }
+        });
+    });
+    (appState.notes || []).forEach(function(n) {
+        if (match(n.title) || match(n.content)) {
+            out.push({ icon: 'fa-note-sticky', label: n.title || 'بدون عنوان', sub: 'ملاحظة: ' + subjectNameById(n.subjectId), action: function() {
+                switchTab('notes');
+                var s = document.getElementById('notesSearch');
+                if (s) s.value = n.title || '';
+                if (typeof renderNotes === 'function') renderNotes();
+                p12ClosePalette();
+            } });
+        }
+    });
+    if (query) {
+        (appState.homework || []).forEach(function(hw) {
+            var title = hw.title || hw.name || hw.subject || hw.subjectName || 'فرض';
+            if (match(title) || match(hw.note)) {
+                out.push({ icon: 'fa-clipboard-list', label: title, sub: 'فرض', action: function() { switchTab('homework'); p12ClosePalette(); } });
+            }
+        });
+    }
+    return out.slice(0, 25);
+}
+function p12RenderPalette() {
+    var inp = document.getElementById('p12PaletteInput');
+    var list = document.getElementById('p12PaletteList');
+    if (!list) return;
+    p12PaletteItems = p12BuildPaletteResults(inp ? inp.value : '');
+    if (p12PaletteIndex >= p12PaletteItems.length) p12PaletteIndex = 0;
+    if (!p12PaletteItems.length) {
+        list.innerHTML = '<p class="text-xs text-slate-500 p-3 text-center">لا نتائج</p>';
+        return;
+    }
+    list.innerHTML = p12PaletteItems.map(function(r, i) {
+        return '<button type="button" onclick="p12RunPalette(' + i + ')" class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-start ' +
+            (i === p12PaletteIndex ? 'bg-brand-50 dark:bg-brand-950/40' : 'hover:bg-slate-50 dark:hover:bg-slate-700/50') + '">' +
+            '<i class="fa-solid ' + r.icon + ' text-brand-500 text-xs w-4"></i>' +
+            '<span class="min-w-0 flex-1"><span class="block text-xs font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(r.label) + '</span>' +
+            '<span class="block text-[10px] text-slate-500 dark:text-slate-400 truncate">' + escapeHtml(r.sub || '') + '</span></span></button>';
+    }).join('');
+}
+function p12RunPalette(i) {
+    var r = p12PaletteItems[i];
+    if (r && typeof r.action === 'function') r.action();
+}
+function p12PaletteKey(e) {
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        p12PaletteIndex = Math.min(p12PaletteIndex + 1, Math.max(p12PaletteItems.length - 1, 0));
+        p12RenderPalette();
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        p12PaletteIndex = Math.max(p12PaletteIndex - 1, 0);
+        p12RenderPalette();
+    } else if (e.key === 'Enter') {
+        e.preventDefault();
+        p12RunPalette(p12PaletteIndex);
+    } else if (e.key === 'Escape') {
+        e.preventDefault();
+        p12ClosePalette();
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+        e.preventDefault();
+        var ov = document.getElementById('p12Palette');
+        if (ov && !ov.classList.contains('hidden')) p12ClosePalette();
+        else p12OpenPalette();
+    }
+});
+
+var _origRenderSubjectsP12 = renderSubjects;
+renderSubjects = function() {
+    _origRenderSubjectsP12();
+    p12UpdateBulkBar();
 };

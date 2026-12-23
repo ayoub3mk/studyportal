@@ -301,7 +301,7 @@
 
 **ثالثاً — إضافي (2):** 1 وحدة «بكجات» (Packs)، 2 تحسين تجربة المحمول وسرعة التحميل + RTL/LTR.
 
-**رابعاً — 20 مرحلة متقدمة (المتبقي 14):** 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) ✅ — 8 Background Sync ✅ — 9 تحسين AI ✅ — 10 المكافآت ✅ — 11 الاجتماعية (WebSocket) ✅ — 12 تحسينات سريعة (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
+**رابعاً — 20 مرحلة متقدمة (المتبقي 13):** 3 توزيع الفروض (`exam_schedule` + تبويب + تنبيه) — 4 الاستخراج حسب المدة (+PDF/صورة html2canvas/jspdf) — 5 طباعة الجدول (`@media print` + دوال print) — 6 رفع الملفات (Cloudinary ×3 + Multer + Viewer + 5 أماكن) — 7 Offline (IndexedDB) ✅ — 8 Background Sync ✅ — 9 تحسين AI ✅ — 10 المكافآت ✅ — 11 الاجتماعية (WebSocket) ✅ — 12 تحسينات سريعة ✅ (وسوم، مفضلة، ألوان مواد، Ctrl+K، حذف جماعي، CSV) — 13 التنظيم (مجلدات، قوالب، [[note_id]]، PDF) — 14 البصري — 15 التقارير (SMTP + Google Calendar + Dashboard) — 16 الأمان المتقدم (2FA/PIN/WebAuthn/AES-256) — 17 المحتوى الذكي — 18 المحمول (Web Push…) — 19 الصقل — 20 الفريدة.
 
 **الترتيب المقترح في القائمة:** بعد الميزات الوظيفية (ثانياً/1-7، 10، 14، 15، 23-24)
 ثم ثالثاً، ثم المراحل: 1 → 2 → 3 → 5 → 4 → 12 → 9 → 10 → 6 → 7 → 8 → 14 → 19 → 16 → 17 → 15 → 18 → 13 → 11 → 20.
@@ -311,6 +311,8 @@
 > ابحث عن الخدمة أولاً قبل كتابة الكود واعرض على المستخدم طريقة الإعداد.
 
 ---
+
+- **رابعاً/12 تحسينات سريعة:** الجزء 41 في `app.js` (بدون تغيير على السيرفر؛ الحقول الجديدة تُحفظ داخل JSON الخاص بالمواد عبر `PUT /api/me`): <code>subj.favorite</code> (زر نجمة + ترتيب المفضلة أولاً عبر <code>p12OrderedSubjects</code>)، <code>subj.color</code> (نافذة <code>#p12EditBox</code> + شريط علوي ملون)، <code>subj.tags</code> (شارات + بحث)، نافذة البحث السريع <code>#p12Palette</code> (<code>Ctrl+K</code>/<code>Cmd+K</code>، أسهم + Enter + Esc، تبحث في المواد والأوراق والملاحظات والفروض)، الحذف الجماعي (<code>#p12BulkBtn</code> + مربعات تحديد في كل ورقة + <code>#p12BulkBar</code> + <code>p12DeleteSelected</code>)، وتصدير CSV لكل الأوراق (<code>p12ExportCSV</code> → <code>study_items_YYYY-MM-DD.csv</code>). <code>CACHE_NAME = study-portal-v63</code>، <code>app.js?v=57</code>. **إصلاح:** أُزيلت <code>return</code> زائدة في نهاية <code>saveState()</code> كانت تمنع تنفيذ <code>PUT /api/me</code>.
 
 ## 13) ملاحظات ومخاطر معروفة
 

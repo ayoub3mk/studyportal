@@ -748,6 +748,11 @@ tailwind.config = {
     <span class="hidden sm:inline">استيراد</span>
 </button>
                 </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" id="p12BulkBtn" onclick="p12ToggleBulk()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-square-check me-1"></i>تحديد متعدد</button>
+                    <button type="button" onclick="p12ExportCSV()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-file-csv me-1"></i>CSV</button>
+                    <button type="button" onclick="p12OpenPalette()" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-magnifying-glass me-1"></i>بحث سريع <span class="opacity-60">(Ctrl+K)</span></button>
+                </div>
             </div>
             <div id="subjectsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         </section>
@@ -1779,8 +1784,33 @@ tailwind.config = {
 <script src="/js/defaults.js"></script>
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
+<!-- المرحلة 12: شريط الحذف الجماعي + البحث السريع Ctrl+K + نافذة الوسوم/اللون -->
+<div id="p12BulkBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[120] items-center gap-2 px-3 py-2 rounded-2xl bg-slate-900 text-white shadow-2xl text-xs font-bold">
+    <span id="p12BulkCount">0 محدد</span>
+    <button type="button" onclick="p12DeleteSelected()" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white">حذف المحدد</button>
+    <button type="button" onclick="p12ToggleBulk()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white">إلغاء</button>
+</div>
+<div id="p12Palette" class="hidden fixed inset-0 z-[130] bg-black/40 p-4 pt-[12vh]" onclick="if(event.target===this)p12ClosePalette()">
+    <div class="max-w-lg mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+        <div class="flex items-center gap-2 px-3 py-2 border-b border-slate-200 dark:border-slate-700">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs"></i>
+            <input type="text" id="p12PaletteInput" oninput="p12RenderPalette()" onkeydown="p12PaletteKey(event)" placeholder="ابحث عن مادة أو ورقة أو ملاحظة..." class="flex-1 bg-transparent outline-none text-sm text-slate-900 dark:text-white py-1">
+            <button type="button" onclick="p12ClosePalette()" class="text-slate-400 hover:text-slate-600 text-xs">Esc</button>
+        </div>
+        <div id="p12PaletteList" class="max-h-80 overflow-y-auto p-2 space-y-1"></div>
+    </div>
+</div>
+<div id="p12EditBox" class="hidden fixed inset-0 z-[130] bg-black/40 p-4 pt-[15vh]" onclick="if(event.target===this)p12CloseEdit()">
+    <div class="max-w-sm mx-auto bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-4">
+        <div class="flex items-center justify-between mb-3">
+            <p id="p12EditTitle" class="text-sm font-black text-slate-900 dark:text-white"></p>
+            <button type="button" onclick="p12CloseEdit()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="p12EditBody"></div>
+    </div>
+</div>
 <script src="/js/vendor/ably.min.js"></script>
-<script src="/js/app.js?v=56"></script>
+<script src="/js/app.js?v=57"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
