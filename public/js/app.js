@@ -4126,7 +4126,9 @@ function renderRewards() {
     if (bar) bar.style.width = Math.max(0, Math.min(100, lvl.progress || 0)) + '%';
 
     var boxBtn = document.getElementById('rewardBoxBtn');
-    if (boxBtn) boxBtn.disabled = !d.canOpenBox;
+    if (boxBtn) {
+        boxBtn.classList.toggle('opacity-60', !d.canOpenBox);
+    }
     setText('rewardBoxHint', d.canOpenBox ? 'افتح صندوقك واربح نقاطاً أو مضاعفاً' : 'فتحت صندوق اليوم — عد غداً');
 
     /* المضاعفات النشطة */
@@ -4159,10 +4161,10 @@ function renderRewards() {
             card.innerHTML =
                 '<div class="flex items-center gap-2"><i class="fa-solid ' + escapeHtml(it.icon || 'fa-star') + ' text-brand-500"></i><p class="font-black text-xs text-slate-900 dark:text-white">' + escapeHtml(it.name) + '</p></div>' +
                 '<p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed flex-1">' + escapeHtml(it.desc || '') + '</p>' +
-                '<button class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-white ' + (can ? 'bg-brand-600 hover:bg-brand-700' : 'bg-slate-400 cursor-not-allowed') + '"' + (can ? '' : ' disabled') + '>' +
+                '<button type="button" class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-white ' + (can ? 'bg-brand-600 hover:bg-brand-700' : 'bg-slate-400') + '">' +
                 '<i class="fa-solid fa-star me-1"></i>' + it.cost + ' نقطة</button>';
             var btn = card.querySelector('button');
-            if (btn && can) btn.onclick = function() { buyReward(it.id); };
+            if (btn) btn.onclick = function() { buyReward(it.id); };
             shop.appendChild(card);
         });
     }
@@ -4180,8 +4182,12 @@ function renderRewards() {
 }
 
 function openRewardBox() {
+    if (!rewardsState.canOpenBox) {
+        showToast('🎁 فتحت صندوق اليوم — عد غداً');
+        return;
+    }
     var btn = document.getElementById('rewardBoxBtn');
-    if (btn) btn.disabled = true;
+    if (btn) btn.classList.add('opacity-60');
     fetch('/api/rewards/box', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include' })
     .then(function(r) { return r.json(); })
     .then(function(data) {
@@ -4205,6 +4211,10 @@ function openRewardBox() {
 function buyReward(itemId) {
     var item = (rewardsState.shop || []).filter(function(x) { return x.id === itemId; })[0];
     if (!item) return;
+    if ((rewardsState.points || 0) < item.cost) {
+        showToast('❌ نقاطك غير كافية (' + (rewardsState.points || 0) + '/' + item.cost + ' نقطة)');
+        return;
+    }
     if (!confirm('شراء «' + item.name + '» بـ ' + item.cost + ' نقطة؟')) return;
     fetch('/api/rewards/buy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ itemId: itemId }) })
     .then(function(r) { return r.json(); })
