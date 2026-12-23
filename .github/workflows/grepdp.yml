@@ -1,0 +1,9 @@
+name: grepdp
+on: workflow_dispatch
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: grep -n "المرحلة 17" dev-plan.html public/devplan.html
+      - run: grep -n "stage 17\|Stage 17\|17:" AI_GUIDE.md | head
