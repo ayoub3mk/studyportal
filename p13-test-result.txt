@@ -1,0 +1,5 @@
+TEST CRASH: page.waitForSelector: Timeout 15000ms exceeded.
+Call log:
+  - waiting for locator('.p13-folders') to be visible
+
+    at /home/runner/work/studyportal/studyportal/p13-test/run-test.js:34:14
