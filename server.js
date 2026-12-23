@@ -3799,9 +3799,13 @@ function attachSocialWebSocket(server) {
             ws.userId = user.id;
             ws.userName = user.name;
         } catch (e) {
-            socialWsSend(ws, { type: 'quiz:error', error: 'unauthorized', message: 'يجب تسجيل الدخول لاستخدام المسابقات' });
-            try { ws.close(4001); } catch (e2) { /* تجاهل */ }
-            setTimeout(function() { try { ws.terminate(); } catch (e3) { /* تجاهل */ } }, 300);
+            try {
+                ws.send(JSON.stringify({ type: 'quiz:error', error: 'unauthorized', message: 'يجب تسجيل الدخول لاستخدام المسابقات' }), function() {
+                    try { ws.terminate(); } catch (e2) { /* تجاهل */ }
+                });
+            } catch (e) {
+                try { ws.terminate(); } catch (e3) { /* تجاهل */ }
+            }
             return;
         }
         socialWsSend(ws, { type: 'quiz:hello', you: ws.userId, rooms: socialRoomList() });
