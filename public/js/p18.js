@@ -72,34 +72,44 @@ function openModal(){
 function switchTab(t){['push','smart','widget','quick'].forEach(function(x){var el=document.getElementById('p18'+x);if(el)el.style.display=(x===t?'block':'none');});}
 function refresh(){renderPush();renderSmart();renderWidget();renderQuick();}
 
+/* مفتاح VAPID العام — يُضبط عبر window.VAPID_PUBLIC_KEY или متغير بيئة. إن لم يُضبط، Web Push يُعطّل بسلاسة. */
+function vapidKey(){try{return (window.VAPID_PUBLIC_KEY||'').trim();}catch(e){return '';}}
+function validVapid(k){return !!k && k.length>=40 && k.indexOf('...')===-1;}
 function pushSupported(){return 'serviceWorker' in navigator && 'PushManager' in window;}
+function pushAvailable(){return pushSupported() && validVapid(vapidKey());}
 function renderPush(){
  var el=document.getElementById('p18push');if(!el)return;
  var c=cfg();
  var supported=pushSupported();
- var html='<p style="font-size:13px;color:#475569;margin:0 0 10px;">Web Push يسمح بوصول إشعارات حتى عندما يكون التطبيق مغلقاً. يتطلب دعم المتصفح.</p>';
- html+='<div style="font-size:13px;margin-bottom:8px;">الدعم: <b>'+(supported?'متوفر':'غير متوفر')+'</b></div>';
+ var available=pushAvailable();
+ var html='<p style="font-size:13px;color:#475569;margin:0 0 10px;">Web Push يسمح بوصول إشعارات حتى عندما يكون التطبيق مغلقاً.</p>';
+ html+='<div style="font-size:13px;margin-bottom:8px;">دعم المتصفح: <b>'+(supported?'متوفر':'غير متوفر')+'</b></div>';
+ html+='<div style="font-size:13px;margin-bottom:8px;">مفتاح VAPID: <b>'+(available?' مضبوط':'غير مضبوط')+'</b></div>';
  html+='<div style="font-size:13px;margin-bottom:12px;">الحالة: <b>'+(c.push?'مشترك':'غير مشترك')+'</b></div>';
  if(supported){
-  html+='<button id="p18PushToggle" style="padding:8px 14px;border:none;border-radius:8px;background:#0ea5e9;color:#fff;font-weight:700;cursor:pointer;">'+(c.push?'إلغاء الاشتراك':'اشتراك')+'</button>';
+  if(available){
+   html+='<button id="p18PushToggle" style="padding:8px 14px;border:none;border-radius:8px;background:#0ea5e9;color:#fff;font-weight:700;cursor:pointer;">'+(c.push?'إلغاء الاشتراك':'اشتراك')+'</button>';
+  }else{
+   html+='<p style="font-size:12px;color:#b45309;background:#fef3c7;padding:8px;border-radius:8px;">Web Push غير متاح: لم يُضبط مفتاح VAPID على الخادم. الإشعارات داخل التطبيق (in-app) ما زالت تعمل.</p>';
+  }
   html+=' <button id="p18PushTest" style="padding:8px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-weight:700;">اختبار</button>';
  }
- html+='<p style="font-size:11px;color:#94a3b8;margin-top:10px;">ملاحظة: إرسال Push من الخادم يتطلب مفاتيح VAPID (لم تُضبط). الاشتراك يُحفظ محلياً.</p>';
+ html+='<p style="font-size:11px;color:#94a3b8;margin-top:10px;">لتفعيل Web Push: ضبط VAPID_PUBLIC_KEY على الخادم وإعادة النشر.</p>';
  el.innerHTML=html;
  var tog=document.getElementById('p18PushToggle'); if(tog) tog.onclick=togglePush;
  var test=document.getElementById('p18PushTest'); if(test) test.onclick=testPush;
 }
 function togglePush(){
  var c=cfg();
- if(c.push){c.push=false;saveCfg(c);renderPush();showToastSafe('تم إلغاء الاشتراك');return;}
- if(!pushSupported()){showToastSafe('غير مدعوم');return;}
+ if(c.push){c.push=false;saveCfg(c);try{localStorage.removeItem('p18PushSub');}catch(e){}renderPush();showToastSafe('تم إلغاء الاشتراك');return;}
+ if(!pushAvailable()){showToastSafe('Web Push غير متاح (VAPID غير مضبوط)');return;}
  navigator.serviceWorker.ready.then(function(reg){
-  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array('BEl62Xp3k1yX0u5r6m7n8o9p0q1r2s3t4u5v6w7x8y9z0A1B2C3D4E5F6G7H8I9J0K1L2M3N4O5P6Q7R8S9T0U1V2W3X4Y5Z6a7b8c9d0e1f2g3h4i5j6k7l8m9n0o1p2q3r4s5t6u7v8w9x0y1z2')}).catch(function(){return null;});
+  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vapidKey())}).catch(function(err){throw err;});
  }).then(function(sub){
   c.push=true;saveCfg(c);
   try{localStorage.setItem('p18PushSub',JSON.stringify(sub));}catch(e){}
-  renderPush();showToastSafe('تم الاشتراك (محلياً)');
- }).catch(function(){showToastSafe('فشل الاشتراك');});
+  renderPush();showToastSafe('تم الاشتراك');
+ }).catch(function(){c.push=false;saveCfg(c);renderPush();showToastSafe('فشل الاشتراك — Web Push غير متاح');});
 }
 function testPush(){try{if('serviceWorker' in navigator && navigator.serviceWorker.controller){navigator.serviceWorker.controller.postMessage({type:'P18_SHOW_NOTIFICATION',title:'اختبار Push',body:'إشعار تجريبي من Service Worker'});}else{if(typeof showNotification==='function')showNotification('اختبار Push','إشعار تجريبي','p18-test');}}catch(e){}}
 
