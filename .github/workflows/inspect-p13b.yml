@@ -1,0 +1,43 @@
+name: inspect-p13b
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-p13b.yml'
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract snippets
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          let out = '';
+          const lines = fs.readFileSync('public/js/app.js', 'utf8').split('\n');
+          out += '===== app.js 470-640 =====\n';
+          for (let i = 469; i < 640; i++) out += (i+1) + ': ' + lines[i] + '\n';
+          const idx = fs.readFileSync('public/index.html', 'utf8').split('\n');
+          const pats = ['tab-notes', 'notesList', 'openNoteModal', 'noteModal', 'noteContent', 'noteTitle', 'notesSearch'];
+          for (const p of pats) {
+            let c = 0;
+            for (let i = 0; i < idx.length && c < 4; i++) {
+              if (idx[i].includes(p)) {
+                out += '\n===== index ' + p + ' @' + (i+1) + ' =====\n';
+                for (let j = Math.max(0, i - 6); j <= Math.min(idx.length - 1, i + 10); j++) out += (j+1) + ': ' + idx[j] + '\n';
+                c++;
+              }
+            }
+            if (!c) out += '\n===== index ' + p + ' NOT FOUND =====\n';
+          }
+          fs.writeFileSync('inspect13b.txt', out);
+          console.log('done', out.length);
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add inspect13b.txt
+          git commit -m "chore: temporary inspect p13 (auto)"
+          git push
