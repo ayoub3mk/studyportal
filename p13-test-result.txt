@@ -1,5 +1,5 @@
-TEST CRASH: page.waitForSelector: Timeout 15000ms exceeded.
+TEST CRASH: locator.click: Timeout 30000ms exceeded.
 Call log:
-  - waiting for locator('.p13-folders') to be visible
+  - waiting for locator('[data-p13-subject="subj_math"] .p13-row-folder').first()
 
-    at /home/runner/work/studyportal/studyportal/p13-test/run-test.js:34:14
+    at /home/runner/work/studyportal/studyportal/p13-test/run-test.js:80:54
