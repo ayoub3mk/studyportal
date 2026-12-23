@@ -18,12 +18,14 @@ function fail(msg) {
   process.exit(1);
 }
 
-if (!KEY) {
-  fail(
-    'Missing RENDER_API_KEY.\n' +
-      'Create an API key in Render: Dashboard -> Account Settings -> API Keys.\n' +
-      'Then save it in Freebuff -> Settings -> Project settings -> Secrets as RENDER_API_KEY.'
-  );
+function requireKey() {
+  if (!KEY) {
+    fail(
+      'Missing RENDER_API_KEY.\n' +
+        'Create an API key in Render: Dashboard -> Account Settings -> API Keys.\n' +
+        'Then save it in Freebuff -> Settings -> Project settings -> Secrets as RENDER_API_KEY.'
+    );
+  }
 }
 
 async function api(path, opts = {}) {
@@ -99,6 +101,8 @@ try {
     console.log('Usage: node scripts/render.mjs <services|status|deploy> [options]');
     process.exit(0);
   }
+
+  requireKey();
 
   if (cmd === 'services') {
     const rows = await listServices();
