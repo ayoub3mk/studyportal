@@ -13,26 +13,26 @@ jobs:
       - name: Extract
         run: |
           {
-          echo '=== app.js matches ==='
-          grep -n -E 'applyTheme|toggleDarkMode|playSound|AudioContext|function renderApp|function switchTab|DOMContentLoaded|openSettingsModal|saveProfileSettings|function saveState|localStorage' public/js/app.js | head -120
-          echo '=== applyTheme block ==='
-          L=$(grep -n 'function applyTheme()' public/js/app.js | head -1 | cut -d: -f1)
-          sed -n "${L},$((L+55))p" public/js/app.js
-          echo '=== applyThemeColor block ==='
-          L=$(grep -n 'function applyThemeColor' public/js/app.js | head -1 | cut -d: -f1)
-          sed -n "${L},$((L+45))p" public/js/app.js
-          echo '=== dark override ==='
-          grep -n -B3 -A 30 '_originalToggleDark' public/js/app.js | head -90
-          echo '=== sounds ==='
-          grep -n -B2 -A 15 'AudioContext' public/js/app.js | head -100
-          echo '=== index scripts ==='
-          grep -n '<script' public/index.html | tail -25
-          echo '=== index settings ==='
+          echo '=== settings functions 2440-2540 ==='
+          sed -n '2440,2540p' public/js/app.js
+          echo '=== toggleDark 2600-2640 ==='
+          sed -n '2600,2640p' public/js/app.js
+          echo '=== renderApp 340-400 ==='
+          sed -n '340,400p' public/js/app.js
+          echo '=== settings wrappers 5630-5720 ==='
+          sed -n '5630,5720p' public/js/app.js
+          echo '=== applyThemeColor 11390-11460 ==='
+          sed -n '11390,11460p' public/js/app.js
+          echo '=== index settings end ==='
           L=$(grep -n 'id="settingsModal"' public/index.html | head -1 | cut -d: -f1)
-          sed -n "${L},$((L+80))p" public/index.html
-          } > inspect14.txt
+          sed -n "$((L+80)),$((L+140))p" public/index.html
+          echo '=== index scripts tail ==='
+          sed -n '1800,1825p' public/index.html
+          echo '=== app.js extras usage ==='
+          grep -n -E 'appState.extras|extras =' public/js/app.js | head -40
+          } > inspect14b.txt
           git config user.email 'bot@users.noreply.github.com'
           git config user.name 'inspect-bot'
-          git add inspect14.txt
-          git commit -m 'tmp: inspect14'
+          git add inspect14b.txt
+          git commit -m 'tmp: inspect14b'
           git push
