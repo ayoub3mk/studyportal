@@ -338,6 +338,7 @@ function applyUserData(u) {
         appState.theme = (u.extras && u.extras.theme) || 'navy';
         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
         appState.holidays = (u.extras && u.extras.holidays) || [];
+        appState.p15 = (u.extras && u.extras.p15) || null;
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
@@ -2146,7 +2147,7 @@ function switchTab(tab) {
     }
     
     currentTab = tab;
-    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
+    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator','reports'].forEach(function(x) {
      var el = document.getElementById('tab-'+x);
         if (el) el.classList.toggle('hidden', x !== tab);
     });
@@ -2679,7 +2680,8 @@ function saveState() {
             theme: appState.theme || 'orange',
             tutoringAttendance: appState.tutoringAttendance || {},
             holidays: appState.holidays || [],
-            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,
+            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null
         },
         lang: appState.lang,
         darkMode: appState.darkMode

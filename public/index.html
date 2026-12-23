@@ -724,6 +724,9 @@ tailwind.config = {
 <button onclick="switchTab('calculator')" data-tab="calculator" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-calculator me-1"></i> <span>الآلة الحاسبة</span>
 </button>
+<button onclick="switchTab('reports')" data-tab="reports" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-chart-line me-1"></i> <span>التقارير</span>
+</button>
         </div>
 
         <!-- تبويب قائمة المراجعة -->
@@ -898,6 +901,11 @@ tailwind.config = {
             </div>
 
         </section>
+
+    <!-- تبويب التقارير -->
+    <section id="tab-reports" class="hidden">
+        <div id="p15Dashboard"></div>
+    </section>
 
     <!-- تبويب دروس خصوصية -->
     <section id="tab-tutoring" class="hidden">
@@ -1814,6 +1822,7 @@ tailwind.config = {
 <script src="/js/p13.js?v=2"></script>
 <script src="/js/p13b.js?v=2"></script>
 <script src="/js/p14.js?v=1"></script>
+<script src="/js/p15.js?v=1"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
