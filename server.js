@@ -611,14 +611,28 @@ app.delete('/api/tutoring/items/:itemId', userAuthRequired, async function(req, 
     }
 });
 /* ============================================================
-   المساعد الذكي (Cloudflare Workers AI — Global API Key)
-   مجاني 100% — 10,000 طلب/يوم
+   المساعد الذكي — مزوّدات متعددة
+   Gemini (GEMINI_API_KEY) ← Groq (GROQ_API_KEY) ← Cloudflare
    ============================================================ */
+
+var GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+var GEMINI_MODELS = [
+    process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen'
+].filter(function(m, i, a) { return m && a.indexOf(m) === i; });
+
+var GROQ_API_KEY = process.env.GROQ_API_KEY;
+var GROQ_MODELS = [
+    process.env.GROQ_MODEL || 'openai/gpt-oss-120b',
+    'openai/gpt-oss-20b',
+    'qwen/qwen3.8-27b'
+].filter(function(m, i, a) { return m && a.indexOf(m) === i; });
 
 var CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
 var CF_EMAIL = process.env.CLOUDFLARE_EMAIL;
 var CF_API_KEY = process.env.CLOUDFLARE_API_KEY;
-var AI_ENABLED = !!(CF_ACCOUNT_ID && CF_EMAIL && CF_API_KEY);
 
 var CF_MODELS = [
     '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
@@ -626,10 +640,114 @@ var CF_MODELS = [
     '@cf/meta/llama-3.2-3b-instruct'
 ];
 
+var AI_PROVIDERS = [];
+if (GEMINI_API_KEY) AI_PROVIDERS.push('gemini');
+if (GROQ_API_KEY) AI_PROVIDERS.push('groq');
+if (CF_ACCOUNT_ID && CF_EMAIL && CF_API_KEY) AI_PROVIDERS.push('cloudflare');
+var AI_ENABLED = AI_PROVIDERS.length > 0;
+
 if (AI_ENABLED) {
-    console.log('✓ AI: Cloudflare Workers AI مفعّل');
+    console.log('✓ AI: المزوّدات المفعّلة: ' + AI_PROVIDERS.join('، '));
 } else {
-    console.log('⚠️ AI: مفاتيح Cloudflare مفقودة');
+    console.log('⚠️ AI: لا توجد مفاتيح (GEMINI_API_KEY أو GROQ_API_KEY أو Cloudflare)');
+}
+
+/* — Gemini (Google AI Studio): generateContent — */
+async function askGemini(systemPrompt, history) {
+    var contents = history.map(function(m) {
+        return {
+            role: m.role === 'user' ? 'user' : 'model',
+            parts: [{ text: m.content }]
+        };
+    });
+    for (var i = 0; i < GEMINI_MODELS.length; i++) {
+        var model = GEMINI_MODELS[i];
+        try {
+            var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+                method: 'POST',
+                headers: { 'x-goog-api-key': GEMINI_API_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    contents: contents,
+                    generationConfig: { temperature: 0.5, maxOutputTokens: 600 }
+                })
+            });
+            var data = await r.json().catch(function() { return {}; });
+            if (r.ok) {
+                var parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+                var text = parts.map(function(p) { return p.text || ''; }).join('').trim();
+                if (text) { console.log('✓ Gemini نجح:', model); return { text: text, model: model }; }
+            }
+            console.warn('⚠️ فشل Gemini', model, ':', (data.error && data.error.message) || ('HTTP ' + r.status));
+        } catch (e) {
+            console.warn('⚠️ استثناء Gemini', model, ':', e.message);
+        }
+    }
+    return null;
+}
+
+/* — Groq: OpenAI-compatible chat/completions — */
+async function askGroq(systemPrompt, history) {
+    var messages = [{ role: 'system', content: systemPrompt }].concat(history.map(function(m) {
+        return { role: m.role === 'user' ? 'user' : 'assistant', content: m.content };
+    }));
+    for (var i = 0; i < GROQ_MODELS.length; i++) {
+        var model = GROQ_MODELS[i];
+        try {
+            var r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + GROQ_API_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ model: model, messages: messages, max_tokens: 600, temperature: 0.5 })
+            });
+            var data = await r.json().catch(function() { return {}; });
+            if (r.ok && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) {
+                console.log('✓ Groq نجح:', model);
+                return { text: data.choices[0].message.content.trim(), model: model };
+            }
+            console.warn('⚠️ فشل Groq', model, ':', (data.error && data.error.message) || ('HTTP ' + r.status));
+        } catch (e) {
+            console.warn('⚠️ استثناء Groq', model, ':', e.message);
+        }
+    }
+    return null;
+}
+
+/* — Cloudflare Workers AI (احتياطي) — */
+async function askCloudflare(systemPrompt, history) {
+    var messages = [{ role: 'system', content: systemPrompt }].concat(history.map(function(m) {
+        return { role: m.role === 'user' ? 'user' : 'assistant', content: m.content };
+    }));
+    for (var i = 0; i < CF_MODELS.length; i++) {
+        var model = CF_MODELS[i];
+        try {
+            var r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + CF_ACCOUNT_ID + '/ai/run/' + model, {
+                method: 'POST',
+                headers: { 'X-Auth-Email': CF_EMAIL, 'X-Auth-Key': CF_API_KEY, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: messages, max_tokens: 600, temperature: 0.5 })
+            });
+            var data = await r.json().catch(function() { return {}; });
+            if (r.ok && data.result && data.result.response) {
+                console.log('✓ Cloudflare نجح:', model);
+                return { text: data.result.response, model: model };
+            }
+            console.warn('⚠️ فشل Cloudflare', model, ':', (data.errors && data.errors[0] && data.errors[0].message) || ('HTTP ' + r.status));
+        } catch (e) {
+            console.warn('⚠️ استثناء Cloudflare', model, ':', e.message);
+        }
+    }
+    return null;
+}
+
+async function askAI(systemPrompt, history) {
+    for (var i = 0; i < AI_PROVIDERS.length; i++) {
+        var p = AI_PROVIDERS[i];
+        var out = null;
+        if (p === 'gemini') out = await askGemini(systemPrompt, history);
+        else if (p === 'groq') out = await askGroq(systemPrompt, history);
+        else if (p === 'cloudflare') out = await askCloudflare(systemPrompt, history);
+        if (out) return { text: out.text, provider: p, model: out.model };
+    }
+    return null;
 }
 
 var aiChats = {};
@@ -717,63 +835,14 @@ app.post('/api/ai/chat', userAuthRequired, async function(req, res) {
 
         var systemPrompt = 
             'أنت مساعد دراسي للطالب ' + (req.userName || '') + 
-            ' (السنة الثانية ثانوي علوم). أجب مباشرة، موجزًا (3-5 أسطر)، بالعربية.' + ctx +
-            ' عند طلب تحليل الأداء استخدم النقاط والواجبات، وعند طلب خطة مراجعة استخدم الامتحانات والواجبات، وعند طلب تلخيص الملاحظات لخّصها، وعند طلب توليد أسئلة ولّد أسئلة من المواد.';
+            ' (السنة الثانية ثانوي علوم). أجب بالعربية مباشرة.' + ctx +
+            ' للأسئلة العادية: 3-5 أسطر موجزة. لخطة المراجعة أو القوائم: نقاط مرقمة قصيرة (حتى 10 أسطر).' +
+            ' عند تحليل الأداء استخدم النقاط والواجبات والامتحانات، وعند خطة المراجعة رتّب حسب الأقرب موعداً،' +
+            ' وعند تلخيص الملاحظات لخّصها في نقاط، وعند توليد الأسئلة ولّد 5 أسئلة من المواد مع إجابات قصيرة.';
 
-        var messages = [{ role: 'system', content: systemPrompt }];
-        chat.messages.slice(-6).forEach(function(m) {
-            messages.push({
-                role: m.role === 'user' ? 'user' : 'assistant',
-                content: m.content
-            });
-        });
+        var result = await askAI(systemPrompt, chat.messages.slice(-6));
 
-        var response = null;
-        var usedModel = '';
-        var lastErr = null;
-
-        for (var i = 0; i < CF_MODELS.length; i++) {
-            var currentModel = CF_MODELS[i];
-            try {
-                console.log('🤖 جرّب:', currentModel);
-                var url = 'https://api.cloudflare.com/client/v4/accounts/' + 
-                          CF_ACCOUNT_ID + '/ai/run/' + currentModel;
-
-                var r = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        'X-Auth-Email': CF_EMAIL,
-                        'X-Auth-Key': CF_API_KEY,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        messages: messages,
-                        max_tokens: 500,
-                        temperature: 0.5
-                    })
-                });
-
-                if (r.ok) {
-                    response = r;
-                    usedModel = currentModel;
-                    console.log('✓ نجح:', currentModel);
-                    break;
-                } else {
-                    var errData = await r.json().catch(function() { return {}; });
-                    var errMsg = (errData.errors && errData.errors[0] && errData.errors[0].message) 
-                              || (errData.error && errData.error.message) 
-                              || ('HTTP ' + r.status);
-                    console.warn('⚠️ فشل', currentModel, ':', errMsg);
-                    lastErr = new Error(errMsg);
-                }
-            } catch (e) {
-                console.warn('⚠️ استثناء', currentModel, ':', e.message);
-                lastErr = e;
-            }
-        }
-
-        if (!response) {
-            console.error('❌ كل الموديلات فشلت:', lastErr && lastErr.message);
+        if (!result) {
             return res.status(503).json({
                 ok: false,
                 error: 'ai_unavailable',
@@ -781,8 +850,8 @@ app.post('/api/ai/chat', userAuthRequired, async function(req, res) {
             });
         }
 
-        var data = await response.json();
-        var aiText = (data.result && data.result.response) || 'عذرًا، لم أستطع الإجابة.';
+        var aiText = result.text || 'عذرًا، لم أستطع الإجابة.';
+        var usedModel = result.provider + ':' + result.model;
 
         chat.messages.push({ role: 'model', content: aiText, timestamp: Date.now() });
 
@@ -790,6 +859,7 @@ app.post('/api/ai/chat', userAuthRequired, async function(req, res) {
             ok: true,
             reply: aiText,
             model: usedModel,
+            provider: result.provider,
             expiresAt: chat.expiresAt
         });
     } catch (err) {
@@ -830,7 +900,8 @@ app.get('/api/ai/status', userAuthRequired, async function(req, res) {
     res.json({
         ok: true,
         enabled: AI_ENABLED,
-        provider: 'cloudflare',
+        provider: AI_PROVIDERS[0] || null,
+        providers: AI_PROVIDERS,
         hasChat: !!aiChats[req.userId]
     });
 });

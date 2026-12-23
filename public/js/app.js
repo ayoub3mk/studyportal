@@ -9348,8 +9348,10 @@ function submitAIQuestion(e) {
         
        if (!data.ok) {
     var errMsg = data.message || 'خطأ';
-    if (data.error === 'ai_unavailable' || data.error === 'ai_not_configured') {
+    if (data.error === 'ai_unavailable') {
         errMsg = '⏳ المساعد مشغول، حاول بعد دقيقة';
+    } else if (data.error === 'ai_not_configured') {
+        errMsg = 'المساعد غير مفعّل حالياً.';
     }
     showToast('❌ ' + errMsg);
     aiState.messages.pop();

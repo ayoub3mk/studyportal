@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v53';
+var CACHE_NAME = 'study-portal-v54';
 var OFFLINE_DB_NAME = 'study-portal-offline';
 var OFFLINE_DB_VERSION = 2;
 var OFFLINE_SNAPSHOT_STORE = 'snapshots';
