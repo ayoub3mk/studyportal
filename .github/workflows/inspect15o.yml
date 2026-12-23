@@ -1,0 +1,17 @@
+name: inspect15o
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          ih=open('public/index.html',encoding='utf-8').read().splitlines()
+          for i in range(895,912):
+            print(i+1, repr(ih[i][:260]))
+          print('--- around 724-730')
+          for i in range(720,732):
+            print(i+1, repr(ih[i][:260]))
+          PY
