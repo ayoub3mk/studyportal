@@ -1,0 +1,333 @@
+=== app.js matches ===
+53:        try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+93:        try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+124:        try { if (CURRENT_ACCOUNT) localStorage.setItem('sp_users_' + CURRENT_ACCOUNT.id, JSON.stringify(CURRENT_USERS)); } catch (e) {}
+131:            var cached = CURRENT_ACCOUNT ? JSON.parse(localStorage.getItem('sp_users_' + CURRENT_ACCOUNT.id) || '[]') : [];
+305:        try { localStorage.setItem('sp_last_user', JSON.stringify({ userId: data.user.id, accountId: CURRENT_ACCOUNT && CURRENT_ACCOUNT.id })); } catch (e) {}
+346:        applyTheme();
+347:        applyThemeColor();
+355:function renderApp() {
+2137:function switchTab(tab) {
+2457:function openSettingsModal() {
+2479:function saveProfileSettings(e) {
+2611:function toggleDarkMode() {
+2613:    applyTheme();
+2616:function applyTheme() {
+2644:        try { localStorage.removeItem('acc_token'); } catch(e){}
+2653:function saveState() {
+3030:    applyTheme();
+3031:    applyThemeColor();
+3241:window.addEventListener('DOMContentLoaded', function(){
+3246:        var saved = localStorage.getItem('acc_token');
+3271:                try { localStorage.removeItem('acc_token'); } catch(err){}
+5660:var _originalOpenSettingsModal = openSettingsModal;
+5661:openSettingsModal = function() {
+5685:var _originalOpenSettingsModal2 = openSettingsModal;
+5686:openSettingsModal = function() {
+5691:window.addEventListener('DOMContentLoaded', function() {
+6038:            FOCUS.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+6139:    document.addEventListener('DOMContentLoaded', function() {
+6145:            var saved = localStorage.getItem('focus_float_position');
+6215:            localStorage.setItem('focus_float_position', JSON.stringify({
+6226:window.addEventListener('DOMContentLoaded', function() {
+6263:document.addEventListener('DOMContentLoaded', function() {
+6799:document.addEventListener('DOMContentLoaded', function() {
+8266:            try { dismissedId = localStorage.getItem('dismissed_announcement'); } catch(e) {}
+8301:/* إغلاق الإعلان (يُخزَّن في localStorage) */
+8305:            localStorage.setItem('dismissed_announcement', _currentAnnouncementId);
+8312:window.addEventListener('DOMContentLoaded', function() {
+10815:document.addEventListener('DOMContentLoaded', function() {
+10837:/* تعديل toggleDarkMode لحفظها على السيرفر */
+10838:var _originalToggleDarkMode = toggleDarkMode;
+10839:toggleDarkMode = function() {
+10845:    /* احفظ في localStorage كنسخة احتياطية */
+10847:        localStorage.setItem('darkMode', appState.darkMode ? '1' : '0');
+10852:window.addEventListener('DOMContentLoaded', function() {
+10854:        var saved = localStorage.getItem('darkMode');
+10857:            applyTheme();
+11121:        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+11416:    applyThemeColor();
+11424:function applyThemeColor() {
+11496:        try { localStorage.setItem('sp_fards', JSON.stringify(EXAM_SCHEDULE)); } catch (e) {}
+11506:        try { cached = JSON.parse(localStorage.getItem('sp_fards') || '[]'); } catch (e) { cached = []; }
+12590:document.addEventListener('DOMContentLoaded', function() {
+12600:        if (CURRENT_ACCOUNT) localStorage.setItem('sp_account', JSON.stringify(CURRENT_ACCOUNT));
+12609:        try { localStorage.setItem('sp_last_user', JSON.stringify({ userId: snap.user.id, accountId: CURRENT_ACCOUNT && CURRENT_ACCOUNT.id })); } catch (e) {}
+12617:    try { acc = JSON.parse(localStorage.getItem('sp_account') || 'null'); } catch (e) {}
+12623:    try { last = JSON.parse(localStorage.getItem('sp_last_user') || 'null'); } catch (e) {}
+12643:    try { return JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || '[]'); } catch (e) { return []; }
+12647:    try { localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q)); } catch (e) {}
+12746:        /* مزامنة الطابور في localStorage مع النسخة التي أرسلها الـ SW */
+=== applyTheme block ===
+function applyTheme() {
+    var icon = document.getElementById('themeIcon');
+    if (appState.darkMode) {
+        document.documentElement.classList.add('dark');
+        if (icon) icon.className = 'fa-solid fa-sun text-amber-400 text-xs';
+    } else {
+        document.documentElement.classList.remove('dark');
+        if (icon) icon.className = 'fa-solid fa-moon text-xs';
+    }
+}
+
+/* ============================================================
+   الجزء 22: التنقل
+   ============================================================ */
+function backToUsers() {
+    document.getElementById('app').classList.add('hidden');
+    document.getElementById('usersScreen').classList.remove('hidden');
+    CURRENT_USER = null;
+    if (SYNC_INTERVAL) { clearInterval(SYNC_INTERVAL); SYNC_INTERVAL = null; }
+    loadUsers();
+}
+
+function logoutAccount() {
+    if (!confirm('تسجيل الخروج من الحساب؟')) return;
+    fetch('/api/account/logout', { method:'POST', credentials:'include' })
+    .then(function(){ 
+        AUTH_TOKEN = null;
+        CURRENT_ACCOUNT = null;
+        try { localStorage.removeItem('acc_token'); } catch(e){}
+        location.reload();
+    })
+    .catch(function(){ location.reload(); });
+}
+
+/* ============================================================
+   الجزء 23: الحفظ على السيرفر
+   ============================================================ */
+function saveState() {
+    if (!CURRENT_USER) return Promise.resolve(false);
+    
+    /* مؤشر الحفظ (اختياري) */
+    if (typeof showSaveIndicator === 'function') {
+        showSaveIndicator();
+    }
+    
+    var body = {
+        name: CURRENT_USER.name,
+        avatar: CURRENT_USER.avatar,
+        grade: CURRENT_USER.grade,
+        term: CURRENT_USER.term,
+        examType: CURRENT_USER.examType,
+        schoolYear: CURRENT_USER.schoolYear,
+        subjects: appState.subjects,
+        timetable: appState.timetable,
+        homework: appState.homework,
+        preparation: appState.preparation,
+=== applyThemeColor block ===
+function applyThemeColor() {
+    var theme = appState.theme || 'navy';
+    if (theme === 'navy' || theme === 'orange') {
+        document.documentElement.removeAttribute('data-theme');
+    } else {
+        document.documentElement.setAttribute('data-theme', theme);
+    }
+}
+
+function updateThemeModalUI() {
+    var current = appState.theme || 'navy';
+    document.querySelectorAll('.theme-option').forEach(function(btn) {
+        var t = btn.getAttribute('data-theme');
+        var isActive = t === current;
+        btn.classList.toggle('border-brand-500', isActive);
+        btn.classList.toggle('bg-brand-50', isActive);
+        btn.classList.toggle('dark:bg-brand-950/30', isActive);
+        btn.classList.toggle('border-transparent', !isActive);
+    });
+}
+
+
+function closeWheelModal() {
+    document.getElementById('wheelModal').classList.add('hidden');
+    
+    var svg = document.getElementById('wheelSVG');
+    if (svg) {
+        svg.style.transition = 'none';
+        svg.style.transform = 'rotate(0deg)';
+        setTimeout(function() {
+            svg.style.transition = 'transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99)';
+        }, 50);
+    }
+    
+    wheelState.isSpinning = false;
+    wheelState.rotation = 0;
+    wheelState.lastResult = null;
+    
+    var spinBtn = document.getElementById('spinBtn');
+    if (spinBtn) {
+        spinBtn.disabled = false;
+        spinBtn.innerHTML = '<i class="fa-solid fa-rotate me-2"></i> أدر العجلة';
+    }
+}
+
+/* ============================================================
+=== dark override ===
+10835-   ============================================================ */
+10836-
+10837-/* تعديل toggleDarkMode لحفظها على السيرفر */
+10838:var _originalToggleDarkMode = toggleDarkMode;
+10839-toggleDarkMode = function() {
+10840:    _originalToggleDarkMode();
+10841-    /* احفظ على السيرفر */
+10842-    if (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) {
+10843-        saveState();
+10844-    }
+10845-    /* احفظ في localStorage كنسخة احتياطية */
+10846-    try {
+10847-        localStorage.setItem('darkMode', appState.darkMode ? '1' : '0');
+10848-    } catch(e) {}
+10849-};
+10850-
+10851-/* استرجاع الوضع الليلي عند التحميل */
+10852-window.addEventListener('DOMContentLoaded', function() {
+10853-    try {
+10854-        var saved = localStorage.getItem('darkMode');
+10855-        if (saved === '1' && !appState.darkMode) {
+10856-            appState.darkMode = true;
+10857-            applyTheme();
+10858-        }
+10859-    } catch(e) {}
+10860-    
+10861-    /* أغلق القائمة عند النقر خارجها */
+10862-    document.addEventListener('click', function(e) {
+10863-        var menu = document.getElementById('mobileMenu');
+10864-        var toggle = document.getElementById('mobileMenuToggle');
+10865-        if (!menu || menu.classList.contains('hidden')) return;
+10866-        if (menu.contains(e.target)) return;
+10867-        if (toggle && toggle.contains(e.target)) return;
+10868-        closeMobileMenu();
+10869-    });
+10870-});
+=== sounds ===
+6036-    try {
+6037-        if (!FOCUS.audioContext) {
+6038:            FOCUS.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+6039-        }
+6040-        
+6041-        var ctx = FOCUS.audioContext;
+6042-        var notes = [523.25, 659.25, 783.99]; /* C, E, G */
+6043-        
+6044-        notes.forEach(function(freq, i) {
+6045-            var osc = ctx.createOscillator();
+6046-            var gain = ctx.createGain();
+6047-            
+6048-            osc.type = 'sine';
+6049-            osc.frequency.value = freq;
+6050-            
+6051-            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+6052-            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+6053-            
+--
+11119-function playBadgeSound() {
+11120-    try {
+11121:        var ctx = new (window.AudioContext || window.webkitAudioContext)();
+11122-        [523.25, 659.25, 783.99, 1046.50].forEach(function(freq, i) {
+11123-            var osc = ctx.createOscillator(); var gain = ctx.createGain();
+11124-            osc.type = 'sine'; osc.frequency.value = freq;
+11125-            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+11126-            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
+11127-            osc.connect(gain); gain.connect(ctx.destination);
+11128-            osc.start(ctx.currentTime + i * 0.1);
+11129-            osc.stop(ctx.currentTime + i * 0.1 + 0.3);
+11130-        });
+11131-    } catch (e) {}
+11132-}
+11133-
+11134-/* فحص الشارات بعد أي مهمة */
+11135-function refreshBadgesAfterTask() {
+11136-    fetch('/api/badges/check', { method: 'POST', credentials: 'include' })
+=== index scripts ===
+27:<script src="https://cdn.tailwindcss.com"></script>
+28:<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+29:<script>
+1783:<script src="/js/i18n.js"></script>
+1784:<script src="/js/defaults.js"></script>
+1785:<script src="/js/state.js"></script>
+1786:<script src="/js/utils.js"></script>
+1812:<script src="/js/vendor/ably.min.js"></script>
+1813:<script src="/js/app.js?v=57"></script>
+1814:<script src="/js/p13.js?v=2"></script>
+1815:<script src="/js/p13b.js?v=2"></script>
+=== index settings ===
+<div id="settingsModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white" id="modalSettingsTitle">إعدادات المستخدم</h3>
+            <button onclick="closeSettingsModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="saveProfileSettings(event)" class="space-y-3">
+            <div class="flex flex-col items-center mb-2">
+                <img id="settingsAvatarPreview" class="w-16 h-16 rounded-2xl object-cover border-2 border-brand-500 bg-slate-100 dark:bg-slate-700" src="" alt="">
+                <input type="file" id="avatarFileInput" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden">
+                <button type="button" onclick="document.getElementById('avatarFileInput').click()" class="text-xs font-semibold text-brand-600 dark:text-brand-400 mt-2 hover:underline">تغيير الصورة</button>
+            </div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الاسم</label><input type="text" id="settingUsername" required class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+<!-- قسم الإشعارات -->
+<div class="bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-900/50 rounded-xl p-3 mt-2">
+    <button type="button" onclick="openNotificationsModal()" class="flex items-center gap-2 text-xs font-bold text-purple-700 dark:text-purple-300">
+        <i class="fa-solid fa-bell"></i> الإشعارات
+    </button>
+    <p class="text-[10px] text-purple-600 dark:text-purple-400 mt-1 ms-6">تذكير يومي + امتحانات</p>
+</div>
+
+<div class="bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900/50 rounded-xl p-3 mt-2">
+    <button type="button" onclick="openResetTutorialDialog()" class="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+        <i class="fa-solid fa-graduation-cap"></i> إعادة الجولة التعليمية
+    </button>
+    <p class="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 ms-6">أعد مشاهدة الإرشادات من البداية</p>
+</div>
+
+<div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-xl p-3 mt-2">
+    <button type="button" onclick="openChangePasswordModal()" class="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
+        <i class="fa-solid fa-key"></i> تغيير كلمة السر
+    </button>
+    <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1 ms-6">يتطلب كلمة السر القديمة</p>
+</div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">المستوى</label><input type="text" id="settingGrade" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الثلاثي</label><input type="text" id="settingTerm" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">نوع الامتحان</label>
+                <select id="settingExamType" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                    <option value="مراقبة">مراقبة</option>
+                    <option value="تأليفي">تأليفي</option>
+                    <option value="الاثنان معاً">الاثنان معاً</option>
+                </select>
+            </div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">السنة</label><input type="text" id="settingSchoolYear" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">بداية الأسبوع A</label><input type="date" id="settingWeekAStart" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">العطل المدرسية</label>
+                <div id="holidayList" class="space-y-2"></div>
+                <button type="button" onclick="addHolidayRow()" class="mt-2 w-full py-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-600 dark:text-slate-300"><i class="fa-solid fa-plus me-1"></i> إضافة عطلة</button>
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">تتجمّد أسابيع A/B خلال هذه الفترات.</p>
+            </div>
+            <div class="pt-3 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-700">
+                <button type="button" onclick="deleteCurrentUser()" class="text-xs font-bold text-red-600 dark:text-red-400 py-2 px-2 rounded-lg">حذف المستخدم</button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeSettingsModal()" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">حفظ</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- مودال إضافة/تعديل مادة -->
+<div id="subjectModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
+            <h3 id="subjectModalTitle" class="text-base font-bold text-slate-900 dark:text-white">إضافة مادة</h3>
+            <button onclick="closeSubjectModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <form onsubmit="saveSubject(event)" class="space-y-3">
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الاسم بالعربية</label>
+                <div class="flex gap-2">
+                    <input type="text" id="subjectTitleAr" required class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                    <button type="button" onclick="autoTranslate('subjectTitleAr')" class="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 hover:bg-brand-500 hover:text-white flex items-center justify-center"><i class="fa-solid fa-language text-sm"></i></button>
+                </div>
+            </div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">Nom en Français</label>
+                <div class="flex gap-2">
+                    <input type="text" id="subjectTitleFr" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+                    <button type="button" onclick="autoTranslate('subjectTitleFr')" class="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 hover:bg-brand-500 hover:text-white flex items-center justify-center"><i class="fa-solid fa-language text-sm"></i></button>
+                </div>
