@@ -18,7 +18,7 @@ PASS second template replaces content after confirm — "الخصائص:\n1. \n2
 PASS placeholder selection does not apply a template — "الخصائص:\n1. \n2. \n\nاستثناء"
 PASS [[note_id]] token inserted
 PASS saved note saved state
-FAIL notes list re-decorated after save
+PASS notes list re-decorated after save — links=2
 PASS PDF button present in notes tab
 PASS PDF button placed in tab header
 PASS PDF downloaded with expected filename — study-notes-2026-12-23.pdf
