@@ -1165,7 +1165,25 @@ app.post('/api/stats/goal', userAuthRequired, async function(req, res) {
 app.post('/api/stats/complete-task', userAuthRequired, async function(req, res) {
     try {
         var delta = parseInt(req.body.delta, 10) || 1;
-        var pointsToAdd = delta * 15;
+
+        /* مضاعف المكافآت النشط (إن وجد) */
+        var boostMult = 1;
+        if (delta > 0) {
+            try {
+                var rwCtx = await getRewards(req.userId);
+                var rwNow = Date.now();
+                var rwActive = (rwCtx.rewards.boosts || []).filter(function(b) { return b && b.expiresAt > rwNow; });
+                rwActive.forEach(function(b) { if ((b.mult || 1) > boostMult) boostMult = b.mult; });
+                if (rwActive.length !== (rwCtx.rewards.boosts || []).length) {
+                    rwCtx.rewards.boosts = rwActive;
+                    await saveRewards(req.userId, rwCtx.ud, rwCtx.extras, rwCtx.rewards);
+                }
+            } catch (e) {
+                console.error('Reward boost error:', e.message);
+                boostMult = 1;
+            }
+        }
+        var pointsToAdd = delta * 15 * boostMult;
         
         var today = new Date();
         var todayStr = today.getFullYear() + '-' + 
@@ -1291,6 +1309,7 @@ app.post('/api/stats/complete-task', userAuthRequired, async function(req, res) 
         res.json({
             ok: true,
             pointsAdded: pointsToAdd,
+            boostMult: boostMult,
             bonusPoints: bonusPoints,
             streakBonus: streakBonus,
             totalPoints: finalStats.points,
@@ -1479,6 +1498,228 @@ app.get('/api/stats/today', userAuthRequired, async function(req, res) {
         res.status(500).json({ error: 'server_error' });
     }
 });
+/* ============================================================
+   المكافآت (المرحلة 10): مستويات + صندوق يومي + متجر + مضاعفات
+   تُخزَّن حالة المكافآت في user_data.extras.rewards (بدون جدول جديد)
+   ============================================================ */
+
+var REWARD_LEVELS = [0, 150, 400, 750, 1200, 1800, 2600, 3600, 4900, 6500];
+
+var REWARD_SHOP = [
+    { id: 'boost2_30', name: 'مضاعف ×2 (30 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف لمدة 30 دقيقة', cost: 100, type: 'boost', mult: 2, minutes: 30, icon: 'fa-bolt' },
+    { id: 'boost3_15', name: 'مضاعف ×3 (15 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف ×3 لمدة 15 دقيقة', cost: 180, type: 'boost', mult: 3, minutes: 15, icon: 'fa-fire-flame-curved' },
+    { id: 'repair_discount', name: 'تخفيض الترميم 10 نقاط', desc: 'ينخفض سعر ترميم الأيام الفائتة 10 نقاط (الحد الأدنى 10)', cost: 150, type: 'repair', amount: 10, icon: 'fa-wrench' }
+];
+
+var REWARD_BOX = [
+    { type: 'points', amount: 20, weight: 30 },
+    { type: 'points', amount: 30, weight: 25 },
+    { type: 'points', amount: 50, weight: 15 },
+    { type: 'points', amount: 75, weight: 8 },
+    { type: 'boost', mult: 2, minutes: 20, weight: 15 },
+    { type: 'boost', mult: 3, minutes: 10, weight: 7 }
+];
+
+function rewardDateStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function rewardLevelInfo(points) {
+    points = points || 0;
+    var level = 1;
+    for (var i = 0; i < REWARD_LEVELS.length; i++) {
+        if (points >= REWARD_LEVELS[i]) level = i + 1;
+    }
+    var cur = REWARD_LEVELS[level - 1] || 0;
+    var next = REWARD_LEVELS[level] != null ? REWARD_LEVELS[level] : null;
+    return {
+        level: level,
+        levelPoints: cur,
+        nextLevelPoints: next,
+        progress: next ? Math.round((points - cur) / (next - cur) * 100) : 100
+    };
+}
+
+async function getRewards(userId) {
+    var ud = (await db.getUserData(userId)) || {};
+    var extras = parseJsonField(ud.extras, {});
+    var rw = extras.rewards || {};
+    if (!Array.isArray(rw.boosts)) rw.boosts = [];
+    if (!Array.isArray(rw.history)) rw.history = [];
+    if (!rw.lastBoxDay) rw.lastBoxDay = null;
+    rw.boxesOpened = rw.boxesOpened || 0;
+    rw.purchases = rw.purchases || 0;
+    return { ud: ud, extras: extras, rewards: rw };
+}
+
+async function saveRewards(userId, ud, extras, rewards) {
+    extras.rewards = rewards;
+    await db.saveUserData(userId, {
+        subjects: parseJsonField(ud.subjects, []),
+        timetable: parseJsonField(ud.timetable, {}),
+        homework: parseJsonField(ud.homework, []),
+        preparation: parseJsonField(ud.preparation, {}),
+        prepChecked: parseJsonField(ud.prep_checked, { date: null, checked: {} }),
+        extras: extras,
+        lang: ud.lang || 'ar',
+        darkMode: !!ud.dark_mode
+    });
+}
+
+function rewardPublic(rewards) {
+    return {
+        lastBoxDay: rewards.lastBoxDay || null,
+        boxesOpened: rewards.boxesOpened || 0,
+        purchases: rewards.purchases || 0,
+        boosts: rewards.boosts || [],
+        history: (rewards.history || []).slice(-10)
+    };
+}
+
+app.get('/api/rewards', userAuthRequired, async function(req, res) {
+    try {
+        var stats = await db.getUserStats(req.userId);
+        var points = stats.points || 0;
+        var ctx = await getRewards(req.userId);
+        var nowTs = Date.now();
+        var activeBoosts = ctx.rewards.boosts.filter(function(b) { return b && b.expiresAt > nowTs; });
+        if (activeBoosts.length !== ctx.rewards.boosts.length) {
+            ctx.rewards.boosts = activeBoosts;
+            await saveRewards(req.userId, ctx.ud, ctx.extras, ctx.rewards);
+        }
+        res.json({
+            ok: true,
+            points: points,
+            level: rewardLevelInfo(points),
+            canOpenBox: ctx.rewards.lastBoxDay !== rewardDateStr(),
+            rewards: rewardPublic(ctx.rewards),
+            shop: REWARD_SHOP,
+            levels: REWARD_LEVELS
+        });
+    } catch (err) {
+        console.error('Get rewards error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+
+/* صندوق يومي — مرة واحدة في اليوم */
+app.post('/api/rewards/box', userAuthRequired, async function(req, res) {
+    try {
+        var todayStr = rewardDateStr();
+        var ctx = await getRewards(req.userId);
+        if (ctx.rewards.lastBoxDay === todayStr) {
+            return res.status(400).json({ ok: false, error: 'already_claimed', message: 'فتحت صندوق اليوم. عد غداً.' });
+        }
+
+        var totalW = REWARD_BOX.reduce(function(s, r) { return s + r.weight; }, 0);
+        var roll = Math.random() * totalW;
+        var picked = REWARD_BOX[0];
+        for (var i = 0; i < REWARD_BOX.length; i++) {
+            roll -= REWARD_BOX[i].weight;
+            if (roll <= 0) { picked = REWARD_BOX[i]; break; }
+        }
+
+        var reward = {};
+        if (picked.type === 'points') {
+            await db.updateUserPoints(req.userId, picked.amount);
+            reward = { type: 'points', amount: picked.amount, label: '+' + picked.amount + ' نقطة' };
+        } else {
+            var boost = {
+                mult: picked.mult,
+                minutes: picked.minutes,
+                expiresAt: Date.now() + picked.minutes * 60000,
+                label: 'مضاعف ×' + picked.mult + ' (' + picked.minutes + ' دقيقة)'
+            };
+            ctx.rewards.boosts.push(boost);
+            reward = { type: 'boost', mult: picked.mult, minutes: picked.minutes, label: boost.label };
+        }
+
+        ctx.rewards.lastBoxDay = todayStr;
+        ctx.rewards.boxesOpened = (ctx.rewards.boxesOpened || 0) + 1;
+        ctx.rewards.history.push({ day: todayStr, label: reward.label, ts: Date.now() });
+        if (ctx.rewards.history.length > 50) ctx.rewards.history = ctx.rewards.history.slice(-50);
+        await saveRewards(req.userId, ctx.ud, ctx.extras, ctx.rewards);
+
+        var stats = await db.getUserStats(req.userId);
+        var points = stats.points || 0;
+        res.json({
+            ok: true,
+            reward: reward,
+            points: points,
+            level: rewardLevelInfo(points),
+            canOpenBox: false,
+            rewards: rewardPublic(ctx.rewards)
+        });
+    } catch (err) {
+        console.error('Open box error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+
+/* شراء من متجر النقاط */
+app.post('/api/rewards/buy', userAuthRequired, async function(req, res) {
+    try {
+        var itemId = (req.body && req.body.itemId) || '';
+        var item = null;
+        for (var i = 0; i < REWARD_SHOP.length; i++) {
+            if (REWARD_SHOP[i].id === itemId) { item = REWARD_SHOP[i]; break; }
+        }
+        if (!item) return res.status(400).json({ ok: false, error: 'unknown_item', message: 'عنصر غير معروف' });
+
+        var stats = await db.getUserStats(req.userId);
+        var points = stats.points || 0;
+        if (points < item.cost) {
+            return res.status(400).json({ ok: false, error: 'not_enough_points', message: 'نقاطك غير كافية', have: points, needed: item.cost });
+        }
+
+        await db.updateUserPoints(req.userId, -item.cost);
+
+        var ctx = await getRewards(req.userId);
+        ctx.rewards.boosts = (ctx.rewards.boosts || []).filter(function(b) { return b && b.expiresAt > Date.now(); });
+
+        if (item.type === 'boost') {
+            ctx.rewards.boosts.push({
+                mult: item.mult,
+                minutes: item.minutes,
+                expiresAt: Date.now() + item.minutes * 60000,
+                label: item.name
+            });
+        } else if (item.type === 'repair') {
+            var curCost = stats.repair_cost || 20;
+            var newCost = Math.max(10, curCost - (item.amount || 10));
+            await db.saveUserStats(req.userId, {
+                points: Math.max(0, points - item.cost),
+                currentStreak: stats.current_streak || 0,
+                longestStreak: stats.longest_streak || 0,
+                lastCompletedDay: stats.last_completed_day,
+                repairCost: newCost,
+                repairCount: stats.repair_count || 0,
+                lastRepairDay: stats.last_repair_day
+            });
+        }
+
+        ctx.rewards.purchases = (ctx.rewards.purchases || 0) + 1;
+        ctx.rewards.history.push({ day: rewardDateStr(), label: 'شراء: ' + item.name + ' (-' + item.cost + ')', ts: Date.now() });
+        if (ctx.rewards.history.length > 50) ctx.rewards.history = ctx.rewards.history.slice(-50);
+        await saveRewards(req.userId, ctx.ud, ctx.extras, ctx.rewards);
+
+        var finalStats = await db.getUserStats(req.userId);
+        var finalPoints = finalStats.points || 0;
+        res.json({
+            ok: true,
+            item: { id: item.id, name: item.name },
+            points: finalPoints,
+            level: rewardLevelInfo(finalPoints),
+            repairCost: finalStats.repair_cost || 20,
+            rewards: rewardPublic(ctx.rewards)
+        });
+    } catch (err) {
+        console.error('Buy reward error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+
 /* ============================================================
    نظام تسجيل النتائج الفعلية
    ============================================================ */

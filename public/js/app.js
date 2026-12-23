@@ -4082,6 +4082,7 @@ var _originalEnterUserApp2 = enterUserApp;
 enterUserApp = function() {
     _originalEnterUserApp2();
     loadStats();
+    if (typeof loadRewards === 'function') loadRewards();
     /* إشعار الأيام الفائتة بعد 2 ثانية */
     setTimeout(function() {
         var missed = CURRENT_STATS.missedDays || [];
@@ -4096,6 +4097,138 @@ var _originalSwitchTab2 = switchTab;
 switchTab = function(tab) {
     _originalSwitchTab2(tab);
     if (tab === 'progress') renderStats();
+};
+
+/* ============================================================
+   الجزء 39: المكافآت (مستويات + صندوق يومي + متجر + مضاعفات)
+   ============================================================ */
+var rewardsState = { points: 0, level: null, canOpenBox: true, rewards: { boosts: [], history: [], boxesOpened: 0, purchases: 0 }, shop: [], levels: [] };
+
+function loadRewards() {
+    fetch('/api/rewards', { credentials: 'include' })
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(data) {
+        if (!data || !data.ok) return;
+        rewardsState = data;
+        renderRewards();
+    })
+    .catch(function(err) { console.error('Load rewards error:', err); });
+}
+
+function renderRewards() {
+    var d = rewardsState;
+    if (!d) return;
+    var lvl = d.level || { level: 1, progress: 0, nextLevelPoints: 150 };
+    setText('rewardLevelBadge', 'المستوى ' + lvl.level);
+    setText('rewardLevelText', 'المستوى ' + lvl.level + ' — ' + (d.points || 0) + ' نقطة');
+    setText('rewardLevelNext', lvl.nextLevelPoints != null ? ('المستوى التالي عند ' + lvl.nextLevelPoints + ' نقطة') : 'أعلى مستوى!');
+    var bar = document.getElementById('rewardLevelBar');
+    if (bar) bar.style.width = Math.max(0, Math.min(100, lvl.progress || 0)) + '%';
+
+    var boxBtn = document.getElementById('rewardBoxBtn');
+    if (boxBtn) boxBtn.disabled = !d.canOpenBox;
+    setText('rewardBoxHint', d.canOpenBox ? 'افتح صندوقك واربح نقاطاً أو مضاعفاً' : 'فتحت صندوق اليوم — عد غداً');
+
+    /* المضاعفات النشطة */
+    var boostsBox = document.getElementById('rewardActiveBoosts');
+    if (boostsBox) {
+        var now = Date.now();
+        var active = ((d.rewards && d.rewards.boosts) || []).filter(function(b) { return b.expiresAt > now; });
+        if (active.length) {
+            boostsBox.classList.remove('hidden');
+            boostsBox.innerHTML = active.map(function(b) {
+                var mins = Math.max(1, Math.ceil((b.expiresAt - now) / 60000));
+                return '<div class="flex items-center justify-between mb-2 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50">' +
+                    '<span class="text-xs font-black text-amber-700 dark:text-amber-300"><i class="fa-solid fa-bolt me-1"></i>' + escapeHtml(b.label || ('مضاعف ×' + b.mult)) + '</span>' +
+                    '<span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">باقي ' + mins + ' دقيقة</span></div>';
+            }).join('');
+        } else {
+            boostsBox.classList.add('hidden');
+            boostsBox.innerHTML = '';
+        }
+    }
+
+    /* المتجر */
+    var shop = document.getElementById('rewardShopList');
+    if (shop) {
+        shop.innerHTML = '';
+        (d.shop || []).forEach(function(it) {
+            var can = (d.points || 0) >= it.cost;
+            var card = document.createElement('div');
+            card.className = 'rounded-xl border border-slate-200 dark:border-slate-700 p-3 flex flex-col gap-2';
+            card.innerHTML =
+                '<div class="flex items-center gap-2"><i class="fa-solid ' + escapeHtml(it.icon || 'fa-star') + ' text-brand-500"></i><p class="font-black text-xs text-slate-900 dark:text-white">' + escapeHtml(it.name) + '</p></div>' +
+                '<p class="text-[10px] text-slate-500 dark:text-slate-400 leading-relaxed flex-1">' + escapeHtml(it.desc || '') + '</p>' +
+                '<button class="px-2 py-1.5 rounded-lg text-[11px] font-bold text-white ' + (can ? 'bg-brand-600 hover:bg-brand-700' : 'bg-slate-400 cursor-not-allowed') + '"' + (can ? '' : ' disabled') + '>' +
+                '<i class="fa-solid fa-star me-1"></i>' + it.cost + ' نقطة</button>';
+            var btn = card.querySelector('button');
+            if (btn && can) btn.onclick = function() { buyReward(it.id); };
+            shop.appendChild(card);
+        });
+    }
+
+    /* السجل */
+    var hist = document.getElementById('rewardHistory');
+    if (hist) {
+        var h = (d.rewards && d.rewards.history) || [];
+        if (!h.length) { hist.innerHTML = ''; return; }
+        hist.innerHTML = '<p class="text-[10px] font-bold text-slate-400 mb-1">آخر المكافآت</p><ul class="space-y-1">' +
+            h.slice().reverse().slice(0,5).map(function(x) {
+                return '<li class="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between"><span>' + escapeHtml(x.label || '') + '</span><span class="text-slate-400">' + escapeHtml(x.day || '') + '</span></li>';
+            }).join('') + '</ul>';
+    }
+}
+
+function openRewardBox() {
+    var btn = document.getElementById('rewardBoxBtn');
+    if (btn) btn.disabled = true;
+    fetch('/api/rewards/box', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include' })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (!data.ok) {
+            showToast('❌ ' + (data.message || 'تعذر فتح الصندوق'));
+            loadRewards();
+            return;
+        }
+        showToast('🎁 ' + (data.reward && data.reward.label ? data.reward.label : 'مكافأة!'));
+        rewardsState.points = data.points;
+        rewardsState.level = data.level;
+        rewardsState.canOpenBox = data.canOpenBox;
+        rewardsState.rewards = data.rewards;
+        renderRewards();
+        CURRENT_STATS.points = data.points;
+        renderStats();
+    })
+    .catch(function() { showToast('❌ خطأ في الاتصال'); if (btn) btn.disabled = false; });
+}
+
+function buyReward(itemId) {
+    var item = (rewardsState.shop || []).filter(function(x) { return x.id === itemId; })[0];
+    if (!item) return;
+    if (!confirm('شراء «' + item.name + '» بـ ' + item.cost + ' نقطة؟')) return;
+    fetch('/api/rewards/buy', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ itemId: itemId }) })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (!data.ok) {
+            var m = data.message || 'خطأ';
+            if (data.error === 'not_enough_points' && data.have != null) m = 'نقاطك غير كافية (' + data.have + '/' + data.needed + ' نقطة)';
+            showToast('❌ ' + m);
+            return;
+        }
+        showToast('✓ تم شراء ' + item.name);
+        rewardsState.points = data.points;
+        rewardsState.level = data.level;
+        rewardsState.rewards = data.rewards;
+        renderRewards();
+        loadStats();
+    })
+    .catch(function() { showToast('❌ خطأ في الاتصال'); });
+}
+
+var _originalSwitchTab3 = switchTab;
+switchTab = function(tab) {
+    _originalSwitchTab3(tab);
+    if (tab === 'progress') { renderRewards(); loadRewards(); }
 };
 
 /* تحميل قائمة التدارك */
