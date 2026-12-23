@@ -1,0 +1,70 @@
+name: inspect-p13
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect-p13.yml'
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract snippets
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const lines = fs.readFileSync('public/js/app.js', 'utf8').split('\n');
+          function addFn(name, max) {
+            let out = '';
+            for (let i = 0; i < lines.length; i++) {
+              const re = new RegExp('^(async )?function ' + name + '\\b');
+              if (re.test(lines[i])) {
+                out += '\n===== FN ' + name + ' @' + (i+1) + ' =====\n';
+                let depth = 0, started = false;
+                for (let j = i; j < Math.min(lines.length, i + max); j++) {
+                  out += (j+1) + ': ' + lines[j] + '\n';
+                  for (const ch of lines[j]) { if (ch === '{') { depth++; started = true; } else if (ch === '}') depth--; }
+                  if (started && depth <= 0) break;
+                }
+                return out;
+              }
+            }
+            return '\n===== FN ' + name + ' NOT FOUND =====\n';
+          }
+          let out = '';
+          ['renderItemRow','renderMemorizationItemRow','getItemsContainer','renderNotes','openNoteModal','findSubjectById','subjectNameById','displayName','escapeHtml','showToast','saveState','saveData'].forEach(function(n) { out += addFn(n, 160); });
+          function ctx(p, max, before, after) {
+            let res = '', c = 0;
+            for (let i = 0; i < lines.length && c < max; i++) {
+              if (lines[i].includes(p)) {
+                res += '\n===== CTX ' + p + ' @' + (i+1) + ' =====\n';
+                for (let j = Math.max(0, i - before); j <= Math.min(lines.length - 1, i + after); j++) res += (j+1) + ': ' + lines[j] + '\n';
+                c++;
+              }
+            }
+            if (!c) res += '\n===== CTX ' + p + ' NOT FOUND =====\n';
+            return res;
+          }
+          out += ctx('subject-item-row', 4, 12, 20);
+          out += ctx('data-item-index', 4, 10, 12);
+          out += ctx('notesList', 3, 8, 12);
+          out += ctx('notesSearch', 2, 3, 6);
+          out += ctx('notesFilter', 3, 3, 8);
+          out += ctx('editingNoteId', 3, 3, 6);
+          out += ctx('data-p13-', 6, 4, 6);
+          out += ctx('openNoteModal', 8, 3, 6);
+          out += ctx('tab-notes', 3, 4, 12);
+          const idx = fs.readFileSync('public/index.html', 'utf8').split('\n');
+          out += '\n===== index scripts =====\n';
+          idx.forEach(function(l, i) { if (l.includes('<script')) out += (i+1) + ': ' + l.trim() + '\n'; });
+          fs.writeFileSync('inspect13.txt', out);
+          console.log('done', out.length);
+          NODE
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add inspect13.txt
+          git commit -m "chore: temporary inspect p13 (auto)"
+          git push
