@@ -815,7 +815,7 @@ module.exports = {
 };
 
 ===== index lines =====
-3526
+3535
 
 ===== index sidebar tabs =====
 --- line 360 ---
@@ -953,7 +953,7 @@ module.exports = {
 <button onclick="switchTab('notes')" data-tab="notes" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
 
 ===== index section tab-extract =====
---- line 1211 ---
+--- line 1219 ---
 </section>
 <!-- ===== تبويب الاستخراج حسب المدة ===== -->
 <section id="tab-extract" class="hidden">
@@ -1015,7 +1015,7 @@ module.exports = {
 </html>
 
 ===== index settings modal tail =====
---- line 1559 ---
+--- line 1567 ---
 <div id="settingsModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
@@ -1028,10 +1028,10 @@ module.exports = {
                 <input type="file" id="avatarFileInput" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden">
 
 ===== app.js lines =====
-14083
+14085
 
 ===== app switchTab =====
---- line 2137 ---
+--- line 2138 ---
    الجزء 17: التبويبات
    ============================================================ */
 function switchTab(tab) {
@@ -1046,7 +1046,7 @@ function switchTab(tab) {
     }
     
     currentTab = tab;
-    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
+    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator','reports'].forEach(function(x) {
      var el = document.getElementById('tab-'+x);
         if (el) el.classList.toggle('hidden', x !== tab);
     });
@@ -1106,7 +1106,7 @@ function renderSmartAssistant() {
     
 
 ===== app saveState extras =====
---- line 2673 ---
+--- line 2674 ---
         subjects: appState.subjects,
         timetable: appState.timetable,
         homework: appState.homework,
@@ -1121,7 +1121,8 @@ function renderSmartAssistant() {
             theme: appState.theme || 'orange',
             tutoringAttendance: appState.tutoringAttendance || {},
             holidays: appState.holidays || [],
-            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,
+            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -1146,8 +1147,7 @@ function renderSmartAssistant() {
         if (ok) { console.log('✓ تم الحفظ'); offlinePendingSync = false; offlineSaveSnapshot(snapUser, false); }
         offlineUpdateIndicator();
         return ok;
-    }).catch(function(err){ console.error('Save error:', err); offlineUpdateIndicator(); offlineRequestBackgroundSync(); return false; });
---- line 12548 ---
+--- line 12550 ---
         subjects: body.subjects,
         timetable: body.timetable,
         homework: body.homework,
@@ -1210,6 +1210,7 @@ function applyUserData(u) {
         appState.theme = (u.extras && u.extras.theme) || 'navy';
         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
         appState.holidays = (u.extras && u.extras.holidays) || [];
+        appState.p15 = (u.extras && u.extras.p15) || null;
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
@@ -1232,10 +1233,9 @@ function renderApp() {
     document.getElementById('viewUserExamType').textContent = CURRENT_USER.examType || '—';
     document.getElementById('viewUserTerm').textContent = CURRENT_USER.term || '—';
     document.getElementById('viewUserSchoolYear').textContent = CURRENT_USER.schoolYear || '—';
-    document.getElementById('viewUserAvatar').src = CURRENT_USER.avatar || DEFAULT_AVATAR;
 
 ===== app showToast =====
---- line 4025 ---
+--- line 4027 ---
 /* إشعار صغير */
 function showToast(msg) {
     var toast = document.createElement('div');
@@ -1254,7 +1254,7 @@ function showToast(msg) {
    ربط المهام بنظام النقاط
 
 ===== app openSettingsModal =====
---- line 2457 ---
+--- line 2458 ---
 }
 function openSettingsModal() {
     if (!CURRENT_USER) return;
@@ -1283,10 +1283,11 @@ function saveProfileSettings(e) {
     var newName = document.getElementById('settingUsername').value.trim();
 
 ===== app p14 wrappers =====
---- line 2682 ---
+--- line 2683 ---
             tutoringAttendance: appState.tutoringAttendance || {},
             holidays: appState.holidays || [],
-            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,
+            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -1297,10 +1298,9 @@ function saveProfileSettings(e) {
     offlinePendingSync = true;
     if (navigator.onLine === false) {
         offlineUpdateIndicator();
-        offlineRequestBackgroundSync();
 
 ===== app renderApp =====
---- line 355 ---
+--- line 356 ---
    ============================================================ */
 function renderApp() {
     document.getElementById('userNameHeader').textContent = CURRENT_USER.name;
@@ -1486,7 +1486,7 @@ renderSubjects = function() {
 };
 
 ===== app homework object =====
---- line 2095 ---
+--- line 2096 ---
     if (!h) return;
     h.completed = !h.completed;
     h.completedAt = h.completed ? Date.now() : null;
@@ -1495,7 +1495,7 @@ renderSubjects = function() {
     saveState();
 }
 function deleteHw(id) {
---- line 6870 ---
+--- line 6872 ---
     (appState.homework || []).forEach(function(h) {
         if (h.completed) {
             if (!h.completedAt) {
@@ -1504,7 +1504,7 @@ function deleteHw(id) {
             } else if (now - h.completedAt >= LIMIT) {
                 changed = true;
                 return;                   /* لا تحتفظ به */
---- line 6871 ---
+--- line 6873 ---
         if (h.completed) {
             if (!h.completedAt) {
                 h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
@@ -1513,7 +1513,7 @@ function deleteHw(id) {
                 changed = true;
                 return;                   /* لا تحتفظ به */
             }
---- line 6873 ---
+--- line 6875 ---
                 h.completedAt = now;      /* واجب منجز قديم: يبدأ العد من الآن */
                 changed = true;
             } else if (now - h.completedAt >= LIMIT) {
