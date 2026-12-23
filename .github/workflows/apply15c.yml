@@ -1,0 +1,9 @@
+name: apply15c
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  x:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
