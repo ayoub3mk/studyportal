@@ -1,0 +1,16 @@
+name: patch-sw
+on: workflow_dispatch
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python .github/scripts/patch-sw.py
+      - run: |
+          git config user.name Freebuff
+          git config user.email noreply@freebuff.com
+          git add -A
+          git commit -m "bump cache name v69" || echo nochange
+          git push
