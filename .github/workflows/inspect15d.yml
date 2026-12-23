@@ -1,0 +1,27 @@
+name: inspect15d
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          h=open('public/index.html',encoding='utf-8').read().splitlines()
+          start=next(i for i,l in enumerate(h,1) if 'id="tab-stats"' in l)
+          end=next(i for i in range(start+1,len(h)+1) if '</section>' in h[i-1])
+          print('START',start,'END',end)
+          for j in range(start,end+2):
+            print(j, h[j-1].strip()[:220])
+          print('--- wael nav stats line ---')
+          for i,l in enumerate(h,1):
+            if 'data-tab="stats"' in l and 'wael-nav-btn' in l:
+              print(i, l.strip()[:260])
+          print('--- tab-btn stats block ---')
+          for i,l in enumerate(h,1):
+            if 'data-tab="stats"' in l and 'tab-btn' in l:
+              print(i, l.strip()[:260])
+              for j in range(i,i+4):
+                print(j+1, h[j].strip()[:260])
+          PY
