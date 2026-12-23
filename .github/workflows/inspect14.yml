@@ -13,26 +13,15 @@ jobs:
       - name: Extract
         run: |
           {
-          echo '=== settings functions 2440-2540 ==='
-          sed -n '2440,2540p' public/js/app.js
-          echo '=== toggleDark 2600-2640 ==='
-          sed -n '2600,2640p' public/js/app.js
-          echo '=== renderApp 340-400 ==='
-          sed -n '340,400p' public/js/app.js
-          echo '=== settings wrappers 5630-5720 ==='
-          sed -n '5630,5720p' public/js/app.js
-          echo '=== applyThemeColor 11390-11460 ==='
-          sed -n '11390,11460p' public/js/app.js
-          echo '=== index settings end ==='
-          L=$(grep -n 'id="settingsModal"' public/index.html | head -1 | cut -d: -f1)
-          sed -n "$((L+80)),$((L+140))p" public/index.html
-          echo '=== index scripts tail ==='
-          sed -n '1800,1825p' public/index.html
-          echo '=== app.js extras usage ==='
-          grep -n -E 'appState.extras|extras =' public/js/app.js | head -40
-          } > inspect14b.txt
+          echo '=== extras in app.js ==='
+          grep -n 'extras' public/js/app.js | head -60
+          echo '=== saveState body 2685-2780 ==='
+          sed -n '2685,2780p' public/js/app.js
+          echo '=== loadUserData 250-350 ==='
+          sed -n '250,350p' public/js/app.js
+          } > inspect14c.txt
           git config user.email 'bot@users.noreply.github.com'
           git config user.name 'inspect-bot'
-          git add inspect14b.txt
-          git commit -m 'tmp: inspect14b'
+          git add inspect14c.txt
+          git commit -m 'tmp: inspect14c'
           git push
