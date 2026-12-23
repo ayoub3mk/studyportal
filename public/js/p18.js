@@ -114,14 +114,24 @@ function togglePush(){
  var c=cfg();
  if(c.push){var oldSub=null;try{oldSub=JSON.parse(localStorage.getItem('p18PushSub')||'null');}catch(e){}c.push=false;saveCfg(c);try{localStorage.removeItem('p18PushSub');}catch(e){}fetch('/api/push/unsubscribe',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:oldSub&&oldSub.endpoint?oldSub.endpoint:null})}).catch(function(){});renderPush();showToastSafe('تم إلغاء الاشتراك');return;}
  if(!pushAvailable()){showToastSafe('Web Push غير متاح (VAPID غير مضبوط)');return;}
- navigator.serviceWorker.ready.then(function(reg){
-  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vapidKey())});
- }).then(function(sub){
-  c.push=true;saveCfg(c);
-  try{localStorage.setItem('p18PushSub',JSON.stringify(sub));}catch(e){}
-  fetch('/api/push/subscribe',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub})}).catch(function(){});
-  renderPush();showToastSafe('تم الاشتراك');
- }).catch(function(){c.push=false;saveCfg(c);renderPush();showToastSafe('فشل الاشتراك — Web Push غير متاح');});
+ if(!('Notification' in window)){showToastSafe('المتصفح لا يدعم الإشعارات');return;}
+ function doSubscribe(){
+  navigator.serviceWorker.ready.then(function(reg){
+   return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vapidKey())});
+  }).then(function(sub){
+   c.push=true;saveCfg(c);
+   try{localStorage.setItem('p18PushSub',JSON.stringify(sub));}catch(e){}
+   fetch('/api/push/subscribe',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub})}).then(function(r){return r.json().catch(function(){return {};});}).then(function(d){if(!(d&&d.ok)){showToastSafe('فشل حفظ الاشتراك على الخادم');}}).catch(function(){});
+   renderPush();showToastSafe('تم الاشتراك');
+  }).catch(function(err){c.push=false;saveCfg(c);renderPush();var msg=(err&&err.message)?err.message:String(err);console.error('Push subscribe error:',err);showToastSafe('فشل الاشتراك: '+msg);});
+ }
+ if(Notification.permission==='granted'){doSubscribe();}
+ else if(Notification.permission==='denied'){showToastSafe('تم رفض الإشعارات في المتصفح');}
+ else {
+  Notification.requestPermission().then(function(p){
+   if(p==='granted')doSubscribe();else showToastSafe('لم يتم منح إذن الإشعارات');
+  }).catch(function(){showToastSafe('فشل طلب إذن الإشعارات');});
+ }
 }
 function testPush(){
  try{
