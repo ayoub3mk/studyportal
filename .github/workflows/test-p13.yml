@@ -13,45 +13,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Apply phase 13 review fixes
+      - name: Patch harness diagnostics
         run: |
           node - <<'NODE'
           const fs = require('fs');
-          function patch(file, edits) {
-            let s = fs.readFileSync(file, 'utf8');
-            for (const e of edits) {
-              if (e.re) {
-                if (!e.re.test(s)) throw new Error('REGEX NOT FOUND in ' + file + ': ' + e.re);
-                s = s.replace(e.re, e.out);
-              } else {
-                if (!s.includes(e.from)) throw new Error('ANCHOR NOT FOUND in ' + file + ': ' + e.from.slice(0, 70));
-                s = s.replace(e.from, e.to);
-              }
-            }
-            fs.writeFileSync(file, s);
-            console.log('patched', file);
+          let s = fs.readFileSync('p13-test/stubs.js', 'utf8');
+          if (!s.includes('function renderMemorizationItemRow')) {
+            const marker = 'function renderSubjects() {';
+            if (!s.includes(marker)) throw new Error('stubs marker missing');
+            s = s.replace(marker, "function renderMemorizationItemRow(subjId, item, idx, search, filter) {\n    var h = '<div class=\"subject-item-row rounded-lg hover:bg-slate-50 group/item mb-1 border border-transparent hover:border-slate-200 transition-colors\" data-subject-id=\"' + subjId + '\" data-section-key=\"\" data-item-index=\"' + idx + '\">';\n    h += '<div class=\"flex items-center gap-1.5 py-1 px-2\">';\n    h += '<button class=\"px-2 py-1.5 rounded-lg border text-[10px] font-bold bg-amber-50 border-amber-200\"><i class=\"fa-solid fa-brain\"></i><span>حفظ</span></button>';\n    h += '<input type=\"text\" value=\"' + escapeHtml(item.code || '') + '\" class=\"flex-1 min-w-0 text-[11px] font-semibold bg-transparent border-b border-slate-200 py-1 px-1\">';\n    h += '<button class=\"text-slate-300 text-xs px-1\"><i class=\"fa-solid fa-trash-can\"></i></button>';\n    h += '</div></div>';\n    return h;\n}\n\n" + marker);
+            fs.writeFileSync('p13-test/stubs.js', s);
+            console.log('stubs patched');
           }
-          patch('public/js/p13.js', [{ from: "            var line = row.firstElementChild;\n", to: "            var second = row.children && row.children[1];\n            var line = (second && second.classList && second.classList.contains('flex')) ? second : row.firstElementChild;\n" }]);
-          patch('public/js/p13b.js', [
-            { from: "function p13ApplyNoteTemplate(idx) {\n    var sel = document.getElementById('p13NoteTpl');\n    var t = p13NoteTplList[Number(idx)];\n    if (!t) return;", to: "function p13ApplyNoteTemplate(idx) {\n    var sel = document.getElementById('p13NoteTpl');\n    if (idx === '' || idx == null) return;\n    var t = p13NoteTplList[parseInt(idx, 10)];\n    if (!t) { if (sel) sel.value = ''; return; }" },
-            { re: /\np13bStyle\(\);\s*$/, out: "\nif (typeof switchTab === 'function') {\n    var _p13OrigSwitchTab = switchTab;\n    switchTab = function() {\n        var r = _p13OrigSwitchTab.apply(this, arguments);\n        try { p13DecorateNotes(); } catch (e) { console.warn('p13 switchTab decorate error', e); }\n        return r;\n    };\n}\n\np13bStyle();\n" }
-          ]);
-          patch('public/index.html', [
-            { from: '/js/p13.js?v=1', to: '/js/p13.js?v=2' },
-            { from: '/js/p13b.js?v=1', to: '/js/p13b.js?v=2' }
-          ]);
-          patch('public/service-worker.js', [{ from: 'study-portal-v64', to: 'study-portal-v65' }]);
+          let t = fs.readFileSync('p13-test/run-test.js', 'utf8');
+          const waitOld = "  await page.waitForSelector('.p13-folders', { timeout: 15000 });\n";
+          if (t.includes(waitOld)) {
+            const repl = "  try {\n    await page.waitForSelector('.p13-folders', { timeout: 15000 });\n  } catch (e) {\n    results.push('FAIL harness bootstrap — ' + e.message.split('\\n')[0]);\n    results.push('ERRORS: ' + errors.join(' | '));\n    try { results.push('TOASTS: ' + (await page.evaluate(() => (window.p13stubToasts || []).join(' | ')))); } catch (e2) {}\n    fs.mkdirSync('p13-test/shots', { recursive: true });\n    await page.screenshot({ path: 'p13-test/shots/00-bootstrap.png', fullPage: true });\n    fs.writeFileSync('p13-test-result.txt', results.join('\\n') + '\\n');\n    await browser.close();\n    return;\n  }\n";
+            t = t.replace(waitOld, repl);
+            fs.writeFileSync('p13-test/run-test.js', t);
+            console.log('run-test patched');
+          }
           NODE
-          node --check public/js/p13.js
-          node --check public/js/p13b.js
-          node --check public/js/app.js
-      - name: Commit fixes
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/js/p13.js public/js/p13b.js public/index.html public/service-worker.js
-          git commit -m "fix(p13): template guard, notes tab decorator, folder button placement; cache v65"
-          git push
+          node --check p13-test/stubs.js
+          node --check p13-test/run-test.js
       - name: Install Playwright
         run: |
           npm i --no-save playwright@1.49.0
@@ -77,4 +61,4 @@ jobs:
           name: p13-shots
           path: p13-test/shots/
           if-no-files-found: ignore
-# trigger-2
+# trigger-3
