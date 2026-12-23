@@ -1,0 +1,15 @@
+name: grepai
+on: workflow_dispatch
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          s=open('AI_GUIDE.md',encoding='utf-8').read()
+          lines=s.splitlines()
+          for i,l in enumerate(lines,1):
+            if '17' in l or 'Mind' in l or 'Mind Map' in l or 'QR' in l or 'YouTube' in l or 'قاموس' in l or 'مصادر' in l:
+              print(f'{i}: {l[:400]}')
+          PY
