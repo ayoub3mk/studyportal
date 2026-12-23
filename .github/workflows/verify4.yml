@@ -1,0 +1,17 @@
+name: verify4
+on: workflow_dispatch
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set +e
+          echo '=== server 2fa endpoints ==='
+          grep -o '/api/account/2fa/[a-z]*\|/api/account/login/2fa' server.js | sort -u
+          echo '=== app requires2fa ==='
+          grep -c 'requires2fa' public/js/app.js
+          echo '=== p16.js exists ==='
+          test -f public/js/p16.js && echo yes
+          echo '=== leftover temp files ==='
+          find .github -type f | sort
