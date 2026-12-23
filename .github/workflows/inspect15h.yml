@@ -1,0 +1,15 @@
+name: inspect15h
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          lines=open('public/service-worker.js',encoding='utf-8').read().splitlines()
+          for i,l in enumerate(lines,1):
+            print(i, repr(l[:260]))
+            if i>120: break
+          PY
