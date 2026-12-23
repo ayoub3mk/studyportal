@@ -12,16 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract
         run: |
-          {
-          echo '=== extras in app.js ==='
-          grep -n 'extras' public/js/app.js | head -60
-          echo '=== saveState body 2685-2780 ==='
-          sed -n '2685,2780p' public/js/app.js
-          echo '=== loadUserData 250-350 ==='
-          sed -n '250,350p' public/js/app.js
-          } > inspect14c.txt
+          sed -n '2653,2690p' public/js/app.js > inspect14d.txt
+          sed -n '1,80p' public/js/state.js >> inspect14d.txt
           git config user.email 'bot@users.noreply.github.com'
           git config user.name 'inspect-bot'
-          git add inspect14c.txt
-          git commit -m 'tmp: inspect14c'
+          git add inspect14d.txt
+          git commit -m 'tmp: inspect14d'
           git push
