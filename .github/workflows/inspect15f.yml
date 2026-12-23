@@ -1,0 +1,21 @@
+name: inspect15f
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          lines=open('public/js/app.js',encoding='utf-8').read().splitlines()
+          for i in range(320,360):
+            print(i+1, repr(lines[i]))
+          print('===SAVE===' )
+          for i in range(2660,2700):
+            print(i+1, repr(lines[i]))
+          print('===SWITCH===' )
+          for i,l in enumerate(lines,1):
+            if 'checklist,timetable' in l:
+              print(i, repr(l))
+          PY
