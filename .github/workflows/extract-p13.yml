@@ -13,24 +13,18 @@ jobs:
       - name: Extract
         run: |
           python3 - <<'PY'
-          src = open('public/js/app.js', encoding='utf-8').read()
-          lines = src.splitlines()
-          out = []
-          def dump(name, a, b):
-              out.append('=== ' + name + ' lines ' + str(a) + '-' + str(b) + ' ===')
-              for j in range(a - 1, min(len(lines), b)):
-                  out.append(str(j + 1) + ': ' + lines[j])
-          dump('renderSubjects', 406, 640)
-          dump('renderNotes', 7200, 7320)
-          dump('renderApp', 355, 400)
           html = open('public/index.html', encoding='utf-8').read().splitlines()
-          out.append('=== noteModal 3237-3330 ===')
-          for j in range(3236, min(len(html), 3330)):
+          out = ['=== index tail ===']
+          for j in range(max(0, len(html) - 80), len(html)):
               out.append(str(j + 1) + ': ' + html[j])
+          out.append('=== app.js script refs ===')
+          for j, l in enumerate(html):
+              if 'app.js' in l or 'utils.js' in l or 'main.css' in l or 'wael.css' in l:
+                  out.append(str(j + 1) + ': ' + l)
           open('context13.txt', 'w', encoding='utf-8').write('\n'.join(out))
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add context13.txt
-          git commit -m 'chore: update phase 13 context (temp)'
+          git commit -m 'chore: update phase 13 context (index tail)'
           git push
