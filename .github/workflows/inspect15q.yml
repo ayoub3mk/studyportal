@@ -1,0 +1,16 @@
+name: inspect15q
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          p='AI_GUIDE.md'
+          s=open(p,encoding='utf-8').read()
+          print(len(s.splitlines()))
+          for i,l in enumerate(s.splitlines(),1):
+            print(i, repr(l[:220]))
+          PY
