@@ -1,0 +1,17 @@
+name: inspect15r
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          for p in ['dev-plan.html','public/devplan.html']:
+            print('===',p)
+            s=open(p,encoding='utf-8').read()
+            for i,l in enumerate(s.splitlines(),1):
+              if '44' in l or '56' in l or '79%' in l or '9 / 20' in l or '10 / 20' in l:
+                print(i, repr(l[:300]))
+          PY
