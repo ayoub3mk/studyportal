@@ -1,5 +1,5 @@
 name: refine-reports
-on:
+'on':
   workflow_dispatch:
 jobs:
   refine:
@@ -12,7 +12,6 @@ jobs:
         run: |
           python3 - <<'PY'
           import re
-
           p='public/index.html'
           s=open(p,encoding='utf-8').read()
           anchor='<button class="wael-nav-btn" data-tab="calculator" onclick="switchTab(\'calculator\')"><i class="fa-solid fa-calculator"></i><span>الآلة الحاسبة</span></button>'
@@ -21,12 +20,10 @@ jobs:
               assert anchor in s, 'index anchor missing'
               s=s.replace(anchor,addition,1)
           open(p,'w',encoding='utf-8').write(s)
-
           p='public/service-worker.js'
           s=open(p,encoding='utf-8').read()
           s=s.replace("study-portal-v67","study-portal-v68")
           open(p,'w',encoding='utf-8').write(s)
-
           p='public/js/app.js'
           s=open(p,encoding='utf-8').read()
           marker='/* __reports_sidebar_hook__ */'
@@ -34,7 +31,6 @@ jobs:
               hook='\n'+marker+'\nvar _origSwitchTabReportsSidebar = switchTab;\nswitchTab = function(tab) {\n    _origSwitchTabReportsSidebar(tab);\n    if (tab === "reports") { try { if (typeof p15RenderDashboard === "function") p15RenderDashboard(); } catch(e){} }\n};\n'
               s=s+hook
           open(p,'w',encoding='utf-8').write(s)
-
           p='public/js/p15.js'
           s=open(p,encoding='utf-8').read()
           block='''    if (window.openSettingsModal && !window.__p15WrappedSettings) {
