@@ -1,0 +1,16 @@
+name: patch-server
+on: workflow_dispatch
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python .github/scripts/patch-server.py
+      - run: |
+          git config user.name Freebuff
+          git config user.email noreply@freebuff.com
+          git add -A
+          git commit -m "patch server for stage 16" || echo nochange
+          git push
