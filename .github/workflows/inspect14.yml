@@ -1,0 +1,38 @@
+name: inspect14
+on:
+  push:
+    paths:
+      - '.github/workflows/inspect14.yml'
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract
+        run: |
+          {
+          echo '=== app.js matches ==='
+          grep -n -E 'applyTheme|toggleDarkMode|playSound|AudioContext|function renderApp|function switchTab|DOMContentLoaded|openSettingsModal|saveProfileSettings|function saveState|localStorage' public/js/app.js | head -120
+          echo '=== applyTheme block ==='
+          L=$(grep -n 'function applyTheme()' public/js/app.js | head -1 | cut -d: -f1)
+          sed -n "${L},$((L+55))p" public/js/app.js
+          echo '=== applyThemeColor block ==='
+          L=$(grep -n 'function applyThemeColor' public/js/app.js | head -1 | cut -d: -f1)
+          sed -n "${L},$((L+45))p" public/js/app.js
+          echo '=== dark override ==='
+          grep -n -B3 -A 30 '_originalToggleDark' public/js/app.js | head -90
+          echo '=== sounds ==='
+          grep -n -B2 -A 15 'AudioContext' public/js/app.js | head -100
+          echo '=== index scripts ==='
+          grep -n '<script' public/index.html | tail -25
+          echo '=== index settings ==='
+          L=$(grep -n 'id="settingsModal"' public/index.html | head -1 | cut -d: -f1)
+          sed -n "${L},$((L+80))p" public/index.html
+          } > inspect14.txt
+          git config user.email 'bot@users.noreply.github.com'
+          git config user.name 'inspect-bot'
+          git add inspect14.txt
+          git commit -m 'tmp: inspect14'
+          git push
