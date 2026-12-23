@@ -9,10 +9,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: remove temp workflows
         run: |
-          git rm -f .github/workflows/inspect*.yml .github/workflows/apply*.yml .github/workflows/cleanup.yml || true
-          git pull --rebase origin main || true
+          git rm -f .github/workflows/inspect*.yml .github/workflows/apply*.yml .github/workflows/cleanup.yml inspect*.txt || true
           git config user.name "ayoub3mk"
           git config user.email "ayoubagrebijaouadi@gmail.com"
-          git add -A
           git commit -m "chore: remove temp workflows" || echo "no changes"
+          git pull --rebase origin main
           git push origin main
