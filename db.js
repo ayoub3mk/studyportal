@@ -1633,7 +1633,77 @@ async function quizRoomListAll() {
     return r.rows.map(function(row) { return parseJsonField(row.data, null); }).filter(Boolean);
 }
 
+/* ============================================================
+   رسائل محادثات المجموعات (Postgres — تُحفظ خارج ذاكرة Render)
+   ============================================================ */
+var groupMessagesTableReady = null;
+
+async function ensureGroupMessagesTable() {
+    if (!groupMessagesTableReady) {
+        groupMessagesTableReady = pool.query(
+            `CREATE TABLE IF NOT EXISTS social_group_messages (
+                id BIGSERIAL PRIMARY KEY,
+                account_id TEXT NOT NULL,
+                group_id TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                user_name TEXT NOT NULL,
+                body TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )`
+        ).catch(function(e) {
+            groupMessagesTableReady = null;
+            throw e;
+        });
+    }
+    return groupMessagesTableReady;
+}
+
+async function addGroupMessage(accountId, groupId, userId, userName, body) {
+    await ensureGroupMessagesTable();
+    var r = await pool.query(
+        `INSERT INTO social_group_messages (account_id, group_id, user_id, user_name, body)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id, created_at`,
+        [String(accountId), String(groupId), String(userId), String(userName || ''), String(body)]
+    );
+    return {
+        id: r.rows[0].id,
+        accountId: String(accountId),
+        groupId: String(groupId),
+        userId: String(userId),
+        userName: String(userName || ''),
+        body: String(body),
+        createdAt: r.rows[0].created_at
+    };
+}
+
+async function getGroupMessages(accountId, groupId, limit) {
+    await ensureGroupMessagesTable();
+    var n = Math.min(Math.max(parseInt(limit, 10) || 80, 1), 200);
+    var r = await pool.query(
+        `SELECT id, user_id, user_name, body, created_at
+         FROM social_group_messages
+         WHERE account_id = $1 AND group_id = $2
+         ORDER BY id DESC LIMIT $3`,
+        [String(accountId), String(groupId), n]
+    );
+    return r.rows.reverse().map(function(row) {
+        return {
+            id: row.id,
+            accountId: String(accountId),
+            groupId: String(groupId),
+            userId: String(row.user_id),
+            userName: row.user_name,
+            body: row.body,
+            createdAt: row.created_at
+        };
+    });
+}
+
 module.exports = {
+    /* رسائل المجموعات */
+    addGroupMessage: addGroupMessage,
+    getGroupMessages: getGroupMessages,
     /* غرف مسابقات المجتمع */
     quizRoomGet: quizRoomGet,
     quizRoomSave: quizRoomSave,

@@ -3506,6 +3506,60 @@ app.get('/api/social/groups/:id/leaderboard', userAuthRequired, async function(r
     }
 });
 
+/* ---------- محادثات المجموعات: تُحفظ في Postgres وتُنشر فوراً عبر Ably ---------- */
+function socialFindGroupIn(social, gid) {
+    var groups = (social && social.groups) || [];
+    for (var i = 0; i < groups.length; i++) {
+        if (String(groups[i].id) === String(gid)) return groups[i];
+    }
+    return null;
+}
+
+function socialPublishGroup(group, obj) {
+    if (!group) return;
+    if (socialWss) {
+        var ids = {};
+        (group.members || []).forEach(function(m) { ids[String(m.id)] = true; });
+        var data = JSON.stringify(obj);
+        socialWss.clients.forEach(function(c) {
+            if (c.readyState === 1 && c.userId != null && ids[String(c.userId)]) {
+                try { c.send(data); } catch (e) { /* تجاهل */ }
+            }
+        });
+    }
+    socialPublishAbly('group:' + String(group.id), obj);
+}
+
+app.get('/api/social/groups/:id/messages', userAuthRequired, async function(req, res) {
+    try {
+        var ctx = await socialRead(req.userId);
+        var group = socialFindGroupIn(ctx.social, req.params.id);
+        if (!group) return res.status(404).json({ error: 'not_found', message: 'المجموعة غير موجودة' });
+        var messages = await db.getGroupMessages(req.accountId, group.id, 80);
+        res.json({ ok: true, groupId: String(group.id), messages: messages });
+    } catch (err) {
+        console.error('Group messages get error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+app.post('/api/social/groups/:id/messages', userAuthRequired, async function(req, res) {
+    try {
+        var ctx = await socialRead(req.userId);
+        var group = socialFindGroupIn(ctx.social, req.params.id);
+        if (!group) return res.status(404).json({ error: 'not_found', message: 'المجموعة غير موجودة' });
+        var body = String((req.body && req.body.body) || '').trim();
+        if (!body) return res.status(400).json({ error: 'empty', message: 'اكتب الرسالة أولاً' });
+        if (body.length > 1000) body = body.slice(0, 1000);
+        var msg = await db.addGroupMessage(req.accountId, group.id, req.userId, req.userName, body);
+        socialPublishGroup(group, { type: 'group:message', groupId: String(group.id), message: msg });
+        res.json({ ok: true, message: msg });
+    } catch (err) {
+        console.error('Group messages post error:', err.message);
+        res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
 /* ============================================================
    مسابقات مباشرة عبر WebSocket (/ws)
    ============================================================ */

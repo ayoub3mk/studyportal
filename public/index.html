@@ -1480,6 +1480,17 @@ tailwind.config = {
                 </div>
                 <div id="groupBoardList" class="space-y-1"></div>
             </div>
+            <div id="groupChatBox" class="hidden mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700">
+                <div class="flex items-center justify-between mb-2">
+                    <p id="groupChatTitle" class="text-xs font-black text-slate-900 dark:text-white"></p>
+                    <button type="button" onclick="closeGroupChat()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div id="groupChatList" class="space-y-1.5 max-h-64 overflow-y-auto mb-2"></div>
+                <div class="flex gap-2">
+                    <input type="text" id="groupChatInput" maxlength="1000" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupMessage();}" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs">
+                    <button type="button" onclick="sendGroupMessage()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap">إرسال</button>
+                </div>
+            </div>
         </div>
 
         <!-- المسابقات المباشرة -->
@@ -1769,7 +1780,7 @@ tailwind.config = {
 <script src="/js/state.js"></script>
 <script src="/js/utils.js"></script>
 <script src="/js/vendor/ably.min.js"></script>
-<script src="/js/app.js?v=55"></script>
+<script src="/js/app.js?v=56"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->

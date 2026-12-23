@@ -12841,6 +12841,7 @@ var socialState = {
     ws: null, wsStatus: 'disconnected', pending: [],
     realtime: 'local', ably: null, roomsChannel: null, roomChannel: null, roomChannelCode: null,
     room: null, rooms: [], answered: false,
+    chatGroupId: null, chatMessages: [], chatChannel: null,
     timer: null
 };
 
@@ -13076,6 +13077,7 @@ function renderGroups() {
             '<div class="min-w-0"><p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">' + escapeHtml(g.name) + '</p>' +
             '<p class="text-[10px] text-slate-500 dark:text-slate-400">كود: <b class="tracking-wider">' + escapeHtml(g.code || '') + '</b> · ' + ((g.members || []).length) + ' عضو</p></div>' +
             '<span class="flex gap-1 flex-shrink-0">' +
+            '<button type="button" onclick="openGroupChat(\'' + String(g.id) + '\')" class="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold">محادثة</button>' +
             '<button type="button" onclick="showGroupBoard(\'' + String(g.id) + '\')" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">الترتيب</button>' +
             '<button type="button" onclick="leaveGroup(\'' + String(g.id) + '\')" class="px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-[10px] font-bold">مغادرة</button>' +
             '</span></div>';
@@ -13110,6 +13112,7 @@ function leaveGroup(id) {
     if (!confirm('مغادرة هذه المجموعة؟')) return;
     socialApi('/api/social/groups/' + encodeURIComponent(id) + '/leave', 'POST').then(function(data) {
         socialState.social = socialNormLocal(data.social);
+        if (String(socialState.chatGroupId) === String(id)) closeGroupChat();
         closeGroupBoard();
         renderSocial();
         showToast('غادرت المجموعة');
@@ -13135,6 +13138,108 @@ function showGroupBoard(id) {
 function closeGroupBoard() {
     var box = document.getElementById('groupBoardBox');
     if (box) box.classList.add('hidden');
+}
+
+/* ---------- محادثة المجموعة: تُحفظ في Postgres وتصل فوراً عبر Ably ---------- */
+function openGroupChat(id) {
+    var groups = (socialState.social && socialState.social.groups) || [];
+    var group = null;
+    for (var i = 0; i < groups.length; i++) {
+        if (String(groups[i].id) === String(id)) { group = groups[i]; break; }
+    }
+    if (!group) { showToast('المجموعة غير موجودة'); return; }
+    closeGroupBoard();
+    socialState.chatGroupId = String(group.id);
+    socialState.chatMessages = [];
+    var box = document.getElementById('groupChatBox');
+    var title = document.getElementById('groupChatTitle');
+    if (title) title.textContent = '💬 ' + (group.name || 'المجموعة');
+    if (box) box.classList.remove('hidden');
+    renderGroupChat();
+    socialSubscribeGroupChannel(group.id);
+    socialApi('/api/social/groups/' + encodeURIComponent(group.id) + '/messages').then(function(data) {
+        if (String(socialState.chatGroupId) !== String(group.id)) return;
+        socialState.chatMessages = data.messages || [];
+        renderGroupChat();
+    }).catch(function(err) {
+        showToast('❌ ' + (err.message || 'تعذر تحميل الرسائل'));
+    });
+    setTimeout(function() {
+        var inp = document.getElementById('groupChatInput');
+        if (inp) inp.focus();
+    }, 50);
+}
+
+function closeGroupChat() {
+    if (socialState.chatChannel) {
+        try { socialState.chatChannel.unsubscribe(); } catch (e) { /* تجاهل */ }
+    }
+    socialState.chatChannel = null;
+    socialState.chatGroupId = null;
+    socialState.chatMessages = [];
+    var box = document.getElementById('groupChatBox');
+    if (box) box.classList.add('hidden');
+}
+
+function socialSubscribeGroupChannel(gid) {
+    if (socialState.chatChannel) {
+        try { socialState.chatChannel.unsubscribe(); } catch (e) { /* تجاهل */ }
+    }
+    socialState.chatChannel = null;
+    if (!socialState.ably || !gid) return;
+    try {
+        socialState.chatChannel = socialState.ably.channels.get('group:' + String(gid));
+        socialState.chatChannel.subscribe(function(message) {
+            if (message && message.data) socialHandleWsMessage(message.data);
+        });
+    } catch (e) { /* تجاهل */ }
+}
+
+function socialGroupChatAppend(msg) {
+    if (!msg || String(msg.groupId) !== String(socialState.chatGroupId)) return;
+    var list = socialState.chatMessages || [];
+    for (var i = 0; i < list.length; i++) {
+        if (String(list[i].id) === String(msg.id)) return;
+    }
+    list.push(msg);
+    if (list.length > 120) list = list.slice(list.length - 120);
+    socialState.chatMessages = list;
+    renderGroupChat();
+}
+
+function renderGroupChat() {
+    var listEl = document.getElementById('groupChatList');
+    if (!listEl) return;
+    var myId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? String(CURRENT_USER.id) : '';
+    var msgs = socialState.chatMessages || [];
+    if (!msgs.length) {
+        listEl.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا رسائل بعد. اكتب أول رسالة.</p>';
+        return;
+    }
+    listEl.innerHTML = msgs.map(function(m) {
+        var mine = String(m.userId) === myId;
+        return '<div class="flex ' + (mine ? 'justify-end' : 'justify-start') + '">' +
+            '<div class="max-w-[80%] px-3 py-1.5 rounded-2xl text-[11px] ' + (mine ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600') + '">' +
+            '<div class="font-bold opacity-80 mb-0.5 text-[10px]">' + escapeHtml(m.userName || '') + '</div>' +
+            '<div class="whitespace-pre-wrap break-words">' + escapeHtml(m.body || '') + '</div>' +
+            '</div></div>';
+    }).join('');
+    listEl.scrollTop = listEl.scrollHeight;
+}
+
+function sendGroupMessage() {
+    var inp = document.getElementById('groupChatInput');
+    var body = inp ? inp.value.trim() : '';
+    if (!body) { showToast('اكتب الرسالة أولاً'); return; }
+    var gid = socialState.chatGroupId;
+    if (!gid) return;
+    if (inp) inp.value = '';
+    socialApi('/api/social/groups/' + encodeURIComponent(gid) + '/messages', 'POST', { body: body }).then(function(data) {
+        if (data && data.message) socialGroupChatAppend(data.message);
+    }).catch(function(err) {
+        if (inp && !inp.value) inp.value = body;
+        showToast('❌ ' + (err.message || 'تعذر إرسال الرسالة'));
+    });
 }
 
 /* ---------- المسابقات المباشرة (WebSocket) ---------- */
@@ -13236,6 +13341,7 @@ function socialConnectAbly() {
         socialSetWsStatus('connected');
         socialSubscribeRoomsChannel();
         socialSubscribeRoomChannel();
+        if (socialState.chatGroupId) socialSubscribeGroupChannel(socialState.chatGroupId);
         socialWsSend({ type: 'quiz:rooms' });
     });
     rt.connection.on('disconnected', function() { socialSetWsStatus('connecting'); });
@@ -13383,6 +13489,10 @@ function socialHandleWsMessage(msg) {
     }
     if (msg.type === 'quiz:reveal') { renderQuizReveal(msg); return; }
     if (msg.type === 'quiz:finished') { renderQuizFinished(msg); return; }
+    if (msg.type === 'group:message') {
+        if (msg.message && String(msg.groupId) === String(socialState.chatGroupId)) socialGroupChatAppend(msg.message);
+        return;
+    }
 }
 
 function renderQuizPlayersItems(items) {
