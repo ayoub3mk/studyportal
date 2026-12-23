@@ -16,55 +16,27 @@ jobs:
             assert s.count(old) == count, (path, repr(old[:80]), s.count(old))
             s = s.replace(old, new, count)
             open(path, 'w', encoding='utf-8').write(s)
-
-          # app.js
-          rep('public/js/app.js',
-              "        appState.holidays = (u.extras && u.extras.holidays) || [];\n",
-              "        appState.holidays = (u.extras && u.extras.holidays) || [];\n        appState.p15 = (u.extras && u.extras.p15) || null;\n")
-          rep('public/js/app.js',
-              "['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {",
-              "['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator','reports'].forEach(function(x) {")
-          rep('public/js/app.js',
-              "            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null\n",
-              "            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,\n            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null\n")
-
-          # index.html
-          rep('public/index.html',
-              '<script src="/js/p14.js?v=1"></script>',
-              '<script src="/js/p14.js?v=1"></script>\n<script src="/js/p15.js?v=1"></script>')
-          reports_btn = """<button onclick="switchTab('reports')" data-tab="reports" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-chart-line me-1"></i> <span>التقارير</span>
-</button>"""
-          calc_block = """<button onclick="switchTab('calculator')" data-tab="calculator" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-calculator me-1"></i> <span>الآلة الحاسبة</span>
-</button>"""
+          rep('public/js/app.js', "        appState.holidays = (u.extras && u.extras.holidays) || [];\n", "        appState.holidays = (u.extras && u.extras.holidays) || [];\n        appState.p15 = (u.extras && u.extras.p15) || null;\n")
+          rep('public/js/app.js', "['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {", "['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator','reports'].forEach(function(x) {")
+          rep('public/js/app.js', "            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null\n", "            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,\n            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null\n")
+          rep('public/index.html', '<script src="/js/p14.js?v=1"></script>', '<script src="/js/p14.js?v=1"></script>\n<script src="/js/p15.js?v=1"></script>')
+          reports_btn = "<button onclick=\"switchTab('reports')\" data-tab=\"reports\" class=\"tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap\">\n    <i class=\"fa-solid fa-chart-line me-1\"></i> <span>التقارير</span>\n</button>"
+          calc_block = "<button onclick=\"switchTab('calculator')\" data-tab=\"calculator\" class=\"tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap\">\n    <i class=\"fa-solid fa-calculator me-1\"></i> <span>الآلة الحاسبة</span>\n</button>"
           rep('public/index.html', calc_block, calc_block + '\n' + reports_btn)
-          rep('public/index.html',
-              "        </section>\n\n    <!-- تبويب دروس خصوصية -->",
-              "        </section>\n\n    <!-- تبويب التقارير -->\n    <section id=\"tab-reports\" class=\"hidden\">\n        <div id=\"p15Dashboard\"></div>\n    </section>\n\n    <!-- تبويب دروس خصوصية -->")
-
-          # service worker
-          rep('public/service-worker.js',
-              "var CACHE_NAME = 'study-portal-v66';",
-              "var CACHE_NAME = 'study-portal-v67';")
-          rep('public/service-worker.js',
-              "'/js/p14.js'",
-              "'/js/p14.js',\n    '/js/p15.js'")
-
-          # dev-plan files
+          rep('public/index.html', "        </section>\n\n    <!-- تبويب دروس خصوصية -->", "        </section>\n\n    <!-- تبويب التقارير -->\n    <section id=\"tab-reports\" class=\"hidden\">\n        <div id=\"p15Dashboard\"></div>\n    </section>\n\n    <!-- تبويب دروس خصوصية -->")
+          rep('public/service-worker.js', "var CACHE_NAME = 'study-portal-v66';", "var CACHE_NAME = 'study-portal-v67';")
+          rep('public/service-worker.js', "'/js/p14.js'", "'/js/p14.js',\n    '/js/p15.js'")
           for p in ['dev-plan.html', 'public/devplan.html']:
-              rep(p, '44 من 56 بندًا منجز', '45 من 56 بندًا منجز')
-              rep(p, 'width:79%', 'width:80%')
-              rep(p, '9 / 20', '10 / 20')
-              lines = open(p, encoding='utf-8').read().splitlines(keepends=True)
-              for i, l in enumerate(lines):
-                  if '<span class="num">15.</span>' in l:
-                      l = l.replace('class="item pending"', 'class="item done"', 1)
-                      l = re.sub(r'class="state wait">[^<]*</span>', 'class="state ok">منجز</span>', l)
-                      lines[i] = l
-              open(p, 'w', encoding='utf-8').write(''.join(lines))
-
-          # AI_GUIDE.md
+            rep(p, '44 من 56 بندًا منجز', '45 من 56 بندًا منجز')
+            rep(p, 'width:79%', 'width:80%')
+            rep(p, '9 / 20', '10 / 20')
+            lines = open(p, encoding='utf-8').read().splitlines(keepends=True)
+            for i, l in enumerate(lines):
+              if '<span class="num">15.</span>' in l:
+                l = l.replace('class="item pending"', 'class="item done"', 1)
+                l = re.sub(r'class="state wait">[^<]*</span>', 'class="state ok">منجز</span>', l)
+                lines[i] = l
+            open(p, 'w', encoding='utf-8').write(''.join(lines))
           s = open('AI_GUIDE.md', encoding='utf-8').read()
           s = s.replace('12 تبويباً', '13 تبويباً', 1)
           s = s.replace('الآلة الحاسبة.', 'الآلة الحاسبة، التقارير.', 1)
