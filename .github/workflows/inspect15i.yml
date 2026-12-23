@@ -1,0 +1,23 @@
+name: inspect15i
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          lines=open('public/index.html',encoding='utf-8').read().splitlines()
+          for i,l in enumerate(lines,1):
+            if 'p14.js' in l or 'p13b.js' in l or 'p13.js' in l:
+              print('SCRIPT',i,repr(l.strip()[:200]))
+          print('--- tab-btn stats ---')
+          for i,l in enumerate(lines,1):
+            if 'data-tab="stats"' in l:
+              print(i,repr(l.strip()[:120]))
+          print('--- wael nav stats ---')
+          for i,l in enumerate(lines,1):
+            if 'wael-nav-btn' in l and 'stats' in l:
+              print(i,repr(l.strip()[:160]))
+          PY
