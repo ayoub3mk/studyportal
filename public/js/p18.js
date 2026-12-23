@@ -73,7 +73,18 @@ function switchTab(t){['push','smart','widget','quick'].forEach(function(x){var 
 function refresh(){renderPush();renderSmart();renderWidget();renderQuick();}
 
 /* مفتاح VAPID العام — يُضبط عبر window.VAPID_PUBLIC_KEY или متغير بيئة. إن لم يُضبط، Web Push يُعطّل بسلاسة. */
-function vapidKey(){try{return (window.VAPID_PUBLIC_KEY||'').trim();}catch(e){return '';}}
+var _vapidKey='';
+function vapidKey(){return _vapidKey;}
+function fetchVapidKey(){
+ try{
+  fetch('/api/push/vapid-public-key',{credentials:'include'}).then(function(r){return r.json();}).then(function(d){
+   if(d && d.publicKey){ _vapidKey=String(d.publicKey).trim(); }
+   else { _vapidKey=''; }
+   if(typeof renderPush==='function') renderPush();
+  }).catch(function(){ _vapidKey=''; });
+ }catch(e){}
+}
+fetchVapidKey();
 function validVapid(k){return !!k && k.length>=40 && k.indexOf('...')===-1;}
 function pushSupported(){return 'serviceWorker' in navigator && 'PushManager' in window;}
 function pushAvailable(){return pushSupported() && validVapid(vapidKey());}
@@ -101,17 +112,25 @@ function renderPush(){
 }
 function togglePush(){
  var c=cfg();
- if(c.push){c.push=false;saveCfg(c);try{localStorage.removeItem('p18PushSub');}catch(e){}renderPush();showToastSafe('تم إلغاء الاشتراك');return;}
+ if(c.push){var oldSub=null;try{oldSub=JSON.parse(localStorage.getItem('p18PushSub')||'null');}catch(e){}c.push=false;saveCfg(c);try{localStorage.removeItem('p18PushSub');}catch(e){}fetch('/api/push/unsubscribe',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:oldSub&&oldSub.endpoint?oldSub.endpoint:null})}).catch(function(){});renderPush();showToastSafe('تم إلغاء الاشتراك');return;}
  if(!pushAvailable()){showToastSafe('Web Push غير متاح (VAPID غير مضبوط)');return;}
  navigator.serviceWorker.ready.then(function(reg){
-  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vapidKey())}).catch(function(err){throw err;});
+  return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(vapidKey())});
  }).then(function(sub){
   c.push=true;saveCfg(c);
   try{localStorage.setItem('p18PushSub',JSON.stringify(sub));}catch(e){}
+  fetch('/api/push/subscribe',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscription:sub})}).catch(function(){});
   renderPush();showToastSafe('تم الاشتراك');
  }).catch(function(){c.push=false;saveCfg(c);renderPush();showToastSafe('فشل الاشتراك — Web Push غير متاح');});
 }
-function testPush(){try{if('serviceWorker' in navigator && navigator.serviceWorker.controller){navigator.serviceWorker.controller.postMessage({type:'P18_SHOW_NOTIFICATION',title:'اختبار Push',body:'إشعار تجريبي من Service Worker'});}else{if(typeof showNotification==='function')showNotification('اختبار Push','إشعار تجريبي','p18-test');}}catch(e){}}
+function testPush(){
+ try{
+  fetch('/api/push/test',{method:'POST',credentials:'include'}).then(function(r){return r.json();}).then(function(d){
+   if(d && d.ok){ showToastSafe('تم إرسال Push (sent: '+(d.sent||0)+')'); }
+   else { if(typeof showNotification==='function') showNotification('اختبار Push','إشعار تجريبي','p18-test'); }
+  }).catch(function(){ if(typeof showNotification==='function') showNotification('اختبار Push','إشعار تجريبي','p18-test'); });
+ }catch(e){ if(typeof showNotification==='function') showNotification('اختبار Push','إشعار تجريبي','p18-test'); }
+}
 
 function renderSmart(){
  var el=document.getElementById('p18smart');if(!el)return;

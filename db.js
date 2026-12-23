@@ -222,6 +222,34 @@ async function saveUserData(userId, data) {
     ]);
 }
 
+/* -------- Push subscriptions (Web Push) -------- */
+async function getUserPushSubscriptions(userId) {
+    var ud = await getUserData(userId);
+    if (!ud) return [];
+    var extras = (typeof ud.extras === 'string') ? (function(){try{return JSON.parse(ud.extras||'{}');}catch(e){return{};}})() : (ud.extras || {});
+    var list = (extras && Array.isArray(extras.pushSubscriptions)) ? extras.pushSubscriptions : [];
+    return list;
+}
+
+async function saveUserPushSubscriptions(userId, subs) {
+    var ud = await getUserData(userId);
+    if (!ud) return false;
+    var extras = (typeof ud.extras === 'string') ? (function(){try{return JSON.parse(ud.extras||'{}');}catch(e){return{};}})() : (ud.extras || {});
+    if (!extras || typeof extras !== 'object') extras = {};
+    extras.pushSubscriptions = subs || [];
+    await saveUserData(userId, {
+        subjects: ud.subjects,
+        timetable: ud.timetable,
+        homework: ud.homework,
+        preparation: ud.preparation,
+        prepChecked: ud.prep_checked,
+        extras: extras,
+        lang: ud.lang,
+        darkMode: ud.dark_mode
+    });
+    return true;
+}
+
 /* ============================================================
    التصدير
    ============================================================ */
@@ -1786,6 +1814,9 @@ module.exports = {
     /* البيانات */
     getUserData: getUserData,
     saveUserData: saveUserData,
+    /* Web Push */
+    getUserPushSubscriptions: getUserPushSubscriptions,
+    saveUserPushSubscriptions: saveUserPushSubscriptions,
     /* دروس خصوصية */
     getTutoringSessions: getTutoringSessions,
     getTutoringSessionById: getTutoringSessionById,

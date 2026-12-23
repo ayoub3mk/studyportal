@@ -14,6 +14,25 @@ var jwt = require('jsonwebtoken');
 var cookieParser = require('cookie-parser');
 var path = require('path');
 var db = require('./db');
+
+/* Web Push (VAPID) — اختياري */
+var webpush = null;
+try { webpush = require('web-push'); } catch (e) { webpush = null; }
+var VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+var VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+var VAPID_SUBJECT = (process.env.VAPID_SUBJECT || '').trim();
+if (webpush && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+    try {
+        webpush.setVapidDetails(VAPID_SUBJECT || 'mailto:admin@example.com', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+        console.log('✓ Web Push (VAPID) مفعّل');
+    } catch (e) {
+        console.warn('⚠ Web Push: خطأ في VAPID keys:', e.message);
+        webpush = null;
+    }
+} else {
+    console.log('ℹ Web Push: غير مفعّل (VAPID keys غير موجودة)');
+}
+
 function parseJsonField(value, fallback) {
     if (value == null) return fallback;
     if (typeof value === 'object') return value;   // JSONB يرجع كائنًا جاهزًا
@@ -4239,6 +4258,89 @@ function attachSocialWebSocket(server) {
     setTimeout(function() { socialRecoverRooms(); }, 2500);
     console.log('✓ مسارات المسابقات جاهزة — المزوّد: ' + socialRealtimeProvider());
 }
+
+/* ============================================================
+   Web Push (VAPID) — مسارات
+   ============================================================ */
+
+function webPushAvailable() { return !!webpush && !!VAPID_PUBLIC_KEY && !!VAPID_PRIVATE_KEY; }
+
+app.get('/api/push/vapid-public-key', function(req, res) {
+    res.json({ publicKey: webPushAvailable() ? VAPID_PUBLIC_KEY : null });
+});
+
+app.post('/api/push/subscribe', userAuthRequired, async function(req, res) {
+    if (!webPushAvailable()) return res.status(503).json({ error: 'push_not_configured' });
+    try {
+        var sub = req.body && req.body.subscription ? req.body.subscription : req.body;
+        if (!sub || !sub.endpoint) return res.status(400).json({ error: 'invalid_subscription' });
+        var subs = await db.getUserPushSubscriptions(req.userId);
+        /* إزالة أي اشتراك بنفس endpoint */
+        subs = subs.filter(function(s) { return s && s.endpoint !== sub.endpoint; });
+        subs.push(sub);
+        await db.saveUserPushSubscriptions(req.userId, subs);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Push subscribe error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/push/unsubscribe', userAuthRequired, async function(req, res) {
+    try {
+        var endpoint = req.body && req.body.endpoint;
+        var subs = await db.getUserPushSubscriptions(req.userId);
+        if (endpoint) subs = subs.filter(function(s) { return !s || s.endpoint !== endpoint; });
+        else subs = [];
+        await db.saveUserPushSubscriptions(req.userId, subs);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Push unsubscribe error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+async function sendPushToUser(userId, payload) {
+    if (!webPushAvailable()) return { sent: 0, failed: 0 };
+    var subs = await db.getUserPushSubscriptions(userId);
+    var sent = 0, failed = 0;
+    var remaining = [];
+    for (var i = 0; i < subs.length; i++) {
+        var sub = subs[i];
+        if (!sub || !sub.endpoint) continue;
+        try {
+            await webpush.sendNotification(sub, JSON.stringify(payload || {}));
+            sent++;
+            remaining.push(sub);
+        } catch (err) {
+            failed++;
+            /* 410 Gone / 404: الاشتراك لم يعد صالحاً */
+            if (err && (err.statusCode === 410 || err.statusCode === 404)) {
+                /* drop */
+            } else {
+                remaining.push(sub);
+            }
+        }
+    }
+    await db.saveUserPushSubscriptions(userId, remaining);
+    return { sent: sent, failed: failed };
+}
+
+app.post('/api/push/test', userAuthRequired, async function(req, res) {
+    if (!webPushAvailable()) return res.status(503).json({ error: 'push_not_configured' });
+    try {
+        var result = await sendPushToUser(req.userId, {
+            title: 'اختبار Push',
+            body: 'إشعار تجريبي من Study Portal',
+            tag: 'push-test',
+            url: '/'
+        });
+        res.json({ ok: true, sent: result.sent, failed: result.failed });
+    } catch (err) {
+        console.error('Push test error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
 
 /* ============================================================
    نهاية الإضافات
