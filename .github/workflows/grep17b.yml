@@ -1,0 +1,8 @@
+name: grep17b
+on: workflow_dispatch
+jobs:
+  g:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sed -n '195,215p' dev-plan.html
