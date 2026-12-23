@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>p13 test</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+</head>
+<body class="bg-slate-100 p-4">
+  <div id="subjectsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+  <section id="tab-notes" class="mt-4">
+    <div class="bg-gradient-to-r from-amber-500 to-orange-600 rounded-2xl p-4 mb-4 text-white shadow-lg">
+      <div class="flex items-center justify-between gap-3">
+        <div><h3 class="text-lg font-black">Notes</h3><p class="text-[11px] text-amber-100 mt-0.5">ملاحظاتك لكل مادة</p></div>
+        <button onclick="openNoteModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold"><i class="fa-solid fa-plus"></i><span>ملاحظة</span></button>
+      </div>
+    </div>
+    <div class="flex gap-2 mb-4">
+      <input id="notesSearch" oninput="renderNotes()" type="text" placeholder="بحث..." class="flex-1 px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm">
+      <select id="notesFilter" onchange="renderNotes()" class="px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-bold"><option value="">كل المواد</option></select>
+    </div>
+    <div id="notesList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+  </section>
+  <div id="noteModal" class="fixed inset-0 z-[110] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <h3 id="noteModalTitle" class="text-base font-bold text-slate-900 mb-4">ملاحظة جديدة</h3>
+      <div class="space-y-3">
+        <select id="noteSubject" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-slate-50 text-sm font-bold"><option value="">عام</option></select>
+        <input id="noteTitle" type="text" placeholder="العنوان" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm">
+        <textarea id="noteContent" rows="6" placeholder="اكتب ملاحظتك..." class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm"></textarea>
+        <div class="flex items-center gap-2">
+          <select id="noteColor" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-sm"><option value="amber">أصفر</option></select>
+          <label class="flex items-center gap-1.5 text-xs font-bold"><input id="notePin" type="checkbox"> تثبيت</label>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button onclick="closeNoteModal()" class="px-4 py-2 rounded-lg border text-xs font-bold">إلغاء</button>
+          <button onclick="saveNote()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">حفظ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/i18n.js"></script>
+  <script src="/js/defaults.js"></script>
+  <script src="/js/state.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/p13-test/stubs.js"></script>
+  <script src="/js/p13.js"></script>
+  <script src="/js/p13b.js"></script>
+  <script>afterLoad();</script>
+</body>
+</html>
