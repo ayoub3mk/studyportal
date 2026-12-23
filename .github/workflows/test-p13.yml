@@ -1,0 +1,79 @@
+name: test-p13
+on:
+  push:
+    paths:
+      - '.github/workflows/test-p13.yml'
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Apply phase 13 review fixes
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          function patch(file, edits) {
+            let s = fs.readFileSync(file, 'utf8');
+            for (const e of edits) {
+              if (e.re) {
+                if (!e.re.test(s)) throw new Error('REGEX NOT FOUND in ' + file + ': ' + e.re);
+                s = s.replace(e.re, e.out);
+              } else {
+                if (!s.includes(e.from)) throw new Error('ANCHOR NOT FOUND in ' + file + ': ' + e.from.slice(0, 70));
+                s = s.replace(e.from, e.to);
+              }
+            }
+            fs.writeFileSync(file, s);
+            console.log('patched', file);
+          }
+          patch('public/js/p13.js', [{ from: "            var line = row.firstElementChild;\n", to: "            var second = row.children && row.children[1];\n            var line = (second && second.classList && second.classList.contains('flex')) ? second : row.firstElementChild;\n" }]);
+          patch('public/js/p13b.js', [
+            { from: "function p13ApplyNoteTemplate(idx) {\n    var sel = document.getElementById('p13NoteTpl');\n    var t = p13NoteTplList[Number(idx)];\n    if (!t) return;", to: "function p13ApplyNoteTemplate(idx) {\n    var sel = document.getElementById('p13NoteTpl');\n    if (idx === '' || idx == null) return;\n    var t = p13NoteTplList[parseInt(idx, 10)];\n    if (!t) { if (sel) sel.value = ''; return; }" },
+            { re: /\np13bStyle\(\);\s*$/, out: "\nif (typeof switchTab === 'function') {\n    var _p13OrigSwitchTab = switchTab;\n    switchTab = function() {\n        var r = _p13OrigSwitchTab.apply(this, arguments);\n        try { p13DecorateNotes(); } catch (e) { console.warn('p13 switchTab decorate error', e); }\n        return r;\n    };\n}\n\np13bStyle();\n" }
+          ]);
+          patch('public/index.html', [
+            { from: '/js/p13.js?v=1', to: '/js/p13.js?v=2' },
+            { from: '/js/p13b.js?v=1', to: '/js/p13b.js?v=2' }
+          ]);
+          patch('public/service-worker.js', [{ from: 'study-portal-v64', to: 'study-portal-v65' }]);
+          NODE
+          node --check public/js/p13.js
+          node --check public/js/p13b.js
+          node --check public/js/app.js
+      - name: Commit fixes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/js/p13.js public/js/p13b.js public/index.html public/service-worker.js
+          git commit -m "fix(p13): template guard, notes tab decorator, folder button placement; cache v65"
+          git push
+      - name: Install Playwright
+        run: |
+          npm i --no-save playwright@1.49.0
+          npx playwright install --with-deps chromium
+      - name: Run harness test
+        run: |
+          mkdir -p public/p13-test
+          cp p13-test/test.html p13-test/stubs.js public/p13-test/
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory public > /tmp/http.log 2>&1 &
+          sleep 1
+          TEST_URL=http://127.0.0.1:8080/p13-test/test.html node p13-test/run-test.js || true
+      - name: Commit test result
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add p13-test-result.txt
+          git commit -m "chore: temporary p13 test result (auto)" || true
+          git push || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p13-shots
+          path: p13-test/shots/
+          if-no-files-found: ignore
