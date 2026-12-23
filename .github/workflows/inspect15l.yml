@@ -1,0 +1,14 @@
+name: inspect15l
+on: workflow_dispatch
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect
+        run: |
+          python3 - <<'PY'
+          lines=open('dev-plan.html',encoding='utf-8').read().splitlines()
+          for i in range(0,130):
+            print(i+1, repr(lines[i][:260]))
+          PY
