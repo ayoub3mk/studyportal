@@ -17,6 +17,12 @@ body {
     background: #0f172a !important;
 }
 
+/* زر المساعد العائم: على الطرف المقابل للشريط الجانبي حتى لا يغطي أزرار القائمة */
+#aiFloatingBtn {
+    right: auto !important;
+    inset-inline-end: 16px;
+}
+
 /* الشريط الجانبي (سطح المكتب) */
 #waelSidebar { display: none; }
 
