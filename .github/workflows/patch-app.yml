@@ -1,0 +1,16 @@
+name: patch-app
+on: workflow_dispatch
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python .github/scripts/patch-app.py
+      - run: |
+          git config user.name Freebuff
+          git config user.email noreply@freebuff.com
+          git add -A
+          git commit -m "patch app.js for 2FA login" || echo nochange
+          git push
