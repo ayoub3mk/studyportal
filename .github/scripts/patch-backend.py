@@ -6,3 +6,5 @@ funcs = r'''
    ============================================================ */
 var accountSecurityReady = None
 '''.replace('None','None')
+# The above is a dummy; replace below by exec of real code is not possible. We'll instead do manual string building.
+print('noop')
