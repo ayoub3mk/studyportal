@@ -2670,10 +2670,11 @@ function saveState() {
     };
     return     /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
     var snapUser = offlineBuildSnapUser(body);
-    offlineSaveSnapshot(snapUser, true);
+    offlineSaveSnapshot(snapUser, true, body);
     offlinePendingSync = true;
     if (navigator.onLine === false) {
         offlineUpdateIndicator();
+        offlineRequestBackgroundSync();
         if (typeof showToast === 'function') showToast('📴 بدون اتصال — تم الحفظ على جهازك');
         return Promise.resolve(false);
     }
@@ -2687,7 +2688,7 @@ function saveState() {
         if (ok) { console.log('✓ تم الحفظ'); offlinePendingSync = false; offlineSaveSnapshot(snapUser, false); }
         offlineUpdateIndicator();
         return ok;
-    }).catch(function(err){ console.error('Save error:', err); offlineUpdateIndicator(); return false; });
+    }).catch(function(err){ console.error('Save error:', err); offlineUpdateIndicator(); offlineRequestBackgroundSync(); return false; });
 }
 
     
@@ -12311,8 +12312,9 @@ function openItemFile(subjId, sk, idx) {
    الجزء 38: وضع عدم الاتصال (IndexedDB + مؤشر الحالة) — المرحلة 7
    ============================================================ */
 var OFFLINE_DB_NAME = 'study-portal-offline';
-var OFFLINE_DB_VERSION = 1;
+var OFFLINE_DB_VERSION = 2;
 var OFFLINE_STORE = 'snapshots';
+var OFFLINE_QUEUE_STORE = 'queue';
 var offlinePendingSync = false;
 var offlineDbPromise = null;
 
@@ -12326,6 +12328,9 @@ function offlineOpenDb() {
             if (!db.objectStoreNames.contains(OFFLINE_STORE)) {
                 db.createObjectStore(OFFLINE_STORE, { keyPath: 'userId' });
             }
+            if (!db.objectStoreNames.contains(OFFLINE_QUEUE_STORE)) {
+                db.createObjectStore(OFFLINE_QUEUE_STORE, { keyPath: 'id' });
+            }
         };
         req.onsuccess = function() { resolve(req.result); };
         req.onerror = function() { offlineDbPromise = null; reject(req.error || new Error('idb_error')); };
@@ -12333,9 +12338,9 @@ function offlineOpenDb() {
     return offlineDbPromise;
 }
 
-function offlineSaveSnapshot(user, pending) {
+function offlineSaveSnapshot(user, pending, body) {
     if (!user || !user.id) return Promise.resolve(false);
-    var snap = { userId: user.id, user: user, pending: !!pending, savedAt: Date.now() };
+    var snap = { userId: user.id, user: user, pending: !!pending, body: body || null, savedAt: Date.now() };
     return offlineOpenDb().then(function(db) {
         return new Promise(function(resolve, reject) {
             var tx = db.transaction(OFFLINE_STORE, 'readwrite');
@@ -12483,11 +12488,14 @@ function offlineQueueWrite(q) {
 }
 
 function offlineQueueAdd(action) {
+    if (!action.id) action.id = 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
     var q = offlineQueueRead();
     q.push(action);
     offlineQueueWrite(q);
+    offlineIdbQueuePut(action);
     offlinePendingSync = true;
     offlineUpdateIndicator();
+    offlineRequestBackgroundSync();
 }
 
 function offlineQueueFlush() {
@@ -12506,6 +12514,7 @@ function offlineQueueFlush() {
         var rest = offlineQueueRead();
         rest.shift();
         offlineQueueWrite(rest);
+        if (action.id) offlineIdbQueueDelete(action.id);
         if (action.kind === 'fard') hadFard = true;
         if (rest.length) return offlineQueueFlush();
         offlinePendingSync = false;
@@ -12514,7 +12523,98 @@ function offlineQueueFlush() {
         return true;
     }).catch(function() {
         offlineUpdateIndicator();
+        offlineRequestBackgroundSync();
         return false;
+    });
+}
+
+/* ---- المرحلة 8: Background Sync — طابور ومزامنة في الخلفية عبر Service Worker ---- */
+var OFFLINE_SYNC_TAG = 'sp-sync-offline';
+var OFFLINE_PERIODIC_TAG = 'sp-periodic-sync';
+
+function offlineIdbQueuePut(action) {
+    if (!action || !action.id) return Promise.resolve(false);
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve) {
+            var tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
+            tx.objectStore(OFFLINE_QUEUE_STORE).put(action);
+            tx.oncomplete = function() { resolve(true); };
+            tx.onerror = function() { resolve(false); };
+        });
+    }).catch(function() { return false; });
+}
+
+function offlineIdbQueueDelete(id) {
+    if (!id) return Promise.resolve(false);
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve) {
+            var tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
+            tx.objectStore(OFFLINE_QUEUE_STORE).delete(id);
+            tx.oncomplete = function() { resolve(true); };
+            tx.onerror = function() { resolve(false); };
+        });
+    }).catch(function() { return false; });
+}
+
+function offlineIdbQueueAll() {
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve) {
+            var tx = db.transaction(OFFLINE_QUEUE_STORE, 'readonly');
+            var req = tx.objectStore(OFFLINE_QUEUE_STORE).getAll();
+            req.onsuccess = function() { resolve(req.result || []); };
+            req.onerror = function() { resolve([]); };
+        });
+    }).catch(function() { return []; });
+}
+
+function offlineRequestBackgroundSync() {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(function(reg) {
+        if (reg.sync && reg.sync.register) {
+            return reg.sync.register(OFFLINE_SYNC_TAG).catch(function() {});
+        }
+        /* متصفح بلا Background Sync: نطلب من الـ SW المحاولة فوراً إن كان هناك اتصال */
+        if (navigator.onLine !== false && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: 'SP_FLUSH_OFFLINE' });
+        }
+        return null;
+    }).catch(function() {});
+}
+
+function offlineHandleBackgroundResult(result) {
+    offlineIdbQueueAll().then(function(items) {
+        /* مزامنة الطابور في localStorage مع النسخة التي أرسلها الـ SW */
+        var local = offlineQueueRead();
+        var ids = {};
+        items.forEach(function(a) { if (a && a.id) ids[a.id] = true; });
+        var kept = local.filter(function(a) { return !a || !a.id || ids[a.id]; });
+        offlineQueueWrite(kept);
+        if (!kept.length && navigator.onLine !== false) offlinePendingSync = false;
+        offlineUpdateIndicator();
+        if (kept.length) offlineRequestBackgroundSync();
+        if (result && (result.queueFlushed > 0 || result.snapshotSynced)) {
+            if (typeof loadExamSchedule === 'function') loadExamSchedule();
+            if (typeof showToast === 'function') showToast('✓ تمت المزامنة في الخلفية');
+        }
+    });
+}
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function(event) {
+        if (event.data && event.data.type === 'SP_BACKGROUND_SYNC') {
+            offlineHandleBackgroundResult(event.data.result || {});
+        }
+    });
+    window.addEventListener('load', function() {
+        if (!('serviceWorker' in navigator)) return;
+        navigator.serviceWorker.ready.then(function(reg) {
+            if (reg.periodicSync && reg.periodicSync.register) {
+                reg.periodicSync.register(OFFLINE_PERIODIC_TAG, { minInterval: 15 * 60 * 1000 }).catch(function() {});
+            }
+            if (reg.sync && reg.sync.register && (offlinePendingSync || offlineQueueRead().length > 0)) {
+                reg.sync.register(OFFLINE_SYNC_TAG).catch(function() {});
+            }
+        }).catch(function() {});
     });
 }
 

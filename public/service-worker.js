@@ -1,4 +1,8 @@
-var CACHE_NAME = 'study-portal-v52';
+var CACHE_NAME = 'study-portal-v53';
+var OFFLINE_DB_NAME = 'study-portal-offline';
+var OFFLINE_DB_VERSION = 2;
+var OFFLINE_SNAPSHOT_STORE = 'snapshots';
+var OFFLINE_QUEUE_STORE = 'queue';
 var urlsToCache = [
     '/',
     '/devplan.html',
@@ -83,4 +87,172 @@ self.addEventListener('fetch', function(event) {
 
 self.addEventListener('message', function(event) {
     if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+    if (event.data && event.data.type === 'SP_FLUSH_OFFLINE') {
+        event.waitUntil(offlineFlushAll().then(notifyClients));
+    }
+});
+
+/* ============================================================
+   المرحلة 8: Background Sync — مزامنة الطابور في الخلفية
+   ============================================================ */
+var offlineDbPromise = null;
+
+function offlineOpenDb() {
+    if (offlineDbPromise) return offlineDbPromise;
+    offlineDbPromise = new Promise(function(resolve, reject) {
+        if (!('indexedDB' in self)) { reject(new Error('no_indexeddb')); return; }
+        var req = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+        req.onupgradeneeded = function(e) {
+            var db = e.target.result;
+            if (!db.objectStoreNames.contains(OFFLINE_SNAPSHOT_STORE)) {
+                db.createObjectStore(OFFLINE_SNAPSHOT_STORE, { keyPath: 'userId' });
+            }
+            if (!db.objectStoreNames.contains(OFFLINE_QUEUE_STORE)) {
+                db.createObjectStore(OFFLINE_QUEUE_STORE, { keyPath: 'id' });
+            }
+        };
+        req.onsuccess = function() { resolve(req.result); };
+        req.onerror = function() { offlineDbPromise = null; reject(req.error || new Error('idb_error')); };
+    });
+    return offlineDbPromise;
+}
+
+function offlineStoreAll(storeName) {
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve) {
+            var tx = db.transaction(storeName, 'readonly');
+            var req = tx.objectStore(storeName).getAll();
+            req.onsuccess = function() { resolve(req.result || []); };
+            req.onerror = function() { resolve([]); };
+        });
+    }).catch(function() { return []; });
+}
+
+function offlineStoreDelete(storeName, key) {
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve) {
+            var tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).delete(key);
+            tx.oncomplete = function() { resolve(true); };
+            tx.onerror = function() { resolve(false); };
+        });
+    }).catch(function() { return false; });
+}
+
+function offlineStorePut(storeName, value) {
+    return offlineOpenDb().then(function(db) {
+        return new Promise(function(resolve) {
+            var tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(value);
+            tx.oncomplete = function() { resolve(true); };
+            tx.onerror = function() { resolve(false); };
+        });
+    }).catch(function() { return false; });
+}
+
+function offlineSendAction(action) {
+    var opts = { method: action.method, credentials: 'same-origin' };
+    if (action.body) {
+        opts.headers = { 'Content-Type': 'application/json' };
+        opts.body = JSON.stringify(action.body);
+    }
+    return fetch(action.url, opts).then(function(r) {
+        return r.json().catch(function() { return {}; }).then(function(data) {
+            var ok = r.ok && !(data && data.ok === false);
+            return { ok: ok, retry: r.status >= 500 };
+        });
+    });
+}
+
+function offlineFlushSnapshot() {
+    return offlineStoreAll(OFFLINE_SNAPSHOT_STORE).then(function(snaps) {
+        var pending = snaps.filter(function(s) { return s && s.pending && s.body; });
+        var result = { synced: 0, failed: 0 };
+        var chain = Promise.resolve();
+        pending.forEach(function(snap) {
+            chain = chain.then(function() {
+                return fetch('/api/me', {
+                    method: 'PUT',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(snap.body)
+                }).then(function(r) {
+                    return r.json().catch(function() { return {}; }).then(function(d) {
+                        if (r.ok && d && d.ok) {
+                            result.synced++;
+                            snap.pending = false;
+                            return offlineStorePut(OFFLINE_SNAPSHOT_STORE, snap);
+                        }
+                        result.failed++;
+                        return false;
+                    });
+                }).catch(function() { result.failed++; return false; });
+            });
+        });
+        return chain.then(function() { return result; });
+    }).catch(function() { return { synced: 0, failed: 0 }; });
+}
+
+function offlineFlushQueue() {
+    return offlineStoreAll(OFFLINE_QUEUE_STORE).then(function(items) {
+        var result = { flushed: 0, left: 0 };
+        var chain = Promise.resolve();
+        var stopped = false;
+        items.forEach(function(action) {
+            chain = chain.then(function() {
+                if (stopped) { result.left++; return; }
+                return offlineSendAction(action).then(function(res) {
+                    if (res.ok) {
+                        result.flushed++;
+                        return offlineStoreDelete(OFFLINE_QUEUE_STORE, action.id);
+                    }
+                    if (res.retry) { stopped = true; result.left++; return; }
+                    /* خطأ دائم من السيرفر (4xx): يُحذف حتى لا يعلق الطابور */
+                    result.left++;
+                    return offlineStoreDelete(OFFLINE_QUEUE_STORE, action.id);
+                }).catch(function() {
+                    stopped = true;
+                    result.left++;
+                });
+            });
+        });
+        return chain.then(function() { return result; });
+    }).catch(function() { return { flushed: 0, left: 0 }; });
+}
+
+function offlineFlushAll() {
+    return offlineFlushQueue().then(function(q) {
+        return offlineFlushSnapshot().then(function(s) {
+            return {
+                queueFlushed: q.flushed,
+                queueLeft: q.left,
+                snapshotSynced: s.synced > 0,
+                snapshotFailed: s.failed > 0
+            };
+        });
+    }).catch(function() {
+        return { queueFlushed: 0, queueLeft: 0, snapshotSynced: false, snapshotFailed: false };
+    });
+}
+
+function notifyClients(result) {
+    return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(list) {
+        list.forEach(function(client) {
+            client.postMessage({ type: 'SP_BACKGROUND_SYNC', result: result || {} });
+        });
+    });
+}
+
+/* Background Sync: يُطلق عندما يعود الاتصال حتى لو كانت الصفحة مغلقة */
+self.addEventListener('sync', function(event) {
+    if (event.tag === 'sp-sync-offline' || event.tag === 'sp-sync-state') {
+        event.waitUntil(offlineFlushAll().then(notifyClients));
+    }
+});
+
+/* Periodic Background Sync: محاولة دورية للمزامنة في الخلفية */
+self.addEventListener('periodicsync', function(event) {
+    if (event.tag === 'sp-periodic-sync') {
+        event.waitUntil(offlineFlushAll().then(notifyClients));
+    }
 });
