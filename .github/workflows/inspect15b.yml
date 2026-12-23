@@ -1,0 +1,66 @@
+name: inspect15b
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect
+        run: |
+          python3 - <<'PY'
+          import re
+          out = []
+          def dump(title, text):
+              out.append('\n===== ' + title + ' =====\n' + str(text))
+          aj = open('public/js/app.js', encoding='utf-8').read()
+          al = aj.splitlines()
+          def aaround(pat, before=2, after=45, maxhits=2):
+              res=[]
+              hits=[i for i,l in enumerate(al) if re.search(pat,l)]
+              for i in hits[:maxhits]:
+                  res.append('--- line %d ---' % (i+1))
+                  res.append('\n'.join(al[max(0,i-before):min(len(al),i+after)]))
+              return '\n'.join(res)
+          dump('switchTab', aaround(r'^function switchTab|^async function switchTab', 2, 75, 2))
+          dump('saveState', aaround(r'^function saveState|^async function saveState', 1, 80, 2))
+          dump('applyUserData', aaround(r'^function applyUserData', 1, 55, 1))
+          dump('renderApp', aaround(r'^function renderApp', 1, 45, 1))
+          dump('showToast', aaround(r'^function showToast', 1, 18, 1))
+          dump('openSettingsModal', aaround(r'^function openSettingsModal', 1, 20, 1))
+          dump('globals EXAM_SCHEDULE/HOMEWORK', '\n'.join([str(i+1)+': '+l for i,l in enumerate(al) if re.search(r'EXAM_SCHEDULE\s*=|var HOMEWORK|appState\.homework|extras\.exams|EXAMS\s*=|var FARDS|window\.EXAM', l)][:40]))
+          dump('homework fields', '\n'.join([str(i+1)+': '+l for i,l in enumerate(al) if re.search(r'hw\.due|item\.due|dueDate|\.completedAt|completedDate', l)][:40]))
+          dump('app tail 100', '\n'.join(al[-100:]))
+          dump('app p14 lines', '\n'.join([str(i+1)+': '+l for i,l in enumerate(al) if 'p14' in l]))
+          dump('p13 tail 60', '\n'.join(open('public/js/p13.js', encoding='utf-8').read().splitlines()[-60:]))
+          dump('p13b tail 80', '\n'.join(open('public/js/p13b.js', encoding='utf-8').read().splitlines()[-80:]))
+          ih = open('public/index.html', encoding='utf-8').read()
+          il = ih.splitlines()
+          def iaround(pat, before=2, after=25, maxhits=2):
+              res=[]
+              hits=[i for i,l in enumerate(il) if re.search(pat,l)]
+              for i in hits[:maxhits]:
+                  res.append('--- line %d ---' % (i+1))
+                  res.append('\n'.join(il[max(0,i-before):min(len(il),i+after)]))
+              return '\n'.join(res)
+          dump('index tab-extract section', iaround(r'id="tab-extract"', 1, 15, 1))
+          dump('index tab-calculator section', iaround(r'id="tab-calculator"', 1, 8, 1))
+          dump('index sections ids', '\n'.join([str(i+1)+': '+l.strip()[:120] for i,l in enumerate(il) if re.search(r'<section[^>]*id="tab-|<div[^>]*id="tab-', l)]))
+          dump('index scripts tail', '\n'.join(il[-35:]))
+          dump('index settings form tail', iaround(r'id="settingsModal"', 0, 3, 1))
+          dump('index settings form buttons', iaround(r'form onsubmit="saveProfileSettings', 0, 6, 1))
+          db = open('db.js', encoding='utf-8').read().splitlines()
+          dump('db getUserData+saveUserData', '\n'.join(db[193:235]))
+          dump('db getRecentProgress+focus', '\n'.join(db[517:540]))
+          dump('db getRecentFocusSessions', '\n'.join(db[1094:1108]))
+          dump('db getExamResults', '\n'.join(db[701:712]))
+          dump('db getExamSchedule', '\n'.join(db[834:846]))
+          open('inspect15b.txt','w',encoding='utf-8').write('\n'.join(out))
+          print('ok', len('\n'.join(out)))
+          PY
+          git config user.name 'ayoub3mk'
+          git config user.email 'ayoub3mk@users.noreply.github.com'
+          git add inspect15b.txt
+          git commit -m 'chore: inspect15b output' || true
+          git push
