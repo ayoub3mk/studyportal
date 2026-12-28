@@ -14,6 +14,25 @@ var jwt = require('jsonwebtoken');
 var cookieParser = require('cookie-parser');
 var path = require('path');
 var db = require('./db');
+
+/* Web Push (VAPID) — اختياري */
+var webpush = null;
+try { webpush = require('web-push'); } catch (e) { webpush = null; }
+var VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+var VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
+var VAPID_SUBJECT = (process.env.VAPID_SUBJECT || '').trim();
+if (webpush && VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
+    try {
+        webpush.setVapidDetails(VAPID_SUBJECT || 'mailto:admin@example.com', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+        console.log('✓ Web Push (VAPID) مفعّل');
+    } catch (e) {
+        console.warn('⚠ Web Push: خطأ في VAPID keys:', e.message);
+        webpush = null;
+    }
+} else {
+    console.log('ℹ Web Push: غير مفعّل (VAPID keys غير موجودة)');
+}
+
 function parseJsonField(value, fallback) {
     if (value == null) return fallback;
     if (typeof value === 'object') return value;   // JSONB يرجع كائنًا جاهزًا
@@ -165,6 +184,12 @@ app.post('/api/account/login', async function(req, res) {
         if (!ok) {
             return res.status(401).json({ error: 'invalid_credentials', message: 'اسم الحساب أو كلمة السر غير صحيحة' });
         }
+        try {
+            var sec = await db.getAccountSecurity(account.id);
+            if (sec && sec.totp_enabled) {
+                return res.json({ ok: false, requires2fa: true, accountId: account.id });
+            }
+        } catch (e) { console.error('2fa check', e); }
 
         var token = signAccountToken(account);
         setCookie(res, 'account_token', token, 30);
@@ -174,6 +199,116 @@ app.post('/api/account/login', async function(req, res) {
         console.error('Login error:', err);
         res.status(500).json({ error: 'server_error', message: 'خطأ في السيرفر' });
     }
+});
+
+
+/* TOTP helpers */
+function base32Encode(buf) {
+    var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    var bits = '';
+    for (var i = 0; i < buf.length; i++) bits += buf[i].toString(2).padStart(8, '0');
+    var out = '';
+    for (var i = 0; i < bits.length; i += 5) {
+        var chunk = bits.substr(i, 5);
+        if (chunk.length < 5) chunk = chunk.padEnd(5, '0');
+        out += alphabet[parseInt(chunk, 2)];
+    }
+    return out;
+}
+function base32Decode(str) {
+    var alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    str = String(str || '').replace(/=+$/, '').toUpperCase().replace(/\s/g, '');
+    var bits = '';
+    for (var i = 0; i < str.length; i++) {
+        var v = alphabet.indexOf(str[i]);
+        if (v < 0) continue;
+        bits += v.toString(2).padStart(5, '0');
+    }
+    var bytes = [];
+    for (var i = 0; i + 8 <= bits.length; i += 8) bytes.push(parseInt(bits.substr(i, 8), 2));
+    return Buffer.from(bytes);
+}
+function totpCode(secret, stepOffset) {
+    var key = base32Decode(secret);
+    var counter = Math.floor(Date.now() / 1000 / 30) + (stepOffset || 0);
+    var buf = Buffer.alloc(8);
+    var c = counter;
+    for (var i = 7; i >= 0; i--) { buf[i] = c & 0xff; c = Math.floor(c / 256); }
+    var hmac = crypto.createHmac('sha1', key).update(buf).digest();
+    var offset = hmac[hmac.length - 1] & 0x0f;
+    var code = ((hmac[offset] & 0x7f) << 24 | (hmac[offset + 1] & 0xff) << 16 | (hmac[offset + 2] & 0xff) << 8 | (hmac[offset + 3] & 0xff)) % 1000000;
+    return ('000000' + code).slice(-6);
+}
+function verifyTotp(secret, code) {
+    code = String(code || '').trim();
+    for (var w = -1; w <= 1; w++) {
+        if (totpCode(secret, w) === code) return true;
+    }
+    return false;
+}
+
+
+/* 2FA setup */
+app.post('/api/account/2fa/setup', accountAuthRequired, async function(req, res) {
+    try {
+        var secret = base32Encode(crypto.randomBytes(20));
+        await db.setAccountTotp(req.accountId, secret, false);
+        var account = await db.findAccountById(req.accountId);
+        var otpauth = 'otpauth://totp/StudyPortal:' + encodeURIComponent(account.username) + '?secret=' + secret + '&issuer=StudyPortal&digits=6&period=30';
+        res.json({ ok: true, secret: secret, otpauth: otpauth });
+    } catch (err) { console.error(err); res.status(500).json({ error: 'server_error' }); }
+});
+
+/* 2FA verify & enable */
+app.post('/api/account/2fa/verify', accountAuthRequired, async function(req, res) {
+    try {
+        var code = req.body.code || '';
+        var sec = await db.getAccountSecurity(req.accountId);
+        if (!sec || !sec.totp_secret) return res.status(400).json({ error: 'no_secret' });
+        if (!verifyTotp(sec.totp_secret, code)) return res.status(401).json({ error: 'invalid_code' });
+        await db.setAccountTotp(req.accountId, sec.totp_secret, true);
+        res.json({ ok: true });
+    } catch (err) { console.error(err); res.status(500).json({ error: 'server_error' }); }
+});
+
+/* 2FA disable */
+app.post('/api/account/2fa/disable', accountAuthRequired, async function(req, res) {
+    try {
+        var code = req.body.code || '';
+        var sec = await db.getAccountSecurity(req.accountId);
+        if (sec && sec.totp_enabled) {
+            if (!verifyTotp(sec.totp_secret, code)) return res.status(401).json({ error: 'invalid_code' });
+        }
+        await db.disableAccountTotp(req.accountId);
+        res.json({ ok: true });
+    } catch (err) { console.error(err); res.status(500).json({ error: 'server_error' }); }
+});
+
+/* 2FA status */
+app.get('/api/account/2fa/status', accountAuthRequired, async function(req, res) {
+    try {
+        var sec = await db.getAccountSecurity(req.accountId);
+        res.json({ enabled: !!(sec && sec.totp_enabled) });
+    } catch (err) { res.status(500).json({ error: 'server_error' }); }
+});
+
+/* complete login with 2FA */
+app.post('/api/account/login/2fa', async function(req, res) {
+    try {
+        var username = (req.body.username || '').trim();
+        var password = req.body.password || '';
+        var code = req.body.code || '';
+        var account = await db.findAccountByUsername(username);
+        if (!account) return res.status(401).json({ error: 'invalid_credentials' });
+        if (!bcrypt.compareSync(password, account.password)) return res.status(401).json({ error: 'invalid_credentials' });
+        var sec = await db.getAccountSecurity(account.id);
+        if (!sec || !sec.totp_enabled || !verifyTotp(sec.totp_secret, code)) {
+            return res.status(401).json({ error: 'invalid_code' });
+        }
+        var token = signAccountToken(account);
+        setCookie(res, 'account_token', token, 30);
+        res.json({ ok: true, account: { id: account.id, username: account.username, role: account.role || 'user' }, token: token });
+    } catch (err) { console.error(err); res.status(500).json({ error: 'server_error' }); }
 });
 
 /* تسجيل خروج الحساب */
@@ -1136,6 +1271,22 @@ app.get('/api/stats', userAuthRequired, async function(req, res) {
         });
     } catch (err) {
         console.error('Get stats error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* Heatmap سنوي: أيام تحقيق الهدف في آخر 365 يوم */
+app.get('/api/stats/heatmap', userAuthRequired, async function(req, res) {
+    try {
+        var days = await db.getConsecutiveDays(req.userId, new Date().toISOString().slice(0,10), 400);
+        var out = [];
+        (days || []).forEach(function(d) {
+            var s = typeof d === 'string' ? d.slice(0, 10) : (d && d.day_str ? String(d.day_str).slice(0,10) : '');
+            if (s) out.push(s);
+        });
+        res.json({ ok: true, days: out });
+    } catch (err) {
+        console.error('Heatmap error:', err);
         res.status(500).json({ error: 'server_error' });
     }
 });
@@ -2498,6 +2649,101 @@ app.get('/api/focus/stats', userAuthRequired, async function(req, res) {
         });
     } catch (err) {
         console.error('Get focus stats error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* ============================================================
+   Pomodoro جماعي — غرف مشتركة
+   ============================================================ */
+function genFocusGroupCode() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var c = '';
+    for (var i = 0; i < 6; i++) c += chars.charAt(Math.floor(Math.random() * chars.length));
+    return c;
+}
+
+app.post('/api/focus/group/create', userAuthRequired, async function(req, res) {
+    try {
+        var body = req.body || {};
+        var duration = Math.max(1, Math.min(180, parseInt(body.duration, 10) || 25));
+        var code = genFocusGroupCode();
+        var room = {
+            code: code,
+            owner: req.userId,
+            duration: duration,
+            phase: 'idle', /* idle | running | break */
+            endAt: null,
+            startedAt: null,
+            participants: [req.userId],
+            createdAt: Date.now()
+        };
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group create error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/focus/group/join', userAuthRequired, async function(req, res) {
+    try {
+        var code = String((req.body && req.body.code) || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: 'missing_code' });
+        var room = await db.focusGroupGet(code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        room.participants = room.participants || [];
+        if (room.participants.indexOf(req.userId) === -1) room.participants.push(req.userId);
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group join error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.get('/api/focus/group/:code', userAuthRequired, async function(req, res) {
+    try {
+        var room = await db.focusGroupGet(req.params.code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group get error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/focus/group/:code/start', userAuthRequired, async function(req, res) {
+    try {
+        var code = req.params.code;
+        var room = await db.focusGroupGet(code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        var body = req.body || {};
+        var duration = Math.max(1, Math.min(180, parseInt(body.duration, 10) || room.duration || 25));
+        room.duration = duration;
+        room.phase = 'running';
+        room.startedAt = Date.now();
+        room.endAt = Date.now() + duration * 60 * 1000;
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group start error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/focus/group/:code/stop', userAuthRequired, async function(req, res) {
+    try {
+        var code = req.params.code;
+        var room = await db.focusGroupGet(code);
+        if (!room) return res.status(404).json({ error: 'not_found' });
+        room.phase = 'idle';
+        room.endAt = null;
+        room.startedAt = null;
+        await db.focusGroupSave(room);
+        res.json({ ok: true, room: room });
+    } catch (err) {
+        console.error('Focus group stop error:', err);
         res.status(500).json({ error: 'server_error' });
     }
 });
@@ -4284,6 +4530,89 @@ function attachSocialWebSocket(server) {
     setTimeout(function() { socialRecoverRooms(); }, 2500);
     console.log('✓ مسارات المسابقات جاهزة — المزوّد: ' + socialRealtimeProvider());
 }
+
+/* ============================================================
+   Web Push (VAPID) — مسارات
+   ============================================================ */
+
+function webPushAvailable() { return !!webpush && !!VAPID_PUBLIC_KEY && !!VAPID_PRIVATE_KEY; }
+
+app.get('/api/push/vapid-public-key', function(req, res) {
+    res.json({ publicKey: webPushAvailable() ? VAPID_PUBLIC_KEY : null });
+});
+
+app.post('/api/push/subscribe', userAuthRequired, async function(req, res) {
+    if (!webPushAvailable()) return res.status(503).json({ error: 'push_not_configured' });
+    try {
+        var sub = req.body && req.body.subscription ? req.body.subscription : req.body;
+        if (!sub || !sub.endpoint) return res.status(400).json({ error: 'invalid_subscription' });
+        var subs = await db.getUserPushSubscriptions(req.userId);
+        /* إزالة أي اشتراك بنفس endpoint */
+        subs = subs.filter(function(s) { return s && s.endpoint !== sub.endpoint; });
+        subs.push(sub);
+        await db.saveUserPushSubscriptions(req.userId, subs);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Push subscribe error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+app.post('/api/push/unsubscribe', userAuthRequired, async function(req, res) {
+    try {
+        var endpoint = req.body && req.body.endpoint;
+        var subs = await db.getUserPushSubscriptions(req.userId);
+        if (endpoint) subs = subs.filter(function(s) { return !s || s.endpoint !== endpoint; });
+        else subs = [];
+        await db.saveUserPushSubscriptions(req.userId, subs);
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Push unsubscribe error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
+
+async function sendPushToUser(userId, payload) {
+    if (!webPushAvailable()) return { sent: 0, failed: 0 };
+    var subs = await db.getUserPushSubscriptions(userId);
+    var sent = 0, failed = 0;
+    var remaining = [];
+    for (var i = 0; i < subs.length; i++) {
+        var sub = subs[i];
+        if (!sub || !sub.endpoint) continue;
+        try {
+            await webpush.sendNotification(sub, JSON.stringify(payload || {}));
+            sent++;
+            remaining.push(sub);
+        } catch (err) {
+            failed++;
+            /* 410 Gone / 404: الاشتراك لم يعد صالحاً */
+            if (err && (err.statusCode === 410 || err.statusCode === 404)) {
+                /* drop */
+            } else {
+                remaining.push(sub);
+            }
+        }
+    }
+    await db.saveUserPushSubscriptions(userId, remaining);
+    return { sent: sent, failed: failed };
+}
+
+app.post('/api/push/test', userAuthRequired, async function(req, res) {
+    if (!webPushAvailable()) return res.status(503).json({ error: 'push_not_configured' });
+    try {
+        var result = await sendPushToUser(req.userId, {
+            title: 'اختبار Push',
+            body: 'إشعار تجريبي من Study Portal',
+            tag: 'push-test',
+            url: '/'
+        });
+        res.json({ ok: true, sent: result.sent, failed: result.failed });
+    } catch (err) {
+        console.error('Push test error:', err);
+        res.status(500).json({ error: 'server_error' });
+    }
+});
 
 /* ============================================================
    نهاية الإضافات

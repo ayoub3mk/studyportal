@@ -222,6 +222,34 @@ async function saveUserData(userId, data) {
     ]);
 }
 
+/* -------- Push subscriptions (Web Push) -------- */
+async function getUserPushSubscriptions(userId) {
+    var ud = await getUserData(userId);
+    if (!ud) return [];
+    var extras = (typeof ud.extras === 'string') ? (function(){try{return JSON.parse(ud.extras||'{}');}catch(e){return{};}})() : (ud.extras || {});
+    var list = (extras && Array.isArray(extras.pushSubscriptions)) ? extras.pushSubscriptions : [];
+    return list;
+}
+
+async function saveUserPushSubscriptions(userId, subs) {
+    var ud = await getUserData(userId);
+    if (!ud) return false;
+    var extras = (typeof ud.extras === 'string') ? (function(){try{return JSON.parse(ud.extras||'{}');}catch(e){return{};}})() : (ud.extras || {});
+    if (!extras || typeof extras !== 'object') extras = {};
+    extras.pushSubscriptions = subs || [];
+    await saveUserData(userId, {
+        subjects: ud.subjects,
+        timetable: ud.timetable,
+        homework: ud.homework,
+        preparation: ud.preparation,
+        prepChecked: ud.prep_checked,
+        extras: extras,
+        lang: ud.lang,
+        darkMode: ud.dark_mode
+    });
+    return true;
+}
+
 /* ============================================================
    التصدير
    ============================================================ */
@@ -1707,8 +1735,7 @@ async function getGroupMessages(accountId, groupId, limit) {
     });
 }
 
-/* ============================================================
-   إعدادات عامة (app_settings) — مثل المعاملات الأوتوماتيكية
+/* =====================================================   إعدادات عامة (app_settings) — مثل المعاملات الأوتوماتيكية
    ============================================================ */
 var appSettingsTableReady = null;
 async function ensureAppSettingsTable() {
@@ -1736,6 +1763,76 @@ async function setAppSetting(key, value) {
     `, [String(key), String(value)]);
 }
 
+var accountSecurityReady = null;
+async function ensureAccountSecurityTable() {
+    if (accountSecurityReady) return accountSecurityReady;
+    accountSecurityReady = pool.query(`CREATE TABLE IF NOT EXISTS account_security (
+        account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+        totp_secret TEXT,
+        totp_enabled BOOLEAN DEFAULT FALSE,
+        pin_hash TEXT,
+        webauthn_credentials JSONB DEFAULT '[]'::jsonb,
+        updated_at TIMESTAMPTZ DEFAULT NOW()
+    )`).then(function(){}).catch(function(e){ accountSecurityReady=null; throw e; });
+    return accountSecurityReady;
+}
+async function getAccountSecurity(accountId) {
+    await ensureAccountSecurityTable();
+    var r = await pool.query('SELECT * FROM account_security WHERE account_id=$1', [accountId]);
+    if (r.rows[0]) return r.rows[0];
+    await pool.query('INSERT INTO account_security (account_id) VALUES ($1) ON CONFLICT (account_id) DO NOTHING', [accountId]);
+    var r2 = await pool.query('SELECT * FROM account_security WHERE account_id=$1', [accountId]);
+    return r2.rows[0] || null;
+}
+async function setAccountTotp(accountId, secret, enabled) {
+    await ensureAccountSecurityTable();
+    await pool.query(`INSERT INTO account_security (account_id, totp_secret, totp_enabled, updated_at)
+        VALUES ($1,$2,$3,NOW())
+        ON CONFLICT (account_id) DO UPDATE SET totp_secret=$2, totp_enabled=$3, updated_at=NOW()`,
+        [accountId, secret, enabled]);
+}
+async function disableAccountTotp(accountId) {
+    await ensureAccountSecurityTable();
+    await pool.query('UPDATE account_security SET totp_secret=NULL, totp_enabled=FALSE, updated_at=NOW() WHERE account_id=$1', [accountId]);
+}
+
+/* ============================================================
+   غرف Pomodoro جماعي (Postgres)
+   ============================================================ */
+var focusGroupRoomsTableReady = null;
+async function ensureFocusGroupRoomsTable() {
+    if (!focusGroupRoomsTableReady) {
+        focusGroupRoomsTableReady = pool.query(
+            `CREATE TABLE IF NOT EXISTS focus_group_rooms (
+                code TEXT PRIMARY KEY,
+                data JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )`
+        ).catch(function(e) { focusGroupRoomsTableReady = null; throw e; });
+    }
+    return focusGroupRoomsTableReady;
+}
+async function focusGroupGet(code) {
+    await ensureFocusGroupRoomsTable();
+    var r = await pool.query('SELECT data FROM focus_group_rooms WHERE code = $1', [String(code).toUpperCase()]);
+    if (!r.rows[0]) return null;
+    return parseJsonField(r.rows[0].data, null);
+}
+async function focusGroupSave(room) {
+    await ensureFocusGroupRoomsTable();
+    var data = Object.assign({}, room);
+    await pool.query(
+        `INSERT INTO focus_group_rooms (code, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (code) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [String(room.code).toUpperCase(), JSON.stringify(data)]
+    );
+}
+async function focusGroupDelete(code) {
+    await ensureFocusGroupRoomsTable();
+    await pool.query('DELETE FROM focus_group_rooms WHERE code = $1', [String(code).toUpperCase()]);
+}
+
 module.exports = {
     /* رسائل المجموعات */
     addGroupMessage: addGroupMessage,
@@ -1747,12 +1844,19 @@ module.exports = {
     quizRoomSave: quizRoomSave,
     quizRoomDelete: quizRoomDelete,
     quizRoomListAll: quizRoomListAll,
+    /* غرف Pomodoro جماعي */
+    focusGroupGet: focusGroupGet,
+    focusGroupSave: focusGroupSave,
+    focusGroupDelete: focusGroupDelete,
     pool: pool,
     /* الحسابات */
     createAccount: createAccount,
     findAccountByUsername: findAccountByUsername,
     findAccountById: findAccountById,
     findAccountByIdWithRole: findAccountByIdWithRole,
+    getAccountSecurity: getAccountSecurity,
+    setAccountTotp: setAccountTotp,
+    disableAccountTotp: disableAccountTotp,
     getAdminOverview: getAdminOverview,
     /* المستخدمون */
     createUser: createUser,
@@ -1787,6 +1891,9 @@ module.exports = {
     /* البيانات */
     getUserData: getUserData,
     saveUserData: saveUserData,
+    /* Web Push */
+    getUserPushSubscriptions: getUserPushSubscriptions,
+    saveUserPushSubscriptions: saveUserPushSubscriptions,
     /* دروس خصوصية */
     getTutoringSessions: getTutoringSessions,
     getTutoringSessionById: getTutoringSessionById,

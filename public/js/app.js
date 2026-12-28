@@ -48,6 +48,27 @@ function submitAccLogin(e) {
             err.classList.remove('hidden');
             return;
         }
+        if (res.data && res.data.requires2fa) {
+            var code = prompt('أدخل رمز 2FA (6 أرقام):');
+            if (!code) return;
+            fetch('/api/account/login/2fa', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ username: u, password: p, code: code })
+            })
+            .then(function(r) { return r.json().then(function(j) { return { ok: r.ok, data: j }; }); })
+            .then(function(res2) {
+                if (!res2.ok) { err.textContent = res2.data.message || 'رمز 2FA غير صحيح'; err.classList.remove('hidden'); return; }
+                AUTH_TOKEN = res2.data.token;
+                CURRENT_ACCOUNT = res2.data.account;
+                try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
+                offlineCacheAccount();
+                enterAccountPanel();
+            })
+            .catch(function() { err.textContent = 'خطأ في الاتصال'; err.classList.remove('hidden'); });
+            return;
+        }
         AUTH_TOKEN = res.data.token;
         CURRENT_ACCOUNT = res.data.account;
         try { localStorage.setItem('acc_token', AUTH_TOKEN); } catch (e) {}
@@ -338,6 +359,7 @@ function applyUserData(u) {
         appState.theme = (u.extras && u.extras.theme) || 'navy';
         appState.tutoringAttendance = (u.extras && u.extras.tutoringAttendance) || {};
         appState.holidays = (u.extras && u.extras.holidays) || [];
+        appState.p15 = (u.extras && u.extras.p15) || null;
         /* Migration تلقائي للأوراق */
         try { migrateSubjectItems(); } catch (e) { console.warn('Migration error:', e); }
         CURRENT_USER = u;
@@ -521,6 +543,7 @@ function renderSubjects() {
         }
 
         var card = document.createElement('div');
+        card.setAttribute('data-p13-subject', subj.id);
         card.className = 'wael-subject-card bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 overflow-hidden';
         if (subj.color) card.style.borderTop = '4px solid ' + subj.color;
         var ch = '';
@@ -2145,7 +2168,7 @@ function switchTab(tab) {
     }
     
     currentTab = tab;
-    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator'].forEach(function(x) {
+    ['checklist','timetable','homework','stats','tutoring','progress','social','results','fards','extract','preparation','series','notes','exams','calculator','reports'].forEach(function(x) {
      var el = document.getElementById('tab-'+x);
         if (el) el.classList.toggle('hidden', x !== tab);
     });
@@ -2678,7 +2701,9 @@ function saveState() {
             theme: appState.theme || 'orange',
             tutoringAttendance: appState.tutoringAttendance || {},
             holidays: appState.holidays || [],
-            badgeCounters: appState.badgeCounters || {}
+            badgeCounters: appState.badgeCounters || {},
+            p14: (typeof p14GetPrefs === 'function') ? p14GetPrefs() : null,
+            p15: (typeof p15GetPrefs === 'function') ? p15GetPrefs() : null
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -7227,7 +7252,7 @@ function renderNotes() {
     var html = '';
     items.forEach(function(n) {
         var cls = NOTE_COLORS[n.color] || NOTE_COLORS.amber;
-        html += '<div class="rounded-2xl border p-3 shadow-sm ' + cls + '">';
+        html += '<div class="rounded-2xl border p-3 shadow-sm ' + cls + '" data-p13-note="' + escapeHtml(n.id) + '">';
         html += '<div class="flex items-start justify-between gap-2 mb-1">';
         html += '<p class="text-sm font-black text-slate-900 dark:text-white">' + (n.pinned ? '📌 ' : '') + escapeHtml(n.title || 'بدون عنوان') + '</p>';
         html += '<div class="flex items-center gap-1 flex-shrink-0">' +
@@ -14080,7 +14105,7 @@ renderSubjects = function() {
     _origRenderSubjectsP12();
     p12UpdateBulkBar();
 };
-/* ============================================================
+/* =====================================================};
    الجزء 42: تحسينات شاملة
    (بطاقات مطوية، طباعة الجدول/الفروض، المتجر، الجائزة الأسبوعية،
     إحصائيات المجتمع، أوامر الذكاء الاصطناعي، الشارات الدائمة،
@@ -14848,4 +14873,11 @@ switchTab = function(tab) {
     if (tab === 'store') { p42InitStore(); renderRewards(); loadRewards(); }
     if (tab === 'calculator') { var f = document.getElementById('p42CalcFrame'); if (f) f.style.height = '600px'; }
     if (tab === 'results') { p42EnsureResultsBar(); p42UpdateTermBar(); }
+};
+
+/* __reports_sidebar_hook__ */
+var _origSwitchTabReportsSidebar = switchTab;
+switchTab = function(tab) {
+    _origSwitchTabReportsSidebar(tab);
+    if (tab === "reports") { try { if (typeof p15RenderDashboard === "function") p15RenderDashboard(); } catch(e){} }
 };

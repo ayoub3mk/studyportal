@@ -13,8 +13,8 @@
 عدة **ملفات مستخدمين** (مثلاً لكل ابن/طالب). كل مستخدم له بياناته المعزولة.
 
 المزايا الحالية:
-- 12 تبويباً: قائمة المراجعة، جدول الأوقات، الواجبات، الإحصائيات، دروس
-  خصوصية، التقدم، النتائج، التحضير، السلاسل، الملاحظات، الامتحانات، الآلة الحاسبة.
+- 13 تبويباً: قائمة المراجعة، جدول الأوقات، الواجبات، الإحصائيات، دروس
+  خصوصية، التقدم، النتائج، التحضير، السلاسل، الملاحظات، الامتحانات، الآلة الحاسبة، التقارير.
 - مساعد ذكي (AI chat)، مؤقت تركيز (Pomodoro) + شريط عائم، وضع امتحان.
 - لوحة ولي أمر، لوحة مدير (4 تبويبات)، محادثة مستخدم ↔ مدير، إعلان عام.
 - 44 شارة، نقاط و Streak، تصدير/استيراد JSON، 3 لغات (ar/fr/en)،
@@ -72,7 +72,7 @@
     ├── js/state.js      كائن appState + المتغيرات العامة + DAY_KEYS + TIME_COLUMNS
     ├── js/utils.js      دوال مساعدة (escapeHtml, t, displayName, إلخ)
     ├── js/app.js        ~10600 سطر: كل منطق الواجهة (380+ دالة عامة)
-    ├── service-worker.js  تخزين مؤقت PWA (CACHE_NAME = study-portal-v7)
+    ├── service-worker.js  تخزين مؤقت PWA (CACHE_NAME = study-portal-v67)
     ├── manifest.json / icon-192.png / icon-512.png / icon-maskable-512.png
     ├── CNAME / robots.txt / sitemap.xml / google0c83c81fdc4df478.html
 ```
@@ -366,3 +366,13 @@
 - `public/css/wael.css?v=8`: حدود أوضح، خط/ارتفاع أصغر، أنماط الطباعة والبطاقات المطوية والمتجر.
 - `render.yaml`: CSP يسمح بـ Google Translate. `public/service-worker.js`: `study-portal-v64`.
 - غير مكتمل/يحتاج توضيح: «محتوى ذكي غير مستقل في المرافق»، «نزع فازة مجلد»، دمج الحساب والمستخدم كلياً، وبريد MailerSend يحتاج مفاتيح.
+- **رابعاً/13 التنظيم:** `public/js/p13.js` + `public/js/p13b.js` (يُحمَّلان بعد `app.js` في `index.html`): مجلدات داخل كل مادة (`subj.folders: [{id, name, parent}]` + `item.folderId`) مع شريط مجلدات وتصفية وإنشاء/تعديل/حذف ونقل الأوراق؛ قوالب ملاحظات جاهزة في مودال الملاحظة؛ روابط داخلية `[[note_id]]` قابلة للنقر؛ زر «PDF» في تبويب الملاحظات يصدّر الملاحظات والجدول الأسبوعي عبر html2canvas/jspdf. تعديل `app.js` سطران فقط (data-p13-subject وdata-p13-note). `CACHE_NAME = study-portal-v64`.
+
+- **رابعاً/14 البصري:** `public/js/p14.js` (يُحمَّل بعد `p13b.js`): خلفيات ديناميكية (أورورا/غروب/محيط/غابة/نجوم + نسخ داكنة) عبر أصناف `body.p14-bg-*`، أصوات واجهة (نقر خفيف + نغمة نجاح + احترام إيقاف `playBadgeSound`)، موسيقى Lo-Fi مولّدة داخلياً بـ Web Audio (كوردات + ضجيج + نبض) مع زر عائم `#p14LofiBtn`، وضع ليلي تلقائي (19:00–07:00) كل دقيقة؛ الإعدادات في `appState.p14` وتُحفظ في `extras.p14` (سطر واحد في `saveState`) وبطاقة «البصري» في مودال الإعدادات. `CACHE_NAME = study-portal-v66`، `p14.js?v=1`.
+
+- **رابعًا/16 الأمان المتقدم:** `public/js/p16.js` (يُحمَّل بعد `app.js`): 2FA TOTP (إعداد/تحقق/تعطيل) عبر endpoints `/api/account/2fa/*` و`/api/account/login/2fa`، PIN محلي (Web Crypto SHA-256) وAES-GCM (مفتاح من PIN) لتخزين حساس، واجهة في بطاقة «الأمان». `db.js`: جدول `account_security` + `getAccountSecurity`/`setAccountTotp`/`disableAccountTotp`. `CACHE_NAME = study-portal-v70`.
+
+
+## المرحلة 17: المحتوى الذكي — منجز
+- مصادر + YouTube + قاموس + Mind Map + QR (public/js/p17.js).
+- CACHE_NAME: study-portal-v71.
