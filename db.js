@@ -1487,6 +1487,13 @@ async function checkAndUnlockBadges(userId) {
             } catch (e) { tutoringItemsDone = 0; }
         }
         
+        /* عدادات دائمة (لا تنقص عند حذف ورقة/واجب) */
+        var bc = extras.badgeCounters || {};
+        totalPapers = Math.max(totalPapers, parseInt(bc.papers, 10) || 0);
+        completedHw = Math.max(completedHw, parseInt(bc.homework, 10) || 0);
+        completedSeries = Math.max(completedSeries, parseInt(bc.series, 10) || 0);
+        resultsCount = Math.max(resultsCount, parseInt(bc.results, 10) || 0);
+
         var existing = await getUserBadges(userId);
         var existingIds = {};
         existing.forEach(function(b) { existingIds[b.badge_id] = true; });
@@ -1700,10 +1707,41 @@ async function getGroupMessages(accountId, groupId, limit) {
     });
 }
 
+/* ============================================================
+   إعدادات عامة (app_settings) — مثل المعاملات الأوتوماتيكية
+   ============================================================ */
+var appSettingsTableReady = null;
+async function ensureAppSettingsTable() {
+    if (!appSettingsTableReady) {
+        appSettingsTableReady = pool.query(`
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT,
+                updated_at TIMESTAMP DEFAULT NOW()
+            )
+        `).catch(function(e) { appSettingsTableReady = null; throw e; });
+    }
+    return appSettingsTableReady;
+}
+async function getAppSetting(key) {
+    await ensureAppSettingsTable();
+    var r = await pool.query('SELECT value FROM app_settings WHERE key = $1', [String(key)]);
+    return r.rows[0] ? r.rows[0].value : null;
+}
+async function setAppSetting(key, value) {
+    await ensureAppSettingsTable();
+    await pool.query(`
+        INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2, NOW())
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
+    `, [String(key), String(value)]);
+}
+
 module.exports = {
     /* رسائل المجموعات */
     addGroupMessage: addGroupMessage,
     getGroupMessages: getGroupMessages,
+    getAppSetting: getAppSetting,
+    setAppSetting: setAppSetting,
     /* غرف مسابقات المجتمع */
     quizRoomGet: quizRoomGet,
     quizRoomSave: quizRoomSave,

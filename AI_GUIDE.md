@@ -356,3 +356,13 @@
 6. `node --check` ثم اختبار ما أمكن، ثم commit محلي (بدون push).
 7. أخبر المستخدم بالعربية: ماذا تغيّر، وما لم تتحقق منه، وأي ملفات يرفعها يدوياً
    (داخل `public/` أم في الجذر).
+
+
+## الجزء 42 (28 ديسمبر 2026)
+- `public/js/app.js`: الجزء 42 في النهاية — بطاقات المواد مطوية (`.p42-collapsed`)، طباعة الجدول الرسمية + الحصص غير المبرمجة `p42UnplacedSlots`، طباعة الفروض بجدول الأسابيع أ/ب، تبويب المتجر وحده `#tab-store` + الجائزة الأسبوعية `p42OpenWeeklyBox`، إحصائيات المجتمع `#socialGlobalStats`، أوامر الذكاء الاصطناعي `p42HandleAICommand` (أخذت العدد X في مادة Y ← POST /api/results)، عنوان الواجب اختياري، عدادات الشارات الدائمة `p42BadgeInc` + `extras.badgeCounters`، شريط الثلاثيات/مراقبة/تأليفي `#p42TermBar`، المعاملات الأوتوماتيكية، صور المجموعة `[[img]]url` عبر Cloudinary، تكبير/حذف/تعدد المرفقات، الحاسبة كامل الشاشة.
+- `server.js`: `POST /api/rewards/weekly` + `canOpenWeekly`، `GET /api/social/global-stats`، `GET/POST /api/coefficients/defaults` و`/api/admin/coefficients/defaults`، `sendMailersend` + `POST /api/admin/send-email` (يحتاج `MAILERSEND_API_KEY` و`MAILERSEND_FROM`).
+- `db.js`: جدول `app_settings` (`getAppSetting`/`setAppSetting`) + دمج `extras.badgeCounters` في `checkAndUnlockBadges`.
+- `public/index.html`: تبويب المتجر، إزالة زر الامتحانات، قائمة المستوى الكاملة، أزرار المعاملات في لوحة المدير، تكبير الحاسبة، Google Translate widget، أزرار تكبير/حذف المرفق، رفع متعدد، `app.js?v=58`.
+- `public/css/wael.css?v=8`: حدود أوضح، خط/ارتفاع أصغر، أنماط الطباعة والبطاقات المطوية والمتجر.
+- `render.yaml`: CSP يسمح بـ Google Translate. `public/service-worker.js`: `study-portal-v64`.
+- غير مكتمل/يحتاج توضيح: «محتوى ذكي غير مستقل في المرافق»، «نزع فازة مجلد»، دمج الحساب والمستخدم كلياً، وبريد MailerSend يحتاج مفاتيح.

@@ -58,7 +58,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/css/main.css?v=33">
-<link rel="stylesheet" href="/css/wael.css?v=7">
+<link rel="stylesheet" href="/css/wael.css?v=8">
 </head>
 
 
@@ -364,14 +364,14 @@ tailwind.config = {
             <button class="wael-nav-btn" data-tab="preparation" onclick="switchTab('preparation')"><i class="fa-solid fa-clipboard-check"></i><span>التحضير</span></button>
             <button class="wael-nav-btn" data-tab="series" onclick="switchTab('series')"><i class="fa-solid fa-pen-ruler"></i><span>السلاسل</span></button>
             <button class="wael-nav-btn" data-tab="notes" onclick="switchTab('notes')"><i class="fa-solid fa-note-sticky"></i><span>الملاحظات</span></button>
-            <button class="wael-nav-btn" data-tab="exams" onclick="switchTab('exams')"><i class="fa-solid fa-calendar-days"></i><span>الامتحانات</span></button>
+            <button class="wael-nav-btn" data-tab="store" onclick="switchTab('store')"><i class="fa-solid fa-store"></i><span>المتجر</span></button>
             <button class="wael-nav-btn" data-tab="calculator" onclick="switchTab('calculator')"><i class="fa-solid fa-calculator"></i><span>الآلة الحاسبة</span></button>
         </nav>
         <div class="wael-nav-sep"></div>
         <nav class="wael-nav">
             <button class="wael-nav-btn" onclick="openBadgesModal()"><i class="fa-solid fa-medal"></i><span>الشارات</span></button>
             <button class="wael-nav-btn" onclick="openFocusModal()"><i class="fa-solid fa-hourglass-half"></i><span>جلسة تركيز</span></button>
-            <button class="wael-nav-btn" onclick="openSettingsModal()"><i class="fa-solid fa-gear"></i><span>الإعدادات</span></button>
+            <button class="wael-nav-btn" onclick="openSettingsModal()"><i class="fa-solid fa-gear"></i><span>الحساب</span></button>
             <button class="wael-nav-btn" onclick="toggleDarkMode()"><i class="fa-solid fa-moon"></i><span>الوضع الليلي</span></button>
             <button class="wael-nav-btn" onclick="confirmLogout()"><i class="fa-solid fa-right-from-bracket"></i><span>خروج</span></button>
         </nav>
@@ -422,6 +422,7 @@ tailwind.config = {
                 </button>
                 
                 <!-- اللغة -->
+                <div id="google_translate_element" class="p42-translate" title="الترجمة التلقائية"></div>
                 <select id="langSelect" onchange="changeLanguage(this.value)" class="hidden sm:bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-600 cursor-pointer">
                     <option value="ar">العربية</option>
                     <option value="fr">Français</option>
@@ -717,9 +718,8 @@ tailwind.config = {
 <button onclick="switchTab('notes')" data-tab="notes" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-note-sticky me-1"></i> <span>Notes</span>
 </button>
-<button onclick="switchTab('exams')" data-tab="exams" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-    <i class="fa-solid fa-calendar-days me-1"></i> <span>الامتحانات</span>
-    <span id="examsBadge" class="hidden ms-1 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-red-500 text-white"></span>
+<button onclick="switchTab('store')" data-tab="store" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+    <i class="fa-solid fa-store me-1"></i> <span>المتجر</span>
 </button>
 <button onclick="switchTab('calculator')" data-tab="calculator" class="tab-btn px-3 py-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 whitespace-nowrap">
     <i class="fa-solid fa-calculator me-1"></i> <span>الآلة الحاسبة</span>
@@ -1089,6 +1089,21 @@ tailwind.config = {
         
     </section>
         <!-- تبويب النتائج -->
+    <!-- تبويب المتجر (وحده) -->
+    <section id="tab-store" class="hidden">
+        <div id="storeCard" class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4">
+            <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="font-black text-base text-slate-900 dark:text-white"><i class="fa-solid fa-store text-pink-500 me-1"></i>المتجر</h3>
+                <span id="p42StorePoints" class="px-2.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[11px] font-black">0 نقطة</span>
+            </div>
+            <h4 class="font-black text-sm text-slate-900 dark:text-white mb-2"><i class="fa-solid fa-gift text-pink-500 me-1"></i>الجائزة الأسبوعية</h4>
+            <div id="p42WeeklyBox" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4"></div>
+            <h4 class="font-black text-sm text-slate-900 dark:text-white mb-2"><i class="fa-solid fa-bag-shopping text-brand-500 me-1"></i>متجر النقاط</h4>
+            <div id="p42StoreShop" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+            <div id="p42StoreHistory" class="mt-4"></div>
+        </div>
+    </section>
+
     <section id="tab-results" class="hidden">
         
         <!-- ملخص عام -->
@@ -1414,13 +1429,18 @@ tailwind.config = {
      ============================================================ -->
 <section id="tab-calculator" class="hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-6 mb-4 text-center">
-        <h3 class="text-xl font-black text-slate-900 dark:text-white mb-4">
-            <i class="fa-solid fa-calculator text-brand-500 me-2"></i>
-            الحاسبة (Mathda)
-        </h3>
-        <iframe src="https://mathda.com/calculator" title="Mathda Calculator"
-            class="w-full rounded-xl border border-slate-200 dark:border-slate-700"
-            style="height: 600px;" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        <div class="flex items-center justify-between gap-2 mb-4">
+            <h3 class="text-xl font-black text-slate-900 dark:text-white">
+                <i class="fa-solid fa-calculator text-brand-500 me-2"></i>
+                الحاسبة (Mathda)
+            </h3>
+            <button type="button" onclick="p42CalcFullscreen()" title="تكبير كامل الشاشة" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold"><i class="fa-solid fa-expand"></i> <span>كامل الشاشة</span></button>
+        </div>
+        <div id="p42CalcWrap" class="relative">
+            <iframe id="p42CalcFrame" src="https://mathda.com/calculator" title="Mathda Calculator" allowfullscreen
+                class="w-full rounded-xl border border-slate-200 dark:border-slate-700"
+                style="height: 600px;" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        </div>
         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
             إذا لم تظهر، افتح في
             <a href="https://mathda.com/calculator" target="_blank" rel="noopener noreferrer" class="text-brand-600 dark:text-brand-400 underline">نافذة جديدة</a>.
@@ -1442,6 +1462,7 @@ tailwind.config = {
         </div>
         <p class="text-[11px] text-slate-500 dark:text-slate-400 mb-3">أضف أصدقاء من نفس الحساب، أنشئ تحديات ومجموعات، والعب مسابقات مباشرة.</p>
         <div id="socialQuizStats" class="text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/40 rounded-xl px-3 py-2 mb-3"></div>
+        <div id="socialGlobalStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3"></div>
 
         <!-- الأصدقاء -->
         <div class="border border-slate-200 dark:border-slate-700 rounded-2xl p-3 mb-3">
@@ -1493,6 +1514,8 @@ tailwind.config = {
                 <div id="groupChatList" class="space-y-1.5 max-h-64 overflow-y-auto mb-2"></div>
                 <div class="flex gap-2">
                     <input type="text" id="groupChatInput" maxlength="1000" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupMessage();}" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs">
+                    <button type="button" onclick="p42PickGroupImage()" title="إرسال صور" class="px-2.5 py-2 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-xs font-bold"><i class="fa-solid fa-image"></i></button>
+                    <input type="file" id="p42GroupImgInput" accept="image/*" multiple class="hidden" onchange="p42GroupImageChosen(event)">
                     <button type="button" onclick="sendGroupMessage()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap">إرسال</button>
                 </div>
             </div>
@@ -1590,7 +1613,10 @@ tailwind.config = {
     </button>
     <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1 ms-6">يتطلب كلمة السر القديمة</p>
 </div>
-            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">المستوى</label><input type="text" id="settingGrade" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
+            <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">المستوى الدراسي</label><select id="settingGrade" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+    <optgroup label="التعليم الأساسي"><option value="السابعة أساسي">السابعة أساسي</option><option value="الثامنة أساسي">الثامنة أساسي</option><option value="التاسعة أساسي">التاسعة أساسي</option></optgroup>
+    <optgroup label="الثانوي"><option value="الأولى ثانوي">الأولى ثانوي</option><option value="الثانية ثانوي - علوم">الثانية ثانوي - علوم</option><option value="الثانية ثانوي - آداب">الثانية ثانوي - آداب</option><option value="الثانية ثانوي - اقتصاد وتصرف">الثانية ثانوي - اقتصاد وتصرف</option><option value="الثانية ثانوي - إعلامية">الثانية ثانوي - إعلامية</option><option value="الثالثة ثانوي - علوم">الثالثة ثانوي - علوم</option><option value="الثالثة ثانوي - رياضيات">الثالثة ثانوي - رياضيات</option><option value="الثالثة ثانوي - تقنية">الثالثة ثانوي - تقنية</option><option value="الثالثة ثانوي - إعلامية">الثالثة ثانوي - إعلامية</option><option value="الثالثة ثانوي - آداب">الثالثة ثانوي - آداب</option><option value="الثالثة ثانوي - اقتصاد وتصرف">الثالثة ثانوي - اقتصاد وتصرف</option><option value="باكالوريا - علوم">باكالوريا - علوم</option><option value="باكالوريا - رياضيات">باكالوريا - رياضيات</option><option value="باكالوريا - تقنية">باكالوريا - تقنية</option><option value="باكالوريا - إعلامية">باكالوريا - إعلامية</option><option value="باكالوريا - آداب">باكالوريا - آداب</option><option value="باكالوريا - اقتصاد وتصرف">باكالوريا - اقتصاد وتصرف</option></optgroup>
+</select></div>
             <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">الثلاثي</label><input type="text" id="settingTerm" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm"></div>
             <div><label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1">نوع الامتحان</label>
                 <select id="settingExamType" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
@@ -1810,7 +1836,9 @@ tailwind.config = {
     </div>
 </div>
 <script src="/js/vendor/ably.min.js"></script>
-<script src="/js/app.js?v=57"></script>
+<script>function googleTranslateElementInit(){ try { new google.translate.TranslateElement({pageLanguage:'ar', includedLanguages:'ar,fr,en', autoDisplay:false}, 'google_translate_element'); } catch(e){} }</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" defer></script>
+<script src="/js/app.js?v=58"></script>
 <!-- ============================================================
      نافذة إضافة/تعديل درس خصوصي
      ============================================================ -->
@@ -3299,6 +3327,9 @@ tailwind.config = {
             <button onclick="switchAdminTab('terms')" data-admin-tab="terms" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
                 <i class="fa-solid fa-calendar-week me-1"></i> الثلاثيات
             </button>
+            <button onclick="switchAdminTab('coefficients')" data-admin-tab="coefficients" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
+                <i class="fa-solid fa-sliders me-1"></i> المعاملات
+            </button>
         </div>
 
         <div id="adminContent"></div>
@@ -3501,7 +3532,7 @@ tailwind.config = {
         </div>
     </div>
 </div>
-<input type="file" id="globalUploadInput" accept="image/*,application/pdf" class="hidden" onchange="onGlobalUploadChange(event)">
+<input type="file" id="globalUploadInput" accept="image/*,application/pdf" multiple class="hidden" onchange="onGlobalUploadChange(event)">
 
 <!-- ===== عارض المرفقات ===== -->
 <div id="attachmentViewerModal" class="fixed inset-0 z-[140] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-3 hidden" onclick="if(event.target===this) closeAttachmentViewer()">
@@ -3510,6 +3541,9 @@ tailwind.config = {
             <h3 id="attachmentViewerTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">مرفق</h3>
             <div class="flex items-center gap-2 flex-shrink-0">
                 <button id="attachmentViewerReplace" onclick="replaceCurrentAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>
+                <button id="attachmentViewerDelete" onclick="p42DeleteAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800"><i class="fa-solid fa-trash me-1"></i>حذف</button>
+                <button onclick="p42Zoom(-1)" title="تصغير" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+                <button onclick="p42Zoom(1)" title="تكبير" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
                 <a id="attachmentViewerOpen" href="#" target="_blank" rel="noopener" class="text-[11px] font-bold text-brand-600 dark:text-brand-400"><i class="fa-solid fa-arrow-up-right-from-square me-1"></i>فتح في نافذة</a>
                 <button onclick="closeAttachmentViewer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
             </div>

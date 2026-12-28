@@ -1589,6 +1589,16 @@ function rewardPublic(rewards) {
     };
 }
 
+/* مفتاح الأسبوع (ISO week) لجائزة الأسبوع */
+function rewardWeekKey() {
+    var d = new Date();
+    var day = (d.getUTCDay() + 6) % 7;
+    d.setUTCDate(d.getUTCDate() - day + 3);
+    var first = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
+    var week = 1 + Math.round(((d - first) / 86400000 - 3 + ((first.getUTCDay() + 6) % 7)) / 7);
+    return d.getUTCFullYear() + '-W' + week;
+}
+
 app.get('/api/rewards', userAuthRequired, async function(req, res) {
     try {
         var stats = await db.getUserStats(req.userId);
@@ -1605,6 +1615,7 @@ app.get('/api/rewards', userAuthRequired, async function(req, res) {
             points: points,
             level: rewardLevelInfo(points),
             canOpenBox: ctx.rewards.lastBoxDay !== rewardDateStr(),
+            canOpenWeekly: ctx.rewards.lastWeeklyKey !== rewardWeekKey(),
             rewards: rewardPublic(ctx.rewards),
             shop: REWARD_SHOP,
             levels: REWARD_LEVELS
@@ -1665,6 +1676,55 @@ app.post('/api/rewards/box', userAuthRequired, async function(req, res) {
         });
     } catch (err) {
         console.error('Open box error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+
+/* جائزة الأسبوع (صندوق مثل بلاي ستور) — مرة واحدة في الأسبوع */
+app.post('/api/rewards/weekly', userAuthRequired, async function(req, res) {
+    try {
+        var wk = rewardWeekKey();
+        var ctx = await getRewards(req.userId);
+        if (ctx.rewards.lastWeeklyKey === wk) {
+            return res.status(400).json({ ok: false, error: 'already_claimed', message: 'فتحت جائزة هذا الأسبوع. عد الأسبوع القادم.' });
+        }
+        var totalW = REWARD_BOX.reduce(function(s, r) { return s + r.weight; }, 0);
+        var roll = Math.random() * totalW;
+        var picked = REWARD_BOX[0];
+        for (var i = 0; i < REWARD_BOX.length; i++) {
+            roll -= REWARD_BOX[i].weight;
+            if (roll <= 0) { picked = REWARD_BOX[i]; break; }
+        }
+        var reward = {};
+        if (picked.type === 'points') {
+            await db.updateUserPoints(req.userId, picked.amount);
+            reward = { type: 'points', amount: picked.amount, label: '+' + picked.amount + ' نقطة (جائزة الأسبوع)' };
+        } else {
+            var boost = {
+                mult: picked.mult,
+                minutes: picked.minutes,
+                expiresAt: Date.now() + picked.minutes * 60000,
+                label: 'مضاعف ×' + picked.mult + ' (' + picked.minutes + ' دقيقة) — جائزة الأسبوع'
+            };
+            ctx.rewards.boosts.push(boost);
+            reward = { type: 'boost', mult: picked.mult, minutes: picked.minutes, label: boost.label };
+        }
+        ctx.rewards.lastWeeklyKey = wk;
+        ctx.rewards.history.push({ day: rewardDateStr(), label: reward.label, ts: Date.now() });
+        if (ctx.rewards.history.length > 50) ctx.rewards.history = ctx.rewards.history.slice(-50);
+        await saveRewards(req.userId, ctx.ud, ctx.extras, ctx.rewards);
+        var stats = await db.getUserStats(req.userId);
+        var points = stats.points || 0;
+        res.json({
+            ok: true,
+            reward: reward,
+            points: points,
+            level: rewardLevelInfo(points),
+            canOpenWeekly: false,
+            rewards: rewardPublic(ctx.rewards)
+        });
+    } catch (err) {
+        console.error('Weekly reward error:', err);
         res.status(500).json({ ok: false, error: 'server_error' });
     }
 });
@@ -1832,6 +1892,46 @@ app.post('/api/results/coefficient', userAuthRequired, async function(req, res) 
     } catch (err) {
         console.error('Set coefficient error:', err);
         res.status(500).json({ error: 'server_error' });
+    }
+});
+
+/* المعاملات الأوتوماتيكية التي يضعها المدير */
+app.get('/api/coefficients/defaults', userAuthRequired, async function(req, res) {
+    try {
+        var raw = await db.getAppSetting('default_coefficients');
+        var coefs = {};
+        try { coefs = raw ? JSON.parse(raw) : {}; } catch (e) { coefs = {}; }
+        res.json({ ok: true, coefficients: coefs || {} });
+    } catch (err) {
+        console.error('Get default coefficients error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+app.get('/api/admin/coefficients/defaults', adminRequired, async function(req, res) {
+    try {
+        var raw = await db.getAppSetting('default_coefficients');
+        var coefs = {};
+        try { coefs = raw ? JSON.parse(raw) : {}; } catch (e) { coefs = {}; }
+        res.json({ ok: true, coefficients: coefs || {} });
+    } catch (err) {
+        console.error('Admin get default coefficients error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+app.post('/api/admin/coefficients/defaults', adminRequired, async function(req, res) {
+    try {
+        var src = (req.body && req.body.coefficients) || {};
+        var clean = {};
+        Object.keys(src).forEach(function(k) {
+            var name = String(k || '').trim().slice(0, 80);
+            var v = parseFloat(src[k]);
+            if (name && !isNaN(v) && v > 0 && v <= 20) clean[name] = v;
+        });
+        await db.setAppSetting('default_coefficients', JSON.stringify(clean));
+        res.json({ ok: true, coefficients: clean });
+    } catch (err) {
+        console.error('Admin save default coefficients error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
     }
 });
 
@@ -2457,6 +2557,48 @@ function adminRequired(req, res, next) {
         }
     });
 }
+
+/* إرسال بريد للمستخدم عبر MailerSend (يتطلب MAILERSEND_API_KEY و MAILERSEND_FROM) */
+var MAILERSEND_API_KEY = process.env.MAILERSEND_API_KEY || '';
+var MAILERSEND_FROM = process.env.MAILERSEND_FROM || '';
+async function sendMailersend(to, subject, html) {
+    if (!MAILERSEND_API_KEY || !MAILERSEND_FROM) return { ok: false, error: 'mail_not_configured' };
+    try {
+        var fromEmail = MAILERSEND_FROM;
+        var fromName = 'Study Portal';
+        var m = String(fromEmail).match(/^(.*)<(.+)>$/);
+        if (m) { fromName = m[1].trim() || fromName; fromEmail = m[2].trim(); }
+        var r = await fetch('https://api.mailersend.com/v1/email', {
+            method: 'POST',
+            headers: { 'Authorization': 'Bearer ' + MAILERSEND_API_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                from: { email: fromEmail, name: fromName },
+                to: [{ email: String(to) }],
+                subject: String(subject || 'Study Portal'),
+                html: String(html || '')
+            })
+        });
+        if (!r.ok) return { ok: false, error: 'mail_failed', status: r.status };
+        return { ok: true };
+    } catch (e) {
+        return { ok: false, error: 'mail_failed' };
+    }
+}
+app.post('/api/admin/send-email', adminRequired, async function(req, res) {
+    try {
+        var to = String((req.body && req.body.to) || '').trim();
+        var subject = String((req.body && req.body.subject) || 'Study Portal').trim();
+        var message = String((req.body && req.body.message) || '').trim();
+        if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ ok: false, error: 'invalid_email' });
+        if (!MAILERSEND_API_KEY || !MAILERSEND_FROM) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'MAILERSEND_API_KEY / MAILERSEND_FROM غير مهيأين' });
+        var out = await sendMailersend(to, subject, '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + message.replace(/\n/g, '<br>') + '</div>');
+        if (!out.ok) return res.status(502).json({ ok: false, error: out.error });
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Send email error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
 
 app.get('/api/admin/overview', adminRequired, async function(req, res) {
     try {
@@ -3129,6 +3271,25 @@ async function socialBumpChallenges(userId, delta) {
 }
 
 /* ---------- GET /api/social ---------- */
+/* إحصائيات المجتمع: كل المستخدمين */
+app.get('/api/social/global-stats', userAuthRequired, async function(req, res) {
+    async function one(sql) {
+        try { var r = await db.pool.query(sql); return (r.rows[0] && (r.rows[0].n || 0)) || 0; } catch (e) { return 0; }
+    }
+    try {
+        var users = await one('SELECT COUNT(*)::int AS n FROM users');
+        var accounts = await one('SELECT COUNT(*)::int AS n FROM accounts');
+        var points = await one('SELECT COALESCE(SUM(points), 0)::int AS n FROM user_stats');
+        var bestStreak = await one('SELECT COALESCE(MAX(longest_streak), 0)::int AS n FROM user_stats');
+        var activeWeek = await one("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '7 days'");
+        var papers = await one('SELECT COALESCE(SUM(current_value), 0)::int AS n FROM daily_progress');
+        res.json({ ok: true, users: users, accounts: accounts, points: points, bestStreak: bestStreak, activeWeek: activeWeek, papers: papers });
+    } catch (err) {
+        console.error('Global stats error:', err);
+        res.status(500).json({ ok: false, error: 'server_error' });
+    }
+});
+
 app.get('/api/social', userAuthRequired, async function(req, res) {
     try {
         var ctx = await socialRead(req.userId);

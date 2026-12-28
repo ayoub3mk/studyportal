@@ -514,7 +514,7 @@ function renderSubjects() {
                 if (!subj.items[nk2].checked) { nextItem = subj.items[nk2]; break; }
             }
         }
-        var nextText = 'كلش منجز 🎉';
+        var nextText = 'لا أوراق متبقية';
         if (nextItem) {
             var nextMain = nextItem.code || nextItem.label || nextItem.title || nextItem.name || nextItem.note || 'ورقة';
             nextText = nextMain + ((nextItem.code && nextItem.note) ? (' — ' + nextItem.note) : '');
@@ -2677,7 +2677,8 @@ function saveState() {
             exams: appState.exams || [],
             theme: appState.theme || 'orange',
             tutoringAttendance: appState.tutoringAttendance || {},
-            holidays: appState.holidays || []
+            holidays: appState.holidays || [],
+            badgeCounters: appState.badgeCounters || {}
         },
         lang: appState.lang,
         darkMode: appState.darkMode
@@ -14078,4 +14079,773 @@ var _origRenderSubjectsP12 = renderSubjects;
 renderSubjects = function() {
     _origRenderSubjectsP12();
     p12UpdateBulkBar();
+};
+/* ============================================================
+   الجزء 42: تحسينات شاملة
+   (بطاقات مطوية، طباعة الجدول/الفروض، المتجر، الجائزة الأسبوعية،
+    إحصائيات المجتمع، أوامر الذكاء الاصطناعي، الشارات الدائمة،
+    الثلاثيات والمراقبة/التأليفي، صور المجموعة، تكبير/حذف المرفق،
+    المعاملات التلقائية، الحاسبة كامل الشاشة)
+   ============================================================ */
+
+/* ---------- 1) الرئيسية: بطاقات المواد مطوية ---------- */
+var p42ExpandedSubjects = {};
+var _p42RenderSubjects = renderSubjects;
+renderSubjects = function() {
+    _p42RenderSubjects();
+    var c = document.getElementById('subjectsContainer');
+    if (!c) return;
+    var si = document.getElementById('searchInput');
+    var fi = document.getElementById('filterSelect');
+    var searching = !!(si && si.value.trim()) || !!(fi && fi.value !== 'all');
+    Array.prototype.forEach.call(c.querySelectorAll('.wael-subject-card'), function(card) {
+        var h3 = card.querySelector('h3');
+        var key = h3 ? h3.textContent.trim() : '';
+        if (searching || p42ExpandedSubjects[key]) card.classList.remove('p42-collapsed');
+        else card.classList.add('p42-collapsed');
+        var head = card.querySelector('.wael-subject-head');
+        if (head && !head.dataset.p42) {
+            head.dataset.p42 = '1';
+            head.addEventListener('click', function(ev) {
+                if (ev.target && ev.target.closest && ev.target.closest('button')) return;
+                p42ExpandedSubjects[key] = !p42ExpandedSubjects[key];
+                card.classList.toggle('p42-collapsed', !p42ExpandedSubjects[key]);
+            });
+        }
+    });
+};
+
+/* ---------- 2) الجدول: الحصص غير المبرمجة + الطباعة الرسمية ---------- */
+function p42HourLabel(h) {
+    var n = parseInt(String(h).slice(0, 2), 10);
+    if (isNaN(n)) return h;
+    return String(h).slice(0, 2) + '-' + String(n + 1).padStart(2, '0');
+}
+function p42UnplacedSlots() {
+    var week = currentWeekLetter();
+    var out = [];
+    var seen = {};
+    Object.keys(appState.timetable || {}).forEach(function(day) {
+        var arr = appState.timetable[day] || [];
+        arr.forEach(function(slot) {
+            if (!slot) return;
+            if (!(slot.week === 'AB' || slot.week === week)) return;
+            var knownDay = DAY_KEYS.indexOf(day) !== -1;
+            var knownStart = TIME_COLUMNS.indexOf(slot.start) !== -1;
+            if (knownDay && knownStart) return;
+            var subj = findSubjectById(slot.subjectId);
+            var nm = subj ? displayName(subj) : (slot.subjectId || '—');
+            var label = dayLabel(day) || day;
+            var line = label + ' — ' + nm + ' (' + (slot.start || '') + ' → ' + (slot.end || '') + ')' + (slot.room ? ' · ' + displayRoom(slot.room) : '');
+            if (seen[line]) return;
+            seen[line] = true;
+            out.push(line);
+        });
+    });
+    return out;
+}
+function p42RenderUnplaced() {
+    var grid = document.getElementById('timetableGrid');
+    if (!grid) return;
+    var host = document.getElementById('p42UnplacedBox');
+    if (!host) {
+        host = document.createElement('div');
+        host.id = 'p42UnplacedBox';
+        host.className = 'mt-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/40 text-xs';
+        if (grid.parentNode) grid.parentNode.appendChild(host);
+    }
+    var list = p42UnplacedSlots();
+    if (!list.length) { host.style.display = 'none'; host.innerHTML = ''; return; }
+    host.style.display = '';
+    host.innerHTML = '<p class="font-black text-slate-700 dark:text-slate-200 mb-1.5"><i class="fa-solid fa-circle-info text-brand-500 me-1"></i>حصص غير مكتوبة في الجدول</p>' +
+        '<ul class="space-y-1 text-slate-600 dark:text-slate-300">' + list.map(function(x) { return '<li>• ' + escapeHtml(x) + '</li>'; }).join('') + '</ul>';
+}
+var _p42RenderTimetable = renderTimetable;
+renderTimetable = function() {
+    _p42RenderTimetable();
+    p42RenderUnplaced();
+};
+
+printTimetable = function() {
+    var week = currentWeekLetter();
+    var grade = (CURRENT_USER && CURRENT_USER.grade) ? CURRENT_USER.grade : '';
+    var user = (CURRENT_USER && CURRENT_USER.name) ? CURRENT_USER.name : '';
+    var year = (CURRENT_USER && CURRENT_USER.schoolYear) ? CURRENT_USER.schoolYear : '';
+    var html = '<div class="p42-doc p42-official p42-landscape" dir="rtl">';
+    html += '<div class="p42-off-head">';
+    html += '<div class="p42-off-right"><div>الجمهورية التونسية</div><div>وزارة التربية</div><div>المندوبية الجهوية للتربية</div></div>';
+    html += '<div class="p42-off-center"><h1>جدول الأوقات</h1></div>';
+    html += '<div class="p42-off-left"><div>السنة الدراسية: ' + escapeHtml(year || '2025/2026') + '</div></div>';
+    html += '</div>';
+    html += '<div class="p42-off-meta"><span>المؤسسة: ' + escapeHtml(user) + '</span><span>القسم: ' + escapeHtml(grade || '—') + '</span><span>الأسبوع: ' + escapeHtml(week) + '</span></div>';
+    html += '<table class="p42-off-table"><thead><tr><th class="p42-day"></th>';
+    TIME_COLUMNS.forEach(function(h) { html += '<th>' + escapeHtml(p42HourLabel(h)) + '</th>'; });
+    html += '</tr></thead><tbody>';
+    DAY_KEYS.forEach(function(day) {
+        html += '<tr><td class="p42-day">' + escapeHtml(dayLabel(day)) + '</td>';
+        var slots = (appState.timetable[day] || []).filter(function(s) { return s && (s.week === 'AB' || s.week === week); });
+        var covered = [];
+        for (var z = 0; z < TIME_COLUMNS.length; z++) covered[z] = false;
+        for (var i = 0; i < TIME_COLUMNS.length; i++) {
+            if (covered[i]) continue;
+            var hour = TIME_COLUMNS[i];
+            var slot = null;
+            for (var k = 0; k < slots.length; k++) if (slots[k].start === hour) { slot = slots[k]; break; }
+            if (slot) {
+                var endIdx = TIME_COLUMNS.indexOf(slot.end);
+                var span = (endIdx > i) ? (endIdx - i) : 1;
+                var subj = findSubjectById(slot.subjectId);
+                var nm = subj ? displayName(subj) : '—';
+                html += '<td colspan="' + span + '"><strong>' + escapeHtml(nm) + '</strong><span class="p42-room">' + escapeHtml(displayRoom(slot.room) || '') + '</span></td>';
+                for (var kk = i; kk < i + span; kk++) covered[kk] = true;
+            } else {
+                html += '<td></td>';
+            }
+        }
+        html += '</tr>';
+    });
+    html += '</tbody></table>';
+    var unplaced = p42UnplacedSlots();
+    if (unplaced.length) {
+        html += '<div class="p42-unplaced"><h3>حصص غير مكتوبة في الجدول</h3><ul style="margin:0;padding-right:16px;">' +
+            unplaced.map(function(x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>';
+    }
+    html += '<div class="p42-off-sign">إمضاء المديـــر</div></div>';
+    runPrint(html);
+};
+
+/* ---------- 3) الفروض: طباعة على شكل جدول الأسابيع (أ/ب) ---------- */
+var P42_AR_MONTHS = ['جانفي', 'فيفري', 'مارس', 'أفريل', 'ماي', 'جوان', 'جويلية', 'أوت', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+var P42_WEEK_DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+function p42ParseDate(s) {
+    if (!s) return null;
+    var p = String(s).slice(0, 10).split('-');
+    if (p.length < 3) return null;
+    var d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    return isNaN(d.getTime()) ? null : d;
+}
+function p42ArDate(d) {
+    if (!d) return '';
+    return d.getDate() + ' ' + P42_AR_MONTHS[d.getMonth()];
+}
+function p42MonMonday(d) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var wd = (x.getDay() + 6) % 7;
+    x.setDate(x.getDate() - wd);
+    return x;
+}
+function p42DateStr(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+printExams = function() {
+    var fards = (EXAM_SCHEDULE || []).filter(function(f) { return f && f.exam_date; }).slice().sort(function(a, b) {
+        return String(a.exam_date).localeCompare(String(b.exam_date));
+    });
+    var minD = null, maxD = null;
+    fards.forEach(function(f) {
+        var d = p42ParseDate(f.exam_date);
+        if (!d) return;
+        if (!minD || d < minD) minD = d;
+        if (!maxD || d > maxD) maxD = d;
+    });
+    if (!minD) minD = new Date();
+    if (!maxD) { maxD = new Date(minD.getTime()); maxD.setDate(maxD.getDate() + 35); }
+    var startMon = p42MonMonday(minD);
+    var endMon = p42MonMonday(maxD);
+    var weeks = [];
+    var cur = new Date(startMon.getTime());
+    while (cur <= endMon && weeks.length < 52) { weeks.push(new Date(cur.getTime())); cur.setDate(cur.getDate() + 7); }
+    while (weeks.length < 6) { weeks.push(new Date(cur.getTime())); cur.setDate(cur.getDate() + 7); }
+    var html = '<div class="p42-doc p42-fards-doc" dir="rtl">';
+    weeks.forEach(function(mon, wi) {
+        var letter = (wi % 2 === 0) ? 'أ' : 'ب';
+        html += '<table><tbody>';
+        html += '<tr><th class="p42-wk-letter" rowspan="2">الفرض</th>';
+        P42_WEEK_DAYS.forEach(function(dk) { html += '<th>' + escapeHtml(dayLabel(dk)) + '</th>'; });
+        html += '</tr><tr>';
+        var dayDates = [];
+        P42_WEEK_DAYS.forEach(function(dk, di) {
+            var d = new Date(mon.getTime()); d.setDate(d.getDate() + di);
+            dayDates.push(p42DateStr(d));
+            html += '<td class="p42-wk-date">' + escapeHtml(p42ArDate(d)) + '</td>';
+        });
+        html += '</tr><tr><td class="p42-wk-letter">' + letter + '</td>';
+        P42_WEEK_DAYS.forEach(function(dk, di) {
+            var ds = dayDates[di];
+            var dayFards = fards.filter(function(f) { return String(f.exam_date).slice(0, 10) === ds; });
+            html += '<td class="p42-wk-fard">' + dayFards.map(function(f) {
+                var nm = getFardSubjectName ? getFardSubjectName(f) : (f.subject_name || f.subject || '');
+                var tp = f.exam_type ? (' — ' + f.exam_type) : '';
+                var tm = (f.time_start || '') ? (' ' + f.time_start + (f.time_end ? '-' + f.time_end : '')) : '';
+                return escapeHtml(nm + tp + tm);
+            }).join('<br>') + '</td>';
+        });
+        html += '</tr></tbody></table>';
+    });
+    html += '</div>';
+    runPrint(html);
+};
+
+/* ---------- 4) المتجر وحده + الجائزة الأسبوعية ---------- */
+function p42InitStore() {
+    var shop = document.getElementById('rewardShopList');
+    var mount = document.getElementById('p42StoreShop');
+    if (shop && mount && shop.parentNode !== mount) {
+        var h4 = shop.previousElementSibling;
+        if (h4 && h4.tagName === 'H4') h4.style.display = 'none';
+        mount.appendChild(shop);
+    }
+    var hist = document.getElementById('rewardHistory');
+    var hm = document.getElementById('p42StoreHistory');
+    if (hist && hm && hist.parentNode !== hm) hm.appendChild(hist);
+}
+p42InitStore();
+function p42RenderWeekly() {
+    var el = document.getElementById('p42WeeklyBox');
+    if (!el) return;
+    var can = rewardsState.canOpenWeekly !== false;
+    var cards = [
+        { icon: 'fa-gift', title: 'علبة الأسبوع', desc: 'هدية عشوائية مرة واحدة كل أسبوع', grad: 'from-pink-500 to-rose-500' },
+        { icon: 'fa-bolt', title: 'تعزيز الأسبوع', desc: 'مضاعف نقاط أو نقاط إضافية', grad: 'from-amber-500 to-orange-500' },
+        { icon: 'fa-star', title: 'جوائز المتجر', desc: 'اشترِ بالمضاعفات من متجر النقاط', grad: 'from-indigo-500 to-purple-600' }
+    ];
+    el.innerHTML = cards.map(function(c) {
+        return '<button type="button" onclick="p42OpenWeeklyBox()" class="p42-week-card' + (can ? '' : ' locked') + '">' +
+            '<div class="p42-week-head bg-gradient-to-r ' + c.grad + '"><i class="fa-solid ' + c.icon + ' text-xl"></i>' +
+            '<div><div class="font-black text-sm">' + c.title + '</div><div class="text-[10px] opacity-90">' + c.desc + '</div></div></div>' +
+            '<div class="p42-week-body"><span class="text-[11px] font-bold ' + (can ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400') + '">' +
+            (can ? 'اضغط لفتح الجائزة' : 'فتحت جائزة هذا الأسبوع — عد الأسبوع القادم') + '</span></div></button>';
+    }).join('');
+}
+function p42OpenWeeklyBox() {
+    if (rewardsState.canOpenWeekly === false) { showToast('🎁 فتحت جائزة هذا الأسبوع — عد الأسبوع القادم'); return; }
+    fetch('/api/rewards/weekly', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include' })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (!data.ok) { showToast('❌ ' + (data.message || 'تعذر فتح الجائزة')); loadRewards(); return; }
+            showToast('🎁 ' + (data.reward && data.reward.label ? data.reward.label : 'جائزة الأسبوع!'));
+            rewardsState.canOpenWeekly = false;
+            if (data.points != null) rewardsState.points = data.points;
+            if (data.level) rewardsState.level = data.level;
+            if (data.rewards) rewardsState.rewards = data.rewards;
+            renderRewards();
+            loadRewards();
+        })
+        .catch(function() { showToast('❌ خطأ في الاتصال'); });
+}
+var _p42RenderRewards = renderRewards;
+renderRewards = function() {
+    _p42RenderRewards();
+    var pts = document.getElementById('p42StorePoints');
+    if (pts) pts.textContent = (rewardsState.points || 0) + ' نقطة';
+    p42RenderWeekly();
+};
+var _p42LoadRewards = loadRewards;
+loadRewards = function() {
+    _p42LoadRewards();
+    setTimeout(p42InitStore, 50);
+};
+
+/* ---------- 5) المجتمع: إحصائيات كل المستخدمين ---------- */
+var P42_GLOBAL = null;
+function p42RenderGlobalStats() {
+    var el = document.getElementById('socialGlobalStats');
+    if (!el) return;
+    var g = P42_GLOBAL;
+    if (!g) { el.innerHTML = ''; return; }
+    var items = [
+        { label: 'المستخدمون', val: g.users || 0, icon: 'fa-users', color: 'brand' },
+        { label: 'الحسابات', val: g.accounts || 0, icon: 'fa-user-group', color: 'emerald' },
+        { label: 'مجموع النقاط', val: g.points || 0, icon: 'fa-star', color: 'amber' },
+        { label: 'أفضل سلسلة', val: g.bestStreak || 0, icon: 'fa-fire', color: 'rose' }
+    ];
+    el.innerHTML = items.map(function(it) {
+        return '<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/40 p-2 text-center">' +
+            '<i class="fa-solid ' + it.icon + ' text-' + it.color + '-500 text-xs"></i>' +
+            '<p class="text-lg font-black text-slate-900 dark:text-white">' + escapeHtml(String(it.val)) + '</p>' +
+            '<p class="text-[10px] font-bold text-slate-500 dark:text-slate-400">' + it.label + '</p></div>';
+    }).join('');
+}
+var _p42LoadSocial = loadSocial;
+loadSocial = function() {
+    _p42LoadSocial();
+    fetch('/api/social/global-stats', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(d) { if (d && d.ok) { P42_GLOBAL = d; p42RenderGlobalStats(); } })
+        .catch(function() {});
+};
+var _p42RenderSocial = renderSocial;
+renderSocial = function() { _p42RenderSocial(); p42RenderGlobalStats(); };
+
+/* ---------- 6) الذكاء الاصطناعي: تنفيذ أمر «أخذت العدد X في مادة Y» ---------- */
+function p42NormAr(s) {
+    return String(s || '').replace(/[\u064B-\u065F\u0670]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function p42FindSubjectByName(raw) {
+    var q = p42NormAr(raw).replace(/^(ماده|في ماده)\s+/, '').replace(/[.،!?]+$/g, '').trim();
+    if (!q) return null;
+    var best = null, bestLen = 0;
+    (appState.subjects || []).forEach(function(s) {
+        var names = [displayName(s), s.title_ar, s.title_fr, s.title_en, s.name].filter(Boolean);
+        names.forEach(function(n) {
+            var nn = p42NormAr(n);
+            if (!nn) return;
+            if (nn === q || q.indexOf(nn) !== -1 || nn.indexOf(q) !== -1) {
+                if (nn.length > bestLen) { best = s; bestLen = nn.length; }
+            }
+        });
+    });
+    return best;
+}
+function p42AiPushReply(text) {
+    if (!aiState || !aiState.messages) return;
+    aiState.messages.push({ role: 'model', content: text, timestamp: Date.now() });
+    if (typeof renderAIMessages === 'function') renderAIMessages();
+}
+function p42HandleAICommand(e) {
+    var input = document.getElementById('aiInput');
+    if (!input) return false;
+    var txt = input.value.trim();
+    if (!txt) return false;
+    var m = txt.match(/(?:أخذت|اخذت|جبت|حصلت\s+على|تحصلت\s+على|نلت)\s+(?:العدد\s+|العلامة\s+|نقطه\s+|نقطة\s+)?([0-9]+(?:[.,][0-9]+)?)(?:\s*(?:\/|من)\s*([0-9]+))?\s*(?:في|ب)\s*(?:مادة\s+)?(.+)/);
+    if (!m) return false;
+    if (e && e.preventDefault) e.preventDefault();
+    var score = parseFloat(String(m[1]).replace(',', '.'));
+    var maxScore = m[2] ? parseFloat(m[2]) : 20;
+    var subjRaw = String(m[3] || '').replace(/\s+(الثلاثي|ثلاثي|مراقبة|تأليفي|تاليفي).*$/i, '').trim();
+    var normTxt = p42NormAr(txt);
+    var examType = 'control1';
+    if (normTxt.indexOf('تاليفي') !== -1 || normTxt.indexOf('تأليفي') !== -1) examType = 'synthesis';
+    else if (normTxt.indexOf('مراقبه 2') !== -1 || normTxt.indexOf('مراقبة 2') !== -1) examType = 'control2';
+    var subj = p42FindSubjectByName(subjRaw);
+    if (!subj) {
+        p42AiPushReply('لم أجد مادة باسم «' + subjRaw + '». المواد الموجودة: ' + (appState.subjects || []).map(function(s) { return displayName(s); }).join('، '));
+        input.value = '';
+        return true;
+    }
+    if (isNaN(score)) return false;
+    var subjectName = displayName(subj);
+    var typeLabel = examType === 'synthesis' ? 'تأليفي' : (examType === 'control2' ? 'مراقبة 2' : 'مراقبة 1');
+    var coef = (typeof CURRENT_COEFFICIENTS !== 'undefined' && CURRENT_COEFFICIENTS[subj.id]) || (P42_DEFAULT_COEF && P42_DEFAULT_COEF[subjectName]) || 1;
+    var today = (typeof toDateString === 'function') ? toDateString(new Date()) : new Date().toISOString().slice(0, 10);
+    p42AiPushReply('⏳ جاري تسجيل النتيجة...');
+    input.value = '';
+    fetch('/api/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ subjectId: subj.id, subjectName: subjectName, examType: examType, examDate: today, score: score, maxScore: maxScore, coefficient: coef, note: '' })
+    }).then(function(r) { return r.json(); }).then(function(data) {
+        if (aiState && aiState.messages && aiState.messages.length) aiState.messages.pop();
+        if (!data || !data.ok) {
+            p42AiPushReply('❌ تعذر تسجيل النتيجة: ' + ((data && data.message) || 'خطأ'));
+            return;
+        }
+        if (typeof loadResults === 'function') loadResults();
+        p42AiPushReply('✓ سجّلت النتيجة: ' + score + '/' + maxScore + ' في مادة ' + subjectName + ' (' + typeLabel + ') وربطتها بالمادة والنتائج.');
+        if (typeof showToast === 'function') showToast('✓ تمت إضافة النتيجة');
+    }).catch(function() {
+        if (aiState && aiState.messages && aiState.messages.length) aiState.messages.pop();
+        p42AiPushReply('❌ خطأ في الاتصال بالسيرفر');
+    });
+    return true;
+}
+var _p42SubmitAIQuestion = submitAIQuestion;
+submitAIQuestion = function(e) {
+    if (p42HandleAICommand(e)) return;
+    return _p42SubmitAIQuestion(e);
+};
+/* ---------- 7) الواجب: العنوان اختياري ---------- */
+saveHomework = function(e) {
+    e.preventDefault();
+    var subjectId = document.getElementById('hwSubjectSelect').value;
+    var title = document.getElementById('hwTitleInput').value.trim();
+    var details = document.getElementById('hwDetailsInput').value.trim();
+    var due = document.getElementById('hwDueInput').value;
+    var priority = document.getElementById('hwPriorityInput').value;
+    if (!subjectId) return;
+    if (!title) title = 'واجب';
+    if (editingHomeworkId) {
+        var h = appState.homework.find(function(x){return x.id === editingHomeworkId;});
+        if (h) { h.subjectId = subjectId; h.title = title; h.details = details; h.due = due; h.priority = priority; h.file = pendingHomeworkFile || null; }
+    } else {
+        appState.homework.push({id:'hw_'+Date.now(), subjectId:subjectId, title:title, details:details, due:due, priority:priority, completed:false, file: pendingHomeworkFile || null});
+    }
+    closeHomeworkModal();
+    renderHomework();
+    if (typeof renderSmartAssistant === 'function') renderSmartAssistant();
+    saveState();
+};
+
+/* ---------- 8) الشارات: تقدم دائم لا ينقص عند حذف الورقة ---------- */
+function p42BadgeStoreKey() {
+    var uid = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? CURRENT_USER.id : 'guest';
+    return 'sp_p42_badges_' + uid;
+}
+function p42BadgeRead() {
+    try { return JSON.parse(localStorage.getItem(p42BadgeStoreKey()) || '{}') || {}; } catch (e) { return {}; }
+}
+function p42BadgeGet(metric) {
+    var st = p42BadgeRead();
+    var local = st[metric] || 0;
+    var fromState = (appState && appState.badgeCounters && appState.badgeCounters[metric]) || 0;
+    return Math.max(local, fromState);
+}
+function p42BadgeSet(metric, val) {
+    var st = p42BadgeRead();
+    if (val > (st[metric] || 0)) {
+        st[metric] = val;
+        try { localStorage.setItem(p42BadgeStoreKey(), JSON.stringify(st)); } catch (e) {}
+    }
+    if (!appState.badgeCounters) appState.badgeCounters = {};
+    if (val > (appState.badgeCounters[metric] || 0)) {
+        appState.badgeCounters[metric] = val;
+        saveState();
+    }
+}
+function p42BadgeInc(metric, delta) {
+    p42BadgeSet(metric, p42BadgeGet(metric) + (delta || 1));
+}
+var _p42GetBadgeVal = getBadgeCurrentValue;
+getBadgeCurrentValue = function(metric) {
+    var live = _p42GetBadgeVal(metric) || 0;
+    if (['papers', 'homework', 'series', 'results'].indexOf(metric) !== -1) {
+        var stored = p42BadgeGet(metric);
+        if (live > stored) p42BadgeSet(metric, live);
+        return Math.max(live, p42BadgeGet(metric));
+    }
+    return live;
+};
+var _p42ToggleItem = toggleItem;
+toggleItem = function(sid, sk, i) {
+    var arr = getItemsContainer(sid, sk);
+    var was = (arr && arr[i]) ? !!arr[i].checked : false;
+    _p42ToggleItem(sid, sk, i);
+    if (!was && arr && arr[i] && arr[i].checked) p42BadgeInc('papers', 1);
+};
+var _p42ToggleHw = toggleHw;
+toggleHw = function(id) {
+    var h0 = (appState.homework || []).find(function(x) { return x.id === id; });
+    var was = h0 ? !!h0.completed : false;
+    _p42ToggleHw(id);
+    var h1 = (appState.homework || []).find(function(x) { return x.id === id; });
+    if (!was && h1 && h1.completed) p42BadgeInc('homework', 1);
+};
+
+/* ---------- 9) الحساب/النتائج: الثلاثيات + مراقبة/تأليفي ---------- */
+var P42_TYPE_FILTER = 'all';
+function p42EnsureResultsBar() {
+    var sec = document.getElementById('tab-results');
+    if (!sec || document.getElementById('p42TermBar')) return;
+    var oldFilters = sec.querySelector('.mb-4.flex.flex-wrap.gap-2');
+    var bar = document.createElement('div');
+    bar.id = 'p42TermBar';
+    bar.className = 'p42-term-bar';
+    bar.innerHTML =
+        '<button type="button" class="p42-term-btn" data-term="all" onclick="p42SetTerm(\'all\')">الكل</button>' +
+        '<button type="button" class="p42-term-btn" data-term="1" onclick="p42SetTerm(1)">الثلاثي 1</button>' +
+        '<button type="button" class="p42-term-btn" data-term="2" onclick="p42SetTerm(2)">الثلاثي 2</button>' +
+        '<button type="button" class="p42-term-btn" data-term="3" onclick="p42SetTerm(3)">الثلاثي 3</button>' +
+        '<button type="button" class="p42-term-btn p42-type" data-type="all" onclick="p42SetType(\'all\')">كل الأنواع</button>' +
+        '<button type="button" class="p42-term-btn p42-type" data-type="control" onclick="p42SetType(\'control\')">مراقبة</button>' +
+        '<button type="button" class="p42-term-btn p42-type" data-type="synthesis" onclick="p42SetType(\'synthesis\')">تأليفي</button>';
+    var avg = document.getElementById('resAverage');
+    var anchor = avg ? avg.closest('.grid') : null;
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(bar, anchor);
+    else sec.insertBefore(bar, sec.firstChild);
+    if (oldFilters) oldFilters.style.display = 'none';
+}
+function p42UpdateTermBar() {
+    var bar = document.getElementById('p42TermBar');
+    if (!bar) return;
+    Array.prototype.forEach.call(bar.querySelectorAll('.p42-term-btn[data-term]'), function(b) {
+        var v = b.getAttribute('data-term');
+        b.classList.toggle('active', String(CURRENT_RESULTS_TERM) === String(v));
+    });
+    Array.prototype.forEach.call(bar.querySelectorAll('.p42-term-btn[data-type]'), function(b) {
+        b.classList.toggle('active', b.getAttribute('data-type') === P42_TYPE_FILTER);
+    });
+}
+function p42SetTerm(v) { setResultsTermFilter(v); }
+function p42SetType(v) { P42_TYPE_FILTER = v; p42UpdateTermBar(); renderResults(); }
+var _p42GetFilteredResults = getFilteredResults;
+getFilteredResults = function() {
+    var arr = _p42GetFilteredResults() || [];
+    if (P42_TYPE_FILTER === 'control') return arr.filter(function(r) { return String(r.exam_type || '').indexOf('control') === 0; });
+    if (P42_TYPE_FILTER === 'synthesis') return arr.filter(function(r) { return String(r.exam_type || '') === 'synthesis'; });
+    return arr;
+};
+var _p42RenderResults = renderResults;
+renderResults = function() {
+    p42EnsureResultsBar();
+    _p42RenderResults();
+    p42UpdateTermBar();
+};
+var _p42SetResultsTermFilter = setResultsTermFilter;
+setResultsTermFilter = function(v) { _p42SetResultsTermFilter(v); p42UpdateTermBar(); };
+
+/* ---------- 10) المعاملات الأوتوماتيكية من المدير ---------- */
+var P42_DEFAULT_COEF = {};
+function p42ApplyDefaultCoefs() {
+    if (typeof CURRENT_COEFFICIENTS === 'undefined') return;
+    (appState.subjects || []).forEach(function(s) {
+        if (CURRENT_COEFFICIENTS[s.id] != null) return;
+        var nm = displayName(s);
+        if (P42_DEFAULT_COEF[nm] != null) CURRENT_COEFFICIENTS[s.id] = parseFloat(P42_DEFAULT_COEF[nm]);
+    });
+}
+var _p42LoadResults = loadResults;
+loadResults = function() {
+    _p42LoadResults();
+    fetch('/api/coefficients/defaults', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(d) {
+            if (!d || !d.ok) return;
+            P42_DEFAULT_COEF = d.coefficients || {};
+            p42ApplyDefaultCoefs();
+            if (currentTab === 'results') renderResults();
+        })
+        .catch(function() {});
+};
+var _p42SwitchAdminTab = switchAdminTab;
+switchAdminTab = function(tab) {
+    if (tab === 'coefficients') {
+        try { _currentAdminTab = tab; } catch (e) {}
+        document.querySelectorAll('.admin-tab-btn').forEach(function(b) {
+            var isActive = b.dataset.adminTab === tab;
+            b.classList.toggle('text-indigo-600', isActive);
+            b.classList.toggle('dark:text-indigo-400', isActive);
+            b.classList.toggle('border-indigo-600', isActive);
+            b.classList.toggle('text-slate-500', !isActive);
+            b.classList.toggle('dark:text-slate-400', !isActive);
+            b.classList.toggle('border-transparent', !isActive);
+        });
+        p42RenderAdminCoefTab(document.getElementById('adminContent'));
+        return;
+    }
+    return _p42SwitchAdminTab(tab);
+};
+function p42RenderAdminCoefTab(box) {
+    if (!box) return;
+    box.innerHTML = '<p class="text-center py-6 text-slate-400 text-sm">جارٍ التحميل...</p>';
+    fetch('/api/admin/coefficients/defaults', { credentials: 'include', cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : { ok: false }; })
+        .then(function(d) {
+            var coefs = (d && d.coefficients) || {};
+            var txt = Object.keys(coefs).map(function(k) { return k + '=' + coefs[k]; }).join('\n');
+            box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">المعاملات الأوتوماتيكية: اكتب كل مادة في سطر بصيغة <code>المادة=المعامل</code>. تُطبَّق تلقائياً على نتائج المستخدمين.</p>' +
+                '<textarea id="p42CoefText" rows="12" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-xs font-mono">' + escapeHtml(txt || 'رياضيات=4\nعربية=3\nفرنسية=2\nإنجليزية=2') + '</textarea>' +
+                '<button type="button" onclick="p42SaveAdminCoefs()" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"><i class="fa-solid fa-save me-1"></i>حفظ المعاملات</button>';
+        })
+        .catch(function() { box.innerHTML = '<p class="text-center py-6 text-red-500 text-sm">تعذر التحميل</p>'; });
+}
+function p42SaveAdminCoefs() {
+    var ta = document.getElementById('p42CoefText');
+    if (!ta) return;
+    var obj = {};
+    ta.value.split(/\n+/).forEach(function(line) {
+        line = line.trim();
+        if (!line) return;
+        var i = line.lastIndexOf('=');
+        if (i <= 0) return;
+        var name = line.slice(0, i).trim();
+        var val = parseFloat(line.slice(i + 1).replace(',', '.'));
+        if (name && !isNaN(val) && val > 0) obj[name] = val;
+    });
+    fetch('/api/admin/coefficients/defaults', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ coefficients: obj }) })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { showToast(d && d.ok ? '✓ تم حفظ المعاملات' : '❌ فشل الحفظ'); })
+        .catch(function() { showToast('❌ خطأ في الاتصال'); });
+}
+
+/* ---------- 11) صور المجموعة (Cloudinary) ---------- */
+function p42PickGroupImage() {
+    var inp = document.getElementById('p42GroupImgInput');
+    if (inp) { inp.value = ''; inp.click(); }
+}
+function p42GroupImageChosen(e) {
+    var files = Array.prototype.slice.call((e.target && e.target.files) || []);
+    e.target.value = '';
+    var gid = socialState.chatGroupId;
+    if (!files.length || !gid) return;
+    showToast('⏳ جاري رفع الصور...');
+    (function uploadNext(idx) {
+        if (idx >= files.length) { showToast('✓ تم إرسال الصور'); return; }
+        uploadFileToServer(files[idx]).then(function(meta) {
+            return socialApi('/api/social/groups/' + encodeURIComponent(gid) + '/messages', 'POST', { body: '[[img]]' + meta.url });
+        }).then(function(data) {
+            if (data && data.message) socialGroupChatAppend(data.message);
+            uploadNext(idx + 1);
+        }).catch(function(err) {
+            showToast('❌ ' + (err && err.message ? uploadErrorMessage(err.message) : 'فشل الرفع'));
+            uploadNext(idx + 1);
+        });
+    })(0);
+}
+renderGroupChat = function() {
+    var listEl = document.getElementById('groupChatList');
+    if (!listEl) return;
+    var myId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? String(CURRENT_USER.id) : '';
+    var msgs = socialState.chatMessages || [];
+    if (!msgs.length) {
+        listEl.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا رسائل بعد. اكتب أول رسالة.</p>';
+        return;
+    }
+    listEl.innerHTML = msgs.map(function(m) {
+        var mine = String(m.userId) === myId;
+        var body = String(m.body || '');
+        var imgs = '';
+        var text = body.replace(/\[\[img\]\](\S+)/g, function(_, url) {
+            if (/^https:\/\//i.test(url)) imgs += '<img src="' + escapeHtml(url) + '" alt="صورة" class="mt-1 rounded-lg max-w-[200px] max-h-[200px] object-cover cursor-pointer" onclick="openAttachmentViewer({url:this.src,name:\'صورة\'},null)">';
+            return '';
+        }).trim();
+        return '<div class="flex ' + (mine ? 'justify-end' : 'justify-start') + '">' +
+            '<div class="max-w-[80%] px-3 py-1.5 rounded-2xl text-[11px] ' + (mine ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600') + '">' +
+            '<div class="font-bold opacity-80 mb-0.5 text-[10px]">' + escapeHtml(m.userName || '') + '</div>' +
+            (text ? '<div class="whitespace-pre-wrap break-words">' + escapeHtml(text) + '</div>' : '') + imgs +
+            '</div></div>';
+    }).join('');
+    listEl.scrollTop = listEl.scrollHeight;
+};
+
+/* ---------- 12) المرفقات: تكبير + حذف + عدة صور ---------- */
+var p42ViewerZoom = 1;
+var _p42OpenAttachmentViewer = openAttachmentViewer;
+openAttachmentViewer = function(file, ctx) {
+    p42ViewerZoom = 1;
+    _p42OpenAttachmentViewer(file, ctx);
+    var delBtn = document.getElementById('attachmentViewerDelete');
+    if (delBtn) delBtn.classList.toggle('hidden', !(attachmentContext && attachmentContext.kind));
+    var body = document.getElementById('attachmentViewerBody');
+    if (body && file && Array.isArray(file.extraFiles) && file.extraFiles.length) {
+        var row = document.createElement('div');
+        row.className = 'flex flex-wrap gap-2 justify-center mt-2 w-full';
+        row.innerHTML = file.extraFiles.map(function(f) {
+            return '<button type="button" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[10px] font-bold"><i class="fa-solid fa-image me-1"></i>' + escapeHtml(f.name || 'صورة') + '</button>';
+        }).join('');
+        Array.prototype.forEach.call(row.querySelectorAll('button'), function(b, i) {
+            b.onclick = function() {
+                var extra = file.extraFiles[i];
+                delete extra.extraFiles;
+                openAttachmentViewer(extra, attachmentContext);
+            };
+        });
+        body.style.flexDirection = 'column';
+        body.appendChild(row);
+    }
+};
+function p42Zoom(delta) {
+    p42ViewerZoom = Math.max(0.5, Math.min(4, p42ViewerZoom + delta * 0.25));
+    var body = document.getElementById('attachmentViewerBody');
+    if (!body) return;
+    var el = body.querySelector('img') || body.querySelector('iframe');
+    if (el) el.style.transform = 'scale(' + p42ViewerZoom + ')';
+}
+function p42DeleteAttachment() {
+    var ctx = attachmentContext;
+    if (!ctx || !ctx.kind) return;
+    if (!confirm('حذف هذا المرفق؟')) return;
+    var file = null;
+    if (ctx.kind === 'item') {
+        var arr = getItemsContainer(ctx.subjId, ctx.secKey || null);
+        if (arr && arr[ctx.idx]) { file = arr[ctx.idx].file; delete arr[ctx.idx].file; delete arr[ctx.idx].extraFiles; renderSubjects(); }
+    } else if (ctx.kind === 'hw') {
+        var h = (appState.homework || []).find(function(x) { return String(x.id) === String(ctx.id); });
+        if (h) { file = h.file; h.file = null; renderHomework(); }
+    } else if (ctx.kind === 'note') {
+        var n = (appState.notes || []).find(function(x) { return String(x.id) === String(ctx.id); });
+        if (n) { file = n.file; n.file = null; if (typeof renderNotes === 'function') renderNotes(); }
+    } else if (ctx.kind === 'series') {
+        var s = (appState.series || []).find(function(x) { return String(x.id) === String(ctx.id); });
+        if (s) { file = s.file; s.file = null; if (typeof renderSeries === 'function') renderSeries(); }
+    } else if (ctx.kind === 'exercise') {
+        closeAttachmentViewer();
+        removeExerciseFile();
+        return;
+    }
+    closeAttachmentViewer();
+    saveState();
+    if (file) deleteCloudFileBestEffort(file);
+    showToast('✓ تم حذف المرفق');
+}
+openHwFile = function(id) {
+    var h = (appState.homework || []).find(function(x) { return x.id === id; });
+    if (h && h.file) openAttachmentViewer(h.file, { kind: 'hw', id: id });
+};
+openNoteFile = function(id) {
+    var n = (appState.notes || []).find(function(x) { return x.id === id; });
+    if (n && n.file) openAttachmentViewer(n.file, { kind: 'note', id: id });
+};
+openSeriesFile = function(id) {
+    var s = (appState.series || []).find(function(x) { return x.id === id; });
+    if (s && s.file) openAttachmentViewer(s.file, { kind: 'series', id: id });
+};
+function p42AttachExtra(target, meta) {
+    if (!target) return;
+    if (target.kind === 'item') {
+        var arr = getItemsContainer(target.subjId, target.secKey || null);
+        if (arr && arr[target.idx]) {
+            if (!arr[target.idx].file) { arr[target.idx].file = meta; renderSubjects(); saveState(); return; }
+            arr[target.idx].file.extraFiles = (arr[target.idx].file.extraFiles || []).concat([meta]);
+            saveState();
+        }
+    } else if (target.kind === 'exercise') {
+        var item = getCurrentExerciseItem();
+        if (item && item.exercises && item.exercises.file) {
+            item.exercises.file.extraFiles = (item.exercises.file.extraFiles || []).concat([meta]);
+            saveExercisesImmediate();
+        }
+    } else if (target.kind === 'hw' && pendingHomeworkFile) {
+        pendingHomeworkFile.extraFiles = (pendingHomeworkFile.extraFiles || []).concat([meta]);
+    } else if (target.kind === 'note' && pendingNoteFile) {
+        pendingNoteFile.extraFiles = (pendingNoteFile.extraFiles || []).concat([meta]);
+    } else if (target.kind === 'series' && pendingSeriesFile) {
+        pendingSeriesFile.extraFiles = (pendingSeriesFile.extraFiles || []).concat([meta]);
+    }
+}
+onGlobalUploadChange = function(e) {
+    var files = Array.prototype.slice.call((e.target && e.target.files) || []);
+    var target = uploadTarget;
+    e.target.value = '';
+    if (!files.length || !target) return;
+    if (typeof showToast === 'function') showToast('⏳ جاري رفع ' + files.length + ' ملف...');
+    (function next(i) {
+        if (i >= files.length) { if (typeof showToast === 'function') showToast('✓ تم رفع الملفات'); return; }
+        uploadFileToServer(files[i]).then(function(meta) {
+            if (i === 0) applyUploadedFile(target, meta);
+            else p42AttachExtra(target, meta);
+            next(i + 1);
+        }).catch(function(err) {
+            if (typeof showToast === 'function') showToast('❌ ' + uploadErrorMessage(err && err.message));
+            next(i + 1);
+        });
+    })(0);
+};
+
+/* ---------- 13) الحاسبة: كامل الشاشة ---------- */
+function p42CalcFullscreen() {
+    var w = document.getElementById('p42CalcWrap');
+    var f = document.getElementById('p42CalcFrame');
+    if (!w) return;
+    var req = w.requestFullscreen || w.webkitRequestFullscreen;
+    if (!req) { if (f) f.style.height = '95vh'; return; }
+    try {
+        req.call(w);
+        if (f) f.style.height = 'calc(100vh - 10px)';
+        document.addEventListener('fullscreenchange', function onFs() {
+            if (!document.fullscreenElement && f) f.style.height = '600px';
+            document.removeEventListener('fullscreenchange', onFs);
+        });
+    } catch (err) {
+        if (f) f.style.height = '92vh';
+    }
+}
+
+/* ---------- 14) التبديل: المتجر يحمّل المكافآت ---------- */
+var _p42SwitchTabFinal = switchTab;
+switchTab = function(tab) {
+    _p42SwitchTabFinal(tab);
+    if (tab === 'store') { p42InitStore(); renderRewards(); loadRewards(); }
+    if (tab === 'calculator') { var f = document.getElementById('p42CalcFrame'); if (f) f.style.height = '600px'; }
+    if (tab === 'results') { p42EnsureResultsBar(); p42UpdateTermBar(); }
 };
