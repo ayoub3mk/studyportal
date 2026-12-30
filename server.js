@@ -2807,8 +2807,13 @@ function adminRequired(req, res, next) {
 /* إرسال بريد للمستخدم عبر MailerSend (يتطلب MAILERSEND_API_KEY و MAILERSEND_FROM) */
 var MAILERSEND_API_KEY = process.env.MAILERSEND_API_KEY || '';
 var MAILERSEND_FROM = process.env.MAILERSEND_FROM || '';
+function isMailersendConfigured() {
+    var k = String(MAILERSEND_API_KEY || '').trim();
+    var f = String(MAILERSEND_FROM || '').trim();
+    return !!k && !!f && k !== 'XXXX' && f !== 'XXXX';
+}
 async function sendMailersend(to, subject, html) {
-    if (!MAILERSEND_API_KEY || !MAILERSEND_FROM) return { ok: false, error: 'mail_not_configured' };
+    if (!isMailersendConfigured()) return { ok: false, error: 'mail_not_configured' };
     try {
         var fromEmail = MAILERSEND_FROM;
         var fromName = 'Study Portal';
@@ -2836,13 +2841,31 @@ app.post('/api/admin/send-email', adminRequired, async function(req, res) {
         var subject = String((req.body && req.body.subject) || 'Study Portal').trim();
         var message = String((req.body && req.body.message) || '').trim();
         if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ ok: false, error: 'invalid_email' });
-        if (!MAILERSEND_API_KEY || !MAILERSEND_FROM) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'MAILERSEND_API_KEY / MAILERSEND_FROM غير مهيأين' });
+        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'MAILERSEND_API_KEY / MAILERSEND_FROM غير مهيأين' });
         var out = await sendMailersend(to, subject, '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + message.replace(/\n/g, '<br>') + '</div>');
-        if (!out.ok) return res.status(502).json({ ok: false, error: out.error });
+        if (!out.ok) return res.status(502).json({ ok: false, error: out.error, message: 'تعذر إرسال البريد' });
         res.json({ ok: true });
     } catch (err) {
         console.error('Send email error:', err);
-        res.status(500).json({ ok: false, error: 'server_error' });
+        res.status(500).json({ ok: false, error: 'server_error', message: 'خطأ في السيرفر' });
+    }
+});
+
+/* إرسال التقرير الأسبوعي للمستخدم الحالي عبر MailerSend */
+app.post('/api/reports/weekly', userAuthRequired, async function(req, res) {
+    try {
+        var email = String((req.body && req.body.email) || '').trim();
+        var report = String((req.body && req.body.report) || '').trim();
+        if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: 'invalid_email', message: 'البريد الإلكتروني غير صحيح' });
+        if (!report) return res.status(400).json({ ok: false, error: 'empty_report', message: 'التقرير فارغ' });
+        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'إرسال البريد غير مهيأ بعد (MAILERSEND_API_KEY / MAILERSEND_FROM)' });
+        var html = '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + report.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</div>';
+        var out = await sendMailersend(email, 'تقريرك الأسبوعي - Study Portal', html);
+        if (!out.ok) return res.status(502).json({ ok: false, error: out.error, message: 'تعذر إرسال البريد' });
+        res.json({ ok: true });
+    } catch (err) {
+        console.error('Weekly report email error:', err);
+        res.status(500).json({ ok: false, error: 'server_error', message: 'خطأ في السيرفر' });
     }
 });
 

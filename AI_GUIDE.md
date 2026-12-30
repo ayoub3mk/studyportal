@@ -364,7 +364,8 @@
 - `db.js`: جدول `app_settings` (`getAppSetting`/`setAppSetting`) + دمج `extras.badgeCounters` في `checkAndUnlockBadges`.
 - `public/index.html`: تبويب المتجر، إزالة زر الامتحانات، قائمة المستوى الكاملة، أزرار المعاملات في لوحة المدير، تكبير الحاسبة، Google Translate widget، أزرار تكبير/حذف المرفق، رفع متعدد، `app.js?v=58`.
 - `public/css/wael.css?v=8`: حدود أوضح، خط/ارتفاع أصغر، أنماط الطباعة والبطاقات المطوية والمتجر.
-- `render.yaml`: CSP يسمح بـ Google Translate. `public/service-worker.js`: `study-portal-v64`.
+- `render.yaml`: CSP يسمح بـ Google Translate. `public/service-worker.js`: `study-portal-v78`.
+- إصلاح (30 ديسمبر 2026): زر «إرسال بالبريد» في التقارير (`p15SendWeekly` في `public/js/p15.js`) كان ينادي `POST /api/reports/weekly` وهو غير موجود. أُضيف المسار في `server.js` مع `userAuthRequired` وإرسال عبر `sendMailersend`، و`isMailersendConfigured()` يعتبر القيمة `XXXX` غير مهيأة. `p15.js?v=2` يعرض `d.message` في Toast.
 - غير مكتمل/يحتاج توضيح: «محتوى ذكي غير مستقل في المرافق»، «نزع فازة مجلد»، دمج الحساب والمستخدم كلياً، وبريد MailerSend يحتاج مفاتيح.
 - **رابعاً/13 التنظيم:** `public/js/p13.js` + `public/js/p13b.js` (يُحمَّلان بعد `app.js` في `index.html`): مجلدات داخل كل مادة (`subj.folders: [{id, name, parent}]` + `item.folderId`) مع شريط مجلدات وتصفية وإنشاء/تعديل/حذف ونقل الأوراق؛ قوالب ملاحظات جاهزة في مودال الملاحظة؛ روابط داخلية `[[note_id]]` قابلة للنقر؛ زر «PDF» في تبويب الملاحظات يصدّر الملاحظات والجدول الأسبوعي عبر html2canvas/jspdf. تعديل `app.js` سطران فقط (data-p13-subject وdata-p13-note). `CACHE_NAME = study-portal-v64`.
 

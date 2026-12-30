@@ -131,7 +131,7 @@
       });
       const d = await res.json().catch(function () { return {}; });
       if (typeof window.showToast === 'function') {
-        window.showToast(d && d.ok ? 'تم إرسال التقرير' : ((d && d.error) || 'تعذر الإرسال'));
+        window.showToast(d && d.ok ? 'تم إرسال التقرير' : ((d && (d.message || d.error)) || 'تعذر الإرسال'));
       }
     } catch (e) {
       if (typeof window.showToast === 'function') window.showToast('خطأ في الاتصال');
