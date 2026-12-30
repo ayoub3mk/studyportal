@@ -2810,7 +2810,10 @@ var MAILERSEND_FROM = process.env.MAILERSEND_FROM || '';
 function isMailersendConfigured() {
     var k = String(MAILERSEND_API_KEY || '').trim();
     var f = String(MAILERSEND_FROM || '').trim();
-    return !!k && !!f && k !== 'XXXX' && f !== 'XXXX';
+    if (!k || !f || k === 'XXXX' || f === 'XXXX') return false;
+    var m = f.match(/^(.*)<(.+)>$/);
+    var email = m ? m[2].trim() : f;
+    return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 }
 async function sendMailersend(to, subject, html) {
     if (!isMailersendConfigured()) return { ok: false, error: 'mail_not_configured' };
@@ -2841,7 +2844,7 @@ app.post('/api/admin/send-email', adminRequired, async function(req, res) {
         var subject = String((req.body && req.body.subject) || 'Study Portal').trim();
         var message = String((req.body && req.body.message) || '').trim();
         if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ ok: false, error: 'invalid_email' });
-        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'MAILERSEND_API_KEY / MAILERSEND_FROM غير مهيأين' });
+        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'البريد غير مهيأ: تأكد من MAILERSEND_API_KEY وأن MAILERSEND_FROM بريد إلكتروني صحيح' });
         var out = await sendMailersend(to, subject, '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + message.replace(/\n/g, '<br>') + '</div>');
         if (!out.ok) return res.status(502).json({ ok: false, error: out.error, message: 'تعذر إرسال البريد' });
         res.json({ ok: true });
@@ -2858,7 +2861,7 @@ app.post('/api/reports/weekly', userAuthRequired, async function(req, res) {
         var report = String((req.body && req.body.report) || '').trim();
         if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: 'invalid_email', message: 'البريد الإلكتروني غير صحيح' });
         if (!report) return res.status(400).json({ ok: false, error: 'empty_report', message: 'التقرير فارغ' });
-        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'إرسال البريد غير مهيأ بعد (MAILERSEND_API_KEY / MAILERSEND_FROM)' });
+        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'البريد غير مهيأ: تأكد من MAILERSEND_API_KEY وأن MAILERSEND_FROM بريد إلكتروني صحيح' });
         var html = '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + report.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</div>';
         var out = await sendMailersend(email, 'تقريرك الأسبوعي - Study Portal', html);
         if (!out.ok) return res.status(502).json({ ok: false, error: out.error, message: 'تعذر إرسال البريد' });

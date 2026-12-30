@@ -52,7 +52,10 @@
     const r = p15CollectStats();
     const s = window.appState || {};
     const subjects = (s.subjects || []).map(function (x) {
-      return (x && (x.name || x.id)) || '';
+      if (!x) return '';
+      const n = x.name;
+      if (n && typeof n === 'object') return n.ar || n.fr || n.en || '';
+      return n || x.id || '';
     }).filter(Boolean).join('، ');
     return 'تقرير أسبوعي — Study Portal\n' +
       '========================\n' +
