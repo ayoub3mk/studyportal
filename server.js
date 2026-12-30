@@ -2832,9 +2832,15 @@ async function sendMailersend(to, subject, html) {
                 html: String(html || '')
             })
         });
-        if (!r.ok) return { ok: false, error: 'mail_failed', status: r.status };
+        if (!r.ok) {
+            var errText = '';
+            try { errText = await r.text(); } catch (e2) { }
+            console.error('MailerSend failed:', r.status, String(errText).slice(0, 300));
+            return { ok: false, error: 'mail_failed', status: r.status };
+        }
         return { ok: true };
     } catch (e) {
+        console.error('MailerSend request error:', e && e.message ? e.message : e);
         return { ok: false, error: 'mail_failed' };
     }
 }
