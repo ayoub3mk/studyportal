@@ -2804,30 +2804,32 @@ function adminRequired(req, res, next) {
     });
 }
 
-/* إرسال بريد للمستخدم عبر MailerSend (يتطلب MAILERSEND_API_KEY و MAILERSEND_FROM) */
-var MAILERSEND_API_KEY = process.env.MAILERSEND_API_KEY || '';
-var MAILERSEND_FROM = process.env.MAILERSEND_FROM || '';
-function isMailersendConfigured() {
-    var k = String(MAILERSEND_API_KEY || '').trim();
-    var f = String(MAILERSEND_FROM || '').trim();
+/* إرسال بريد للمستخدم عبر Resend (يتطلب RESEND_API_KEY و RESEND_FROM) */
+var RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+var RESEND_FROM = process.env.RESEND_FROM || '';
+function isResendConfigured() {
+    var k = String(RESEND_API_KEY || '').trim();
+    var f = String(RESEND_FROM || '').trim();
     if (!k || !f || k === 'XXXX' || f === 'XXXX') return false;
     var m = f.match(/^(.*)<(.+)>$/);
     var email = m ? m[2].trim() : f;
     return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 }
-async function sendMailersend(to, subject, html) {
-    if (!isMailersendConfigured()) return { ok: false, error: 'mail_not_configured' };
+async function sendResend(to, subject, html) {
+    if (!isResendConfigured()) return { ok: false, error: 'mail_not_configured' };
     try {
-        var fromEmail = MAILERSEND_FROM;
+        var from = String(RESEND_FROM).trim();
         var fromName = 'Study Portal';
-        var m = String(fromEmail).match(/^(.*)<(.+)>$/);
+        var fromEmail = from;
+        var m = from.match(/^(.*)<(.+)>$/);
         if (m) { fromName = m[1].trim() || fromName; fromEmail = m[2].trim(); }
-        var r = await fetch('https://api.mailersend.com/v1/email', {
+        if (fromEmail === from) from = fromName + ' <' + fromEmail + '>';
+        var r = await fetch('https://api.resend.com/emails', {
             method: 'POST',
-            headers: { 'Authorization': 'Bearer ' + MAILERSEND_API_KEY, 'Content-Type': 'application/json' },
+            headers: { 'Authorization': 'Bearer ' + RESEND_API_KEY, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                from: { email: fromEmail, name: fromName },
-                to: [{ email: String(to) }],
+                from: from,
+                to: [String(to)],
                 subject: String(subject || 'Study Portal'),
                 html: String(html || '')
             })
@@ -2835,12 +2837,12 @@ async function sendMailersend(to, subject, html) {
         if (!r.ok) {
             var errText = '';
             try { errText = await r.text(); } catch (e2) { }
-            console.error('MailerSend failed:', r.status, String(errText).slice(0, 300));
+            console.error('Resend failed:', r.status, String(errText).slice(0, 300));
             return { ok: false, error: 'mail_failed', status: r.status };
         }
         return { ok: true };
     } catch (e) {
-        console.error('MailerSend request error:', e && e.message ? e.message : e);
+        console.error('Resend request error:', e && e.message ? e.message : e);
         return { ok: false, error: 'mail_failed' };
     }
 }
@@ -2850,8 +2852,8 @@ app.post('/api/admin/send-email', adminRequired, async function(req, res) {
         var subject = String((req.body && req.body.subject) || 'Study Portal').trim();
         var message = String((req.body && req.body.message) || '').trim();
         if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return res.status(400).json({ ok: false, error: 'invalid_email' });
-        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'البريد غير مهيأ: تأكد من MAILERSEND_API_KEY وأن MAILERSEND_FROM بريد إلكتروني صحيح' });
-        var out = await sendMailersend(to, subject, '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + message.replace(/\n/g, '<br>') + '</div>');
+        if (!isResendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'البريد غير مهيأ: تأكد من RESEND_API_KEY وأن RESEND_FROM بريد إلكتروني صحيح' });
+        var out = await sendResend(to, subject, '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + message.replace(/\n/g, '<br>') + '</div>');
         if (!out.ok) return res.status(502).json({ ok: false, error: out.error, message: 'تعذر إرسال البريد' });
         res.json({ ok: true });
     } catch (err) {
@@ -2860,16 +2862,16 @@ app.post('/api/admin/send-email', adminRequired, async function(req, res) {
     }
 });
 
-/* إرسال التقرير الأسبوعي للمستخدم الحالي عبر MailerSend */
+/* إرسال التقرير الأسبوعي للمستخدم الحالي عبر Resend */
 app.post('/api/reports/weekly', userAuthRequired, async function(req, res) {
     try {
         var email = String((req.body && req.body.email) || '').trim();
         var report = String((req.body && req.body.report) || '').trim();
         if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: 'invalid_email', message: 'البريد الإلكتروني غير صحيح' });
         if (!report) return res.status(400).json({ ok: false, error: 'empty_report', message: 'التقرير فارغ' });
-        if (!isMailersendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'البريد غير مهيأ: تأكد من MAILERSEND_API_KEY وأن MAILERSEND_FROM بريد إلكتروني صحيح' });
+        if (!isResendConfigured()) return res.status(503).json({ ok: false, error: 'mail_not_configured', message: 'البريد غير مهيأ: تأكد من RESEND_API_KEY وأن RESEND_FROM بريد إلكتروني صحيح' });
         var html = '<div style="font-family:Tahoma,Arial,sans-serif;font-size:14px;line-height:1.8;direction:rtl">' + report.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') + '</div>';
-        var out = await sendMailersend(email, 'تقريرك الأسبوعي - Study Portal', html);
+        var out = await sendResend(email, 'تقريرك الأسبوعي - Study Portal', html);
         if (!out.ok) return res.status(502).json({ ok: false, error: out.error, message: 'تعذر إرسال البريد' });
         res.json({ ok: true });
     } catch (err) {
