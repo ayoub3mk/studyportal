@@ -115,14 +115,18 @@ function userAuthRequired(req, res, next) {
     req.baseUserId = payload.userId;
     req.accountId = payload.accountId;
     req.userName = payload.name;
-    /* نوع الملف: مراقبة (المستخدم الأصلي) أو تأليفي (مستخدم فرعي مستقل) */
+    /* الجلسة: مراقبة/تأليفي × الثلاثي (1..3). الأصلي = البيانات الثابتة، الفرعي = بيانات الجلسة المتغيرة */
     var scope = String(req.headers['x-sp-scope'] || req.cookies.sp_scope || '').toLowerCase();
     if (scope !== 'synthesis') scope = 'control';
+    var term = parseInt(req.headers['x-sp-term'] || req.cookies.sp_term || '1', 10);
+    if (!term || term < 1 || term > 3) term = 1;
     req.scope = scope;
+    req.term = term;
+    req.scopeKey = scope + ':' + term;
     req.userId = payload.userId;
-    if (scope === 'synthesis' && db.getOrCreateScopeProfile) {
-        db.getOrCreateScopeProfile(payload.userId, scope).then(function (profileId) {
-            if (profileId) req.userId = profileId;
+    if (db.getOrCreateScopeProfile) {
+        db.getOrCreateScopeProfile(payload.userId, scope, term).then(function (profileId) {
+            if (profileId) req.sessionUserId = profileId;
             next();
         }).catch(function (e) {
             console.error('Scope profile error:', e.message);
@@ -131,6 +135,11 @@ function userAuthRequired(req, res, next) {
         return;
     }
     next();
+}
+
+/* معرف جلسة البيانات المتغيرة (نتائج، فروض، مواد، واجبات...) */
+function sessionUid(req) {
+    return req.sessionUserId || req.userId;
 }
 
 function setCookie(res, name, token, days) {
@@ -459,49 +468,55 @@ app.delete('/api/users/:userId', accountAuthRequired, async function(req, res) {
 /* جلب بيانات المستخدم الحالي */
 app.get('/api/me', userAuthRequired, async function(req, res) {
     try {
-        var user = await db.findUserById(req.userId);
+        var baseId = req.baseUserId || req.userId;
+        var sessId = sessionUid(req);
+        var user = await db.findUserById(baseId);
         if (!user || user.disabled) {
             res.clearCookie('user_token');
             return res.status(401).json({ error: user ? 'user_disabled' : 'not_found' });
         }
 
-        var data = (await db.getUserData(req.userId)) || {};
+        var baseData = (await db.getUserData(baseId)) || {};
+        var profData = sessId !== baseId ? ((await db.getUserData(sessId)) || {}) : baseData;
 
         var subjects = [];
-var timetable = {};
-var homework = [];
-var preparation = {};
-var prepChecked = { date: null, checked: {} };
-
-try { subjects = JSON.parse(data.subjects || '[]'); } catch (e) { subjects = []; }
-try { timetable = JSON.parse(data.timetable || '{}'); } catch (e) { timetable = {}; }
-try { homework = JSON.parse(data.homework || '[]'); } catch (e) { homework = []; }
-preparation = parseJsonField(data.preparation, {});
-prepChecked = parseJsonField(data.prep_checked, { date: null, checked: {} });
-var extras = parseJsonField(data.extras, {});       
-        var baseUser = (req.baseUserId && req.baseUserId !== user.id) ? await db.findUserById(req.baseUserId) : user;
-res.json({
-    user: {
-        id: user.id,
-        baseId: req.baseUserId || user.id,
-        scope: req.scope || 'control',
-        displayName: baseUser ? baseUser.name : user.name,
-        name: user.name,
-        avatar: user.avatar || '',
-        grade: user.grade || '',
-        term: user.term || '',
-        examType: user.exam_type || '',
-        schoolYear: user.school_year || '',
-        subjects: subjects,
-        timetable: timetable,
-        homework: homework,
-        preparation: preparation,
-        prepChecked: prepChecked,
-        extras: extras,
-        lang: data.lang || 'ar',
-        darkMode: !!data.dark_mode
-    }
-});
+        var homework = [];
+        try { subjects = JSON.parse(profData.subjects || '[]'); } catch (e) { subjects = []; }
+        try { homework = JSON.parse(profData.homework || '[]'); } catch (e) { homework = []; }
+        /* الثابت بين الجلسات من المستخدم الأصلي */
+        var timetable = parseJsonField(baseData.timetable, {});
+        var preparation = parseJsonField(baseData.preparation, {});
+        var prepChecked = parseJsonField(baseData.prep_checked, { date: null, checked: {} });
+        /* المتغير من ملف الجلسة + الإضافات الثابتة من الأصل */
+        var extras = parseJsonField(profData.extras, {});
+        var baseExtras = parseJsonField(baseData.extras, {});
+        ['theme', 'tutoringAttendance', 'holidays', 'notifications', 'tutorial', 'p15'].forEach(function (key) {
+            if (baseExtras[key] !== undefined) extras[key] = baseExtras[key];
+        });
+        res.json({
+            user: {
+                id: sessId,
+                baseId: baseId,
+                scope: req.scope || 'control',
+                sessionTerm: req.term || 1,
+                sessionKey: req.scopeKey || ((req.scope || 'control') + ':' + (req.term || 1)),
+                displayName: user.name,
+                name: user.name,
+                avatar: user.avatar || '',
+                grade: user.grade || '',
+                term: user.term || '',
+                examType: user.exam_type || '',
+                schoolYear: user.school_year || '',
+                subjects: subjects,
+                timetable: timetable,
+                homework: homework,
+                preparation: preparation,
+                prepChecked: prepChecked,
+                extras: extras,
+                lang: baseData.lang || 'ar',
+                darkMode: !!baseData.dark_mode
+            }
+        });
     } catch (err) {
         console.error('Me error:', err);
         res.status(500).json({ error: 'server_error' });
@@ -512,10 +527,13 @@ res.json({
 app.put('/api/me', userAuthRequired, async function(req, res) {
     try {
         var body = req.body || {};
+        var baseId = req.baseUserId || req.userId;
+        var sessId = sessionUid(req);
+        var isSame = sessId === baseId;
 
         if (body.avatar != null || body.grade != null || body.term != null ||
             body.examType != null || body.schoolYear != null) {
-            await db.updateUserProfile(req.userId, {
+            await db.updateUserProfile(baseId, {
                 avatar: body.avatar,
                 grade: body.grade,
                 term: body.term,
@@ -524,42 +542,65 @@ app.put('/api/me', userAuthRequired, async function(req, res) {
             });
         }
 
-        var currentData = (await db.getUserData(req.userId)) || {};
+        var baseData = (await db.getUserData(baseId)) || {};
+        var profData = isSame ? baseData : ((await db.getUserData(sessId)) || {});
 
+        /* المتغير لكل جلسة: المواد والواجبات والإضافات → ملف الجلسة */
         var subjects = body.subjects != null ? body.subjects : null;
-var timetable = body.timetable != null ? body.timetable : null;
-var homework = body.homework != null ? body.homework : null;
-var preparation = body.preparation != null ? body.preparation : null;
-var prepChecked = body.prepChecked != null ? body.prepChecked : null;
-var extras = body.extras != null ? body.extras : null;       
-var lang = body.lang != null ? body.lang : null;
-var darkMode = body.darkMode != null ? body.darkMode : null;
+        var homework = body.homework != null ? body.homework : null;
+        var extras = body.extras != null ? body.extras : null;
+        if (subjects == null) { try { subjects = JSON.parse(profData.subjects || '[]'); } catch (e) { subjects = []; } }
+        if (homework == null) { try { homework = JSON.parse(profData.homework || '[]'); } catch (e) { homework = []; } }
+        if (extras == null) extras = parseJsonField(profData.extras, {});
 
-if (subjects == null) {
-    try { subjects = JSON.parse(currentData.subjects || '[]'); } catch (e) { subjects = []; }
-}
-if (timetable == null) {
-    try { timetable = JSON.parse(currentData.timetable || '{}'); } catch (e) { timetable = {}; }
-}
-if (homework == null) {
-    try { homework = JSON.parse(currentData.homework || '[]'); } catch (e) { homework = []; }
-}
-if (preparation == null) preparation = parseJsonField(currentData.preparation, {});
-if (prepChecked == null) prepChecked = parseJsonField(currentData.prep_checked, { date: null, checked: {} });
-if (extras == null) extras = parseJsonField(currentData.extras, {});
-if (lang == null) lang = currentData.lang || 'ar';
-if (darkMode == null) darkMode = !!currentData.dark_mode;
+        /* الثابت بين الجلسات: الجدول والتحضير واللغة والوضع الليلي → المستخدم الأصلي */
+        var timetable = body.timetable != null ? body.timetable : null;
+        var preparation = body.preparation != null ? body.preparation : null;
+        var prepChecked = body.prepChecked != null ? body.prepChecked : null;
+        if (timetable == null) timetable = parseJsonField(baseData.timetable, {});
+        if (preparation == null) preparation = parseJsonField(baseData.preparation, {});
+        if (prepChecked == null) prepChecked = parseJsonField(baseData.prep_checked, { date: null, checked: {} });
+        var lang = body.lang != null ? body.lang : (baseData.lang || 'ar');
+        var darkMode = body.darkMode != null ? body.darkMode : !!baseData.dark_mode;
 
-await db.saveUserData(req.userId, {
-    subjects: subjects,
-    timetable: timetable,
-    homework: homework,
-    preparation: preparation,
-    prepChecked: prepChecked,
-    extras: extras,
-    lang: lang,
-    darkMode: darkMode
-});
+        if (!isSame) {
+            await db.saveUserData(sessId, {
+                subjects: subjects,
+                timetable: parseJsonField(profData.timetable, {}),
+                homework: homework,
+                preparation: parseJsonField(profData.preparation, {}),
+                prepChecked: parseJsonField(profData.prep_checked, { date: null, checked: {} }),
+                extras: extras,
+                lang: profData.lang || 'ar',
+                darkMode: !!profData.dark_mode
+            });
+        }
+
+        var baseExtras = parseJsonField(baseData.extras, {});
+        if (extras && typeof extras === 'object') {
+            ['theme', 'tutoringAttendance', 'holidays', 'notifications', 'tutorial', 'p15'].forEach(function (key) {
+                if (extras[key] !== undefined) baseExtras[key] = extras[key];
+            });
+        }
+        var baseSubjects = [];
+        var baseHomework = [];
+        if (isSame) {
+            baseSubjects = subjects;
+            baseHomework = homework;
+        } else {
+            try { baseSubjects = JSON.parse(baseData.subjects || '[]'); } catch (e) { baseSubjects = []; }
+            try { baseHomework = JSON.parse(baseData.homework || '[]'); } catch (e) { baseHomework = []; }
+        }
+        await db.saveUserData(baseId, {
+            subjects: baseSubjects,
+            timetable: timetable,
+            homework: baseHomework,
+            preparation: preparation,
+            prepChecked: prepChecked,
+            extras: baseExtras,
+            lang: lang,
+            darkMode: darkMode
+        });
 
         res.json({ ok: true, savedAt: new Date().toISOString() });
     } catch (err) {
@@ -2059,8 +2100,8 @@ app.post('/api/rewards/buy', userAuthRequired, async function(req, res) {
 /* جلب كل النتائج + الإحصائيات */
 app.get('/api/results', userAuthRequired, async function(req, res) {
     try {
-        var results = await db.getExamResults(req.userId);
-        var coefficients = await db.getSubjectCoefficients(req.userId);
+        var results = await db.getExamResults(sessionUid(req));
+        var coefficients = await db.getSubjectCoefficients(sessionUid(req));
         
         res.json({
             ok: true,
@@ -2081,7 +2122,7 @@ app.post('/api/results', userAuthRequired, async function(req, res) {
             return res.status(400).json({ error: 'missing_fields', message: 'املأ كل الحقول المطلوبة' });
         }
         
-        var id = await db.createExamResult(req.userId, {
+        var id = await db.createExamResult(sessionUid(req), {
             subjectId: body.subjectId,
             subjectName: body.subjectName,
             examType: body.examType,
@@ -2103,13 +2144,13 @@ app.post('/api/results', userAuthRequired, async function(req, res) {
 app.put('/api/results/:id', userAuthRequired, async function(req, res) {
     try {
         var resultId = parseInt(req.params.id, 10);
-        var existing = await db.getExamResultById(resultId, req.userId);
+        var existing = await db.getExamResultById(resultId, sessionUid(req));
         if (!existing) {
             return res.status(404).json({ error: 'not_found' });
         }
         
         var body = req.body || {};
-        await db.updateExamResult(resultId, req.userId, {
+        await db.updateExamResult(resultId, sessionUid(req), {
             subjectId: body.subjectId,
             subjectName: body.subjectName,
             examType: body.examType,
@@ -2131,7 +2172,7 @@ app.put('/api/results/:id', userAuthRequired, async function(req, res) {
 app.delete('/api/results/:id', userAuthRequired, async function(req, res) {
     try {
         var resultId = parseInt(req.params.id, 10);
-        await db.deleteExamResult(resultId, req.userId);
+        await db.deleteExamResult(resultId, sessionUid(req));
         res.json({ ok: true });
     } catch (err) {
         console.error('Delete result error:', err);
@@ -2147,7 +2188,7 @@ app.post('/api/results/coefficient', userAuthRequired, async function(req, res) 
             return res.status(400).json({ error: 'missing_fields' });
         }
         
-        await db.setSubjectCoefficient(req.userId, body.subjectId, parseFloat(body.coefficient));
+        await db.setSubjectCoefficient(sessionUid(req), body.subjectId, parseFloat(body.coefficient));
         res.json({ ok: true });
     } catch (err) {
         console.error('Set coefficient error:', err);
@@ -2245,7 +2286,7 @@ function cleanScheduleDate(v) {
 /* جلب توزيع الفروض للمستخدم */
 app.get('/api/exam-schedule', userAuthRequired, async function(req, res) {
     try {
-        var schedule = await db.getExamSchedule(req.userId);
+        var schedule = await db.getExamSchedule(sessionUid(req));
         res.json({ ok: true, schedule: schedule });
     } catch (err) {
         console.error('Get exam schedule error:', err);
@@ -2264,7 +2305,7 @@ app.post('/api/exam-schedule', userAuthRequired, async function(req, res) {
         if (!examDate || !body.examType) {
             return res.status(400).json({ error: 'missing_fields', message: 'حدد النوع والتاريخ' });
         }
-        var row = await db.createExamSchedule(req.userId, {
+        var row = await db.createExamSchedule(sessionUid(req), {
             subjectId: body.subjectId || '',
             subjectName: String(body.subjectName || '').slice(0, 120),
             examType: String(body.examType).slice(0, 60),
@@ -2289,14 +2330,14 @@ app.put('/api/exam-schedule/:id', userAuthRequired, async function(req, res) {
     try {
         var scheduleId = parseInt(req.params.id, 10);
         if (!scheduleId) return res.status(400).json({ error: 'invalid_id' });
-        var existing = await db.getExamScheduleById(scheduleId, req.userId);
+        var existing = await db.getExamScheduleById(scheduleId, sessionUid(req));
         if (!existing) return res.status(404).json({ error: 'not_found' });
         var body = req.body || {};
         var examDate = cleanScheduleDate(body.examDate);
         if (!examDate || !body.examType) {
             return res.status(400).json({ error: 'missing_fields', message: 'حدد النوع والتاريخ' });
         }
-        await db.updateExamSchedule(scheduleId, req.userId, {
+        await db.updateExamSchedule(scheduleId, sessionUid(req), {
             subjectId: body.subjectId || '',
             subjectName: String(body.subjectName || '').slice(0, 120),
             examType: String(body.examType).slice(0, 60),
@@ -2321,7 +2362,7 @@ app.delete('/api/exam-schedule/:id', userAuthRequired, async function(req, res) 
     try {
         var scheduleId = parseInt(req.params.id, 10);
         if (!scheduleId) return res.status(400).json({ error: 'invalid_id' });
-        await db.deleteExamSchedule(scheduleId, req.userId);
+        await db.deleteExamSchedule(scheduleId, sessionUid(req));
         res.json({ ok: true });
     } catch (err) {
         console.error('Delete exam schedule error:', err);

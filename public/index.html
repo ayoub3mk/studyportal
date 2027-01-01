@@ -58,7 +58,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/css/main.css?v=33">
-<link rel="stylesheet" href="/css/wael.css?v=10">
+<link rel="stylesheet" href="/css/wael.css?v=11">
 </head>
 
 
@@ -393,14 +393,13 @@ tailwind.config = {
                 <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 hidden sm:inline"></i>
             </button>
 
-            <!-- اختيار الملف: مراقبة / تأليفي + الثلاثي -->
+            <!-- اختيار الجلسة: مراقبة / تأليفي × الثلاثي -->
             <div id="p44TopBar" class="p44-topbar">
                 <div class="p44-seg" id="p44ScopeSeg">
-                    <button type="button" onclick="p44SetScope('control')" data-scope="control" title="ملف المراقبة المستقل" class="p44-seg-btn active"><i class="fa-solid fa-clipboard-question"></i><span>مراقبة</span></button>
-                    <button type="button" onclick="p44SetScope('synthesis')" data-scope="synthesis" title="ملف التأليفي المستقل" class="p44-seg-btn"><i class="fa-solid fa-file-pen"></i><span>تأليفي</span></button>
+                    <button type="button" onclick="p44SetScope('control')" data-scope="control" title="جلسة المراقبة" class="p44-seg-btn"><i class="fa-solid fa-clipboard-question"></i><span>مراقبة</span></button>
+                    <button type="button" onclick="p44SetScope('synthesis')" data-scope="synthesis" title="جلسة التأليفي" class="p44-seg-btn active"><i class="fa-solid fa-file-pen"></i><span>تأليفي</span></button>
                 </div>
                 <select id="p44TermSel" onchange="p44SetTerm(this.value)" class="p44-term-sel" title="الثلاثي">
-                    <option value="all">كل الثلاثيات</option>
                     <option value="1">الثلاثي 1</option>
                     <option value="2">الثلاثي 2</option>
                     <option value="3">الثلاثي 3</option>
@@ -3593,6 +3592,6 @@ tailwind.config = {
 <script src="js/p19.js" defer></script>
 <script src="js/p20.js" defer></script>
 <script src="/js/p43.js?v=1" defer></script>
-<script src="/js/p44.js?v=1" defer></script>
+<script src="/js/p44.js?v=2" defer></script>
 </body>
 </html>

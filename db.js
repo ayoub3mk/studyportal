@@ -1864,40 +1864,70 @@ var SCOPE_LABELS = { control: 'مراقبة', synthesis: 'تأليفي' };
 var scopeTableReady = null;
 async function ensureScopeTable() {
     if (!scopeTableReady) {
-        scopeTableReady = pool.query(`
-            CREATE TABLE IF NOT EXISTS user_scope_profiles (
-                base_user_id INTEGER NOT NULL,
-                scope TEXT NOT NULL,
-                profile_user_id INTEGER NOT NULL,
-                created_at TIMESTAMPTZ DEFAULT NOW(),
-                PRIMARY KEY (base_user_id, scope)
-            )
-        `).catch(function (e) { scopeTableReady = null; throw e; });
+        scopeTableReady = (async function () {
+            await pool.query(`
+                CREATE TABLE IF NOT EXISTS user_scope_profiles (
+                    base_user_id INTEGER NOT NULL,
+                    scope TEXT NOT NULL,
+                    profile_user_id INTEGER NOT NULL,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    PRIMARY KEY (base_user_id, scope)
+                )
+            `);
+            /* ترقية الصفوف القديمة (بدون ثلاثي) إلى الثلاثي 1 */
+            await pool.query(`
+                UPDATE user_scope_profiles p SET scope = p.scope || ':1'
+                WHERE p.scope NOT LIKE '%:%'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM user_scope_profiles q
+                      WHERE q.base_user_id = p.base_user_id AND q.scope = p.scope || ':1'
+                  )
+            `);
+        })().catch(function (e) { scopeTableReady = null; throw e; });
     }
     return scopeTableReady;
 }
 ensureScopeTable().catch(function (e) { console.error('scope table error:', e.message); });
 
-async function getScopeProfileId(baseUserId, scope) {
+function parseScopeKey(scope, term) {
+    scope = String(scope || 'control').toLowerCase() === 'synthesis' ? 'synthesis' : 'control';
+    var t = parseInt(term, 10) || 1;
+    if (t < 1 || t > 3) t = 1;
+    return { scope: scope, term: t, key: scope + ':' + t };
+}
+
+async function getScopeProfileId(baseUserId, scope, term) {
     await ensureScopeTable();
-    var r = await pool.query('SELECT profile_user_id FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, scope]);
+    var k = parseScopeKey(scope, term);
+    var r = await pool.query('SELECT profile_user_id FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, k.key]);
     return r.rows[0] ? r.rows[0].profile_user_id : null;
 }
 
-/* يرجع معرف الملف الفرعي للنوع، وينشئه أول مرة بنسخة من بيانات المستخدم */
-async function getOrCreateScopeProfile(baseUserId, scope) {
-    scope = String(scope || 'control').toLowerCase();
-    if (scope !== 'synthesis') return baseUserId;
+/* يرجع معرف جلسة (مراقبة/تأليفي × ثلاثي)، وينشئها أول مرة بنسخة من بيانات المستخدم.
+   المستخدم الأصلي = البيانات الثابتة (الجدول، التحضير، الإحصائيات، المجتمع، الدروس...)
+   وكل جلسة = بياناتها المتغيرة (المواد، الواجبات، السلاسل، الملاحظات، النتائج، الفروض) */
+async function getOrCreateScopeProfile(baseUserId, scope, term) {
+    var k = parseScopeKey(scope, term);
     await ensureScopeTable();
-    var existingId = await getScopeProfileId(baseUserId, scope);
+    var existingId = await getScopeProfileId(baseUserId, k.scope, k.term);
     if (existingId) {
         var existingUser = await findUserById(existingId);
         if (existingUser) return existingId;
-        await pool.query('DELETE FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, scope]);
+        await pool.query('DELETE FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, k.key]);
     }
     var base = await findUserById(baseUserId);
     if (!base) return baseUserId;
-    var label = SCOPE_LABELS[scope] || scope;
+    /* حدود الثلاثي من جدول terms (إن وُجدت) */
+    var startDate = null, endDate = null;
+    try {
+        var tr = await pool.query('SELECT start_date, end_date FROM terms WHERE term_number = $1', [k.term]);
+        if (tr.rows[0]) {
+            startDate = tr.rows[0].start_date ? String(tr.rows[0].start_date).slice(0, 10) : null;
+            endDate = tr.rows[0].end_date ? String(tr.rows[0].end_date).slice(0, 10) : null;
+        }
+    } catch (e) { }
+    var hasRange = !!(startDate && endDate);
+    var label = (SCOPE_LABELS[k.scope] || k.scope) + ' · الثلاثي ' + k.term;
     var client = await pool.connect();
     try {
         await client.query('BEGIN');
@@ -1907,7 +1937,7 @@ async function getOrCreateScopeProfile(baseUserId, scope) {
             [base.account_id, base.name + ' · ' + label, base.avatar || '', base.grade || '', base.term || '', base.exam_type || '', base.school_year || '']
         );
         var newId = ures.rows[0].id;
-        /* نسخ بيانات المستخدم مع بداية جديدة للمكافآت والعدادات والشارات */
+        /* نسخ بيانات المستخدم مع بداية جديدة للمكافآت والعدادات */
         var dres = await client.query('SELECT * FROM user_data WHERE user_id = $1', [baseUserId]);
         var ud = dres.rows[0] || {};
         var extras = parseJsonField(ud.extras, {}) || {};
@@ -1926,8 +1956,24 @@ async function getOrCreateScopeProfile(baseUserId, scope) {
                 ud.lang || 'ar',
                 ud.dark_mode ? 1 : 0]
         );
-        /* نقل نتائج التأليفي من المستخدم الأصلي إلى ملف التأليفي */
-        await client.query("UPDATE exam_results SET user_id = $1 WHERE user_id = $2 AND exam_type = 'synthesis'", [newId, baseUserId]);
+        /* نسخ نتائج هذا النوع وهذه الفترة من المستخدم الأصلي (تبقى نسخة الأصل) */
+        var scopeCond = k.scope === 'synthesis'
+            ? "exam_type = 'synthesis'"
+            : "(exam_type IS NULL OR exam_type = '' OR exam_type LIKE 'control%')";
+        var termCond = '';
+        var params = [newId, baseUserId];
+        if (hasRange) {
+            termCond = ' AND exam_date >= $3::date AND exam_date <= $4::date';
+            params.push(startDate, endDate);
+        } else if (k.term !== 1) {
+            termCond = ' AND FALSE';
+        }
+        await client.query(
+            `INSERT INTO exam_results (user_id, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note)
+             SELECT $1, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note
+             FROM exam_results WHERE user_id = $2 AND ` + scopeCond + termCond,
+            params
+        );
         /* نسخ معاملات المواد */
         await client.query(
             `INSERT INTO subject_coefficients (user_id, subject_id, coefficient)
@@ -1935,13 +1981,22 @@ async function getOrCreateScopeProfile(baseUserId, scope) {
              ON CONFLICT (user_id, subject_id) DO NOTHING`,
             [newId, baseUserId]
         );
-        /* نسخ توزيع الفروض */
+        /* نسخ الفروض الخاصة بهذه الفترة */
+        var schParams = [newId, baseUserId];
+        var schTermCond = '';
+        if (hasRange) {
+            schTermCond = ' AND exam_date >= $3::date AND exam_date <= $4::date';
+            schParams.push(startDate, endDate);
+        } else if (k.term !== 1) {
+            schTermCond = ' AND FALSE';
+        }
         await client.query(
             `INSERT INTO exam_schedule (user_id, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note)
-             SELECT $1, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note FROM exam_schedule WHERE user_id = $2`,
-            [newId, baseUserId]
+             SELECT $1, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note
+             FROM exam_schedule WHERE user_id = $2` + schTermCond,
+            schParams
         );
-        await client.query('INSERT INTO user_scope_profiles (base_user_id, scope, profile_user_id) VALUES ($1, $2, $3)', [baseUserId, scope, newId]);
+        await client.query('INSERT INTO user_scope_profiles (base_user_id, scope, profile_user_id) VALUES ($1, $2, $3)', [baseUserId, k.key, newId]);
         await client.query('COMMIT');
         return newId;
     } catch (e) {
@@ -1957,6 +2012,7 @@ module.exports = {
     ensureScopeTable: ensureScopeTable,
     getScopeProfileId: getScopeProfileId,
     getOrCreateScopeProfile: getOrCreateScopeProfile,
+    parseScopeKey: parseScopeKey,
     SCOPE_LABELS: SCOPE_LABELS,
     /* رسائل المجموعات */
     addGroupMessage: addGroupMessage,

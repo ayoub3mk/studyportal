@@ -699,4 +699,4 @@ body.print-mode #printArea { display: block; position: fixed; inset: 0; z-index:
   .p44-seg-btn { padding: 4px 6px; font-size: 10px; }
 }
 /* النوع صار في الشريط العلوي: أخفِ أزرار النوع داخل النتائج */
-#p42TermBar .p42-type, .p43-type-cards { display: none !important; }
+#p42TermBar, .p43-type-cards { display: none !important; }

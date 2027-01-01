@@ -1,24 +1,49 @@
 /* ============================================================
-   p44.js — الجزء 44
-   فصل «مراقبة / تأليفي» كملفين مستقلين لكل مستخدم
-   - الاختيار في الشريط العلوي (وليس فقط في النتائج)
-   - لكل نوع ملف كأنه مستخدم مستقل: الإحصائيات، النقاط،
-     السلسلة، الشارات، النتائج، المواد، الملاحظات، السلاسل...
-   - اختيار الثلاثي أيضاً في الشريط العلوي
+   p44.js — الجزء 44 + 45
+   الجلسات: «مراقبة / تأليفي» × «الثلاثي 1/2/3»
+   - الثابت بين الجلسات (من المستخدم الأصلي): المساعد الذكي،
+     جدول الأوقات، الإحصائيات، الدروس الخصوصية، التقدم، المجتمع،
+     التحضير، المتجر، التقارير.
+   - المتغير لكل جلسة: الرئيسية/المواد، الواجبات، النتائج، الفروض،
+     الاستخراج، السلاسل، الملاحظات.
+   - الاختيار في الشريط العلوي. الافتراضي: تأليفي · الثلاثي 1.
    ============================================================ */
 (function () {
 'use strict';
 
-var SCOPE_KEY = 'sp_profile_scope';
+var SESSION_KEY = 'sp_profile_session_v2';
+var DEFAULT_SCOPE = 'synthesis';
+var DEFAULT_TERM = 1;
 var p44Busy = false;
 
-function p44GetScope() {
-    try { return localStorage.getItem(SCOPE_KEY) === 'synthesis' ? 'synthesis' : 'control'; }
-    catch (e) { return 'control'; }
+function p44ParseSession(v) {
+    var parts = String(v || '').split(':');
+    var scope = parts[0] === 'synthesis' ? 'synthesis' : (parts[0] === 'control' ? 'control' : DEFAULT_SCOPE);
+    var term = parseInt(parts[1], 10);
+    if (!term || term < 1 || term > 3) term = DEFAULT_TERM;
+    return { scope: scope, term: term };
 }
-window.p44GetScope = p44GetScope;
 
-/* حقن رأس النوع في كل طلبات API حتى يعرف السيرفر أي ملف يفتح */
+function p44GetSession() {
+    try { return p44ParseSession(localStorage.getItem(SESSION_KEY)); }
+    catch (e) { return { scope: DEFAULT_SCOPE, term: DEFAULT_TERM }; }
+}
+function p44SaveSession(scope, term) {
+    try { localStorage.setItem(SESSION_KEY, scope + ':' + term); } catch (e) { }
+}
+function p44GetScope() { return p44GetSession().scope; }
+function p44GetTerm() { return p44GetSession().term; }
+window.p44GetScope = p44GetScope;
+window.p44GetTerm = p44GetTerm;
+window.p44GetSession = p44GetSession;
+
+function p44SessionLabel(scope, term) {
+    scope = scope || p44GetScope();
+    term = term || p44GetTerm();
+    return (scope === 'synthesis' ? 'تأليفي' : 'مراقبة') + ' · الثلاثي ' + term;
+}
+
+/* حقن رؤوس الجلسة في كل طلبات API */
 var _p44Fetch = window.fetch;
 window.fetch = function (input, init) {
     try {
@@ -26,7 +51,9 @@ window.fetch = function (input, init) {
         if (url.indexOf('/api/') === 0 || url.indexOf(location.origin + '/api/') === 0) {
             init = init ? Object.assign({}, init) : {};
             var h = new Headers(init.headers || (input && input.headers) || undefined);
-            h.set('X-SP-Scope', p44GetScope());
+            var s = p44GetSession();
+            h.set('X-SP-Scope', s.scope);
+            h.set('X-SP-Term', String(s.term));
             init.headers = h;
         }
     } catch (e) { }
@@ -34,18 +61,15 @@ window.fetch = function (input, init) {
 };
 
 function p44UpdateBar() {
-    var scope = p44GetScope();
+    var s = p44GetSession();
     var seg = document.getElementById('p44ScopeSeg');
     if (seg) {
         Array.prototype.forEach.call(seg.querySelectorAll('.p44-seg-btn'), function (b) {
-            b.classList.toggle('active', b.getAttribute('data-scope') === scope);
+            b.classList.toggle('active', b.getAttribute('data-scope') === s.scope);
         });
     }
     var ts = document.getElementById('p44TermSel');
-    if (ts) {
-        var cur = (typeof CURRENT_RESULTS_TERM !== 'undefined') ? String(CURRENT_RESULTS_TERM) : 'all';
-        ts.value = cur;
-    }
+    if (ts) ts.value = String(s.term);
 }
 window.p44UpdateBar = p44UpdateBar;
 
@@ -58,7 +82,7 @@ function p44ApplyLabels() {
         var v = document.getElementById('viewUserName');
         if (v) v.textContent = nm;
         var badge = document.getElementById('viewUserExamType');
-        if (badge) badge.textContent = p44GetScope() === 'synthesis' ? 'تأليفي' : 'مراقبة';
+        if (badge) badge.textContent = p44SessionLabel();
     } catch (e) { }
 }
 
@@ -69,19 +93,15 @@ renderApp = function () {
     p44UpdateBar();
 };
 
-var _p44SetTermFilter = setResultsTermFilter;
-setResultsTermFilter = function (v) {
-    _p44SetTermFilter(v);
-    p44UpdateBar();
-};
-
-/* تبديل الملف: مراقبة ↔ تأليفي */
-window.p44SetScope = function (scope) {
+/* تبديل الجلسة: مراقبة/تأليفي × الثلاثي */
+function p44SwitchSession(scope, term) {
     scope = scope === 'synthesis' ? 'synthesis' : 'control';
-    if (p44Busy || scope === p44GetScope()) return;
+    term = parseInt(term, 10);
+    if (!term || term < 1 || term > 3) term = 1;
+    var cur = p44GetSession();
+    if (p44Busy || (scope === cur.scope && term === cur.term)) return;
     if (typeof CURRENT_USER === 'undefined' || !CURRENT_USER) return;
     p44Busy = true;
-    var prev = p44GetScope();
     var finish = function (msg) {
         p44Busy = false;
         p44UpdateBar();
@@ -91,42 +111,36 @@ window.p44SetScope = function (scope) {
         .then(function () { return (typeof saveState === 'function') ? saveState() : null; })
         .catch(function () { })
         .then(function () {
-            try { localStorage.setItem(SCOPE_KEY, scope); } catch (e) { }
+            p44SaveSession(scope, term);
             p44UpdateBar();
             return fetch('/api/me', { credentials: 'include', cache: 'no-store' })
                 .then(function (r) { return r.ok ? r.json() : null; });
         })
         .then(function (data) {
             if (!data || !data.user) {
-                try { localStorage.setItem(SCOPE_KEY, prev); } catch (e) { }
-                finish('❌ تعذر تبديل الملف');
+                p44SaveSession(cur.scope, cur.term);
+                finish('❌ تعذر تبديل الجلسة');
                 return;
             }
             if (typeof P42_TYPE_FILTER !== 'undefined') P42_TYPE_FILTER = 'all';
+            if (typeof CURRENT_RESULTS_TERM !== 'undefined') CURRENT_RESULTS_TERM = 'all';
             applyUserData(data.user);
             p44ApplyLabels();
             p44UpdateBar();
-            /* إعادة تحميل بيانات السيرفر الخاصة بالملف الجديد */
-            try { if (typeof loadStats === 'function') loadStats(); } catch (e) { }
+            /* بيانات الجلسة المتغيرة: النتائج والفروض */
             try { if (typeof loadResults === 'function') loadResults(); } catch (e) { }
-            try { if (typeof loadRewards === 'function') loadRewards(); } catch (e) { }
             try { if (typeof loadExamSchedule === 'function') loadExamSchedule(); } catch (e) { }
-            try { if (typeof loadTutoring === 'function') loadTutoring(); } catch (e) { }
-            try { if (typeof p42EnsureResultsBar === 'function') p42EnsureResultsBar(); } catch (e) { }
-            try { if (typeof loadSocial === 'function') setTimeout(loadSocial, 250); } catch (e) { }
-            finish(scope === 'synthesis' ? '✓ أنت الآن في ملف «تأليفي» المستقل' : '✓ أنت الآن في ملف «مراقبة» المستقل');
+            if (typeof currentTab !== 'undefined' && currentTab === 'fards' && typeof renderExamSchedule === 'function') renderExamSchedule();
+            finish('✓ ' + p44SessionLabel(scope, term));
         })
         .catch(function () {
-            try { localStorage.setItem(SCOPE_KEY, prev); } catch (e) { }
+            p44SaveSession(cur.scope, cur.term);
             finish('❌ خطأ في الاتصال');
         });
-};
-
-/* اختيار الثلاثي من الشريط العلوي (نفس فلتر الثلاثي في النتائج) */
-window.p44SetTerm = function (v) {
-    if (typeof setResultsTermFilter === 'function') setResultsTermFilter(v);
-    p44UpdateBar();
-};
+}
+window.p44SwitchSession = p44SwitchSession;
+window.p44SetScope = function (scope) { p44SwitchSession(scope, p44GetTerm()); };
+window.p44SetTerm = function (v) { p44SwitchSession(p44GetScope(), v); };
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () { p44UpdateBar(); p44ApplyLabels(); });
