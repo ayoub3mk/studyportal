@@ -238,13 +238,13 @@
 
   <!-- خامساً -->
   <section class="card">
-    <div class="sec-head"><h2>خامساً: دفعة التحديثات الجديدة (الجزء 42)</h2><span class="count">14 / 27</span></div>
+    <div class="sec-head"><h2>خامساً: دفعة التحديثات الجديدة (الجزء 42)</h2><span class="count">17 / 27</span></div>
     <ul class="items">
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">1.</span> نزع عبارة «كلش منجز 🎉» من الرئيسية</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">2.</span> حدود الإطارات أوضح + تصغير الارتفاع والخط قليلاً</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">3.</span> طباعة جدول الأوقات بالشكل الرسمي (ةى1) + الحصص غير المبرمجة تحته</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">4.</span> عنوان الواجب اختياري</div></div><span class="state ok">منجز</span></li>
-      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">5.</span> المتجر تبويب مستقل + تطوير العرض</div></div><span class="state ok">منجز</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">5.</span> المتجر تبويب مستقل + تطوير العرض</div><div class="desc">الجزء 43: 14 عنصراً في <code>REWARD_SHOP</code> (مضاعفات ×2/×3/×4/×5 بمدد مختلفة، تخفيض الترميم 10/20/35، صندوق مفاجآت 200، صندوق ذهبي 500) + شراء الصناديق يمنح مكافأة فورية.</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">6.</span> المجتمع: إحصائيات كل المستخدمين</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">7.</span> الذكاء الاصطناعي ينفذ أمر «أخذت العدد X في مادة Y» ويضيف النتيجة</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">8.</span> طباعة الفروض على شكل جدول الأسابيع أ/ب (ةى2)</div></div><span class="state ok">منجز</span></li>
@@ -254,8 +254,8 @@
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">12.</span> حفظ تقدم الشارات حتى بعد حذف الورقة (عدادات دائمة)</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">13.</span> الرئيسية: بطاقات المواد مطوية، الضغط يظهر التفاصيل</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">14.</span> قائمة المستوى الدراسي الكاملة (أساسي/ثانوي بالاختصاصات/باكالوريا)</div></div><span class="state ok">منجز</span></li>
-      <li class="item pending"><span class="mark">○</span><div class="body"><div class="title"><span class="num">15.</span> الثلاثيات في أعلى صفحة الحساب/النتائج + اختيار مراقبة أو تأليفي</div></div><span class="state wait">منجز جزئياً</span></li>
-      <li class="item pending"><span class="mark">○</span><div class="body"><div class="title"><span class="num">16.</span> دمج الحساب والمستخدم في صفحة واحدة</div></div><span class="state wait">صفحة واحدة للدخول وإنشاء الحساب + تبويب الحساب (الملف)</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">15.</span> الثلاثيات في أعلى صفحة النتائج + اختيار مراقبة أو تأليفي</div><div class="desc">الجزء 43 (<code>p43.js</code>): شريط الثلاثيات أعلى النتائج + 3 بطاقات (كل النتائج / مراقبة / تأليفي) لكل واحدة معدلها وعدد نتائجها ونسختها الخاصة من القائمة عند الضغط. الإحصائيات والشارات والـ Streak تبقى عامة تشمل الجميع.</div></div><span class="state ok">منجز</span></li>
+      <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">16.</span> دمج الحساب والمستخدم في صفحة واحدة</div><div class="desc">الجزء 43: تسجيل الدخول/إنشاء الحساب من الشاشة الخارجية يفتح الرئيسية مباشرة (<code>enterAccountPanel</code> ← <code>p43AutoEnter</code>): ينشئ ملف مستخدم باسم الحساب إن لم يوجد، أو يدخل آخر مستخدم/أول مستخدم تلقائياً عبر <code>POST /api/users/:id/login</code> مع <code>{auto:true}</code>. زر الرجوع للمستخدمين يبقى متاحاً.</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">17.</span> المعاملات الأوتوماتيكية من لوحة المدير</div></div><span class="state ok">منجز</span></li>
       <li class="item done"><span class="mark">✓</span><div class="body"><div class="title"><span class="num">18.</span> إرسال صور في المجموعة (تُحفظ في Cloudinary) — عدة صور</div></div><span class="state ok">منجز</span></li>
       <li class="item pending"><span class="mark">○</span><div class="body"><div class="title"><span class="num">19.</span> إرسال بريد للمستخدم عبر Resend</div></div><span class="state wait">المسار جاهز (المدير + التقرير الأسبوعي) — يحتاج RESEND_API_KEY و RESEND_FROM (بريد على نطاق موثق في Resend)</span></li>
@@ -271,7 +271,7 @@
   </section>
 
   <footer>
-    الحالة: 71 بنداً — الدفعة الجديدة (الجزء 42) مضافة إلى GitHub.
+      الحالة: الجزء 43 منجز — السلاسل المكتملة في أيقونة أعلى التبويب، المتجر بـ 14 عنصراً، دمج الحساب والمستخدم، بطاقات الثلاثيات، والذكاء الاصطناعي ينفّذ أوامر التطبيق (<code>p43.js</code> + <code>POST /api/ai/action</code>).
   </footer>
 
 </main>

@@ -379,6 +379,7 @@ app.post('/api/users/:userId/login', accountAuthRequired, async function(req, re
     try {
         var userId = parseInt(req.params.userId, 10);
         var password = (req.body.password || '').trim();
+        var autoLogin = !!(req.body && req.body.auto === true);
 
         var user = await db.findUserById(userId);
         if (!user) {
@@ -395,8 +396,8 @@ app.post('/api/users/:userId/login', accountAuthRequired, async function(req, re
                 message: 'هذا الحساب معطّل. تواصل مع المدير.' 
             });
         }
-        /* إذا كان للمستخدم كلمة سر، تحقق منها */
-        if (user.password && user.password.length > 0) {
+        /* إذا كان للمستخدم كلمة سر، تحقق منها (تخطَّ عند الدخول التلقائي من حساب مسجل) */
+        if (!autoLogin && user.password && user.password.length > 0) {
             var ok = bcrypt.compareSync(password, user.password);
             if (!ok) {
                 return res.status(401).json({ error: 'invalid_password', message: 'كلمة السر غير صحيحة' });
@@ -1053,6 +1054,45 @@ app.post('/api/ai/chat', userAuthRequired, async function(req, res) {
     }
 });
 
+/* تحويل أمر المستخدم إلى إجراء داخل التطبيق (JSON) */
+app.post('/api/ai/action', userAuthRequired, async function(req, res) {
+    try {
+        if (!AI_ENABLED) return res.json({ ok: false, error: 'ai_not_configured' });
+        var message = String((req.body && req.body.message) || '').trim();
+        if (!message) return res.status(400).json({ ok: false, error: 'empty_message' });
+        if (message.length > 600) return res.json({ ok: false, error: 'too_long' });
+        var systemPrompt =
+            'أنت محوّل أوامر لتطبيق Study Portal. حوّل طلب المستخدم إلى JSON فقط بدون شرح أو أسطر برمجية.' +
+            ' الشكل: {"action":"اسم", "params":{...}}.' +
+            ' الأوامر المتاحة:' +
+            ' open_tab {tab: checklist|timetable|homework|stats|results|progress|store|reports|tutoring|preparation|fards|series|notes|calculator|social},' +
+            ' add_homework {subject,title,due,details,priority},' +
+            ' add_note {subject,title,content},' +
+            ' add_series {subject,title,count},' +
+            ' add_subject {name},' +
+            ' add_item {subject,text},' +
+            ' toggle_item {subject,text},' +
+            ' delete_note {title}, delete_series {title}, delete_homework {title},' +
+            ' complete_homework {title},' +
+            ' add_result {subject,score,max,examType: control1|control2|synthesis,date},' +
+            ' add_fard {subject,date,examType: control1|control2|synthesis,timeStart,timeEnd},' +
+            ' toggle_dark {value: true|false},' +
+            ' set_language {lang: ar|fr|en}.' +
+            ' التواريخ بصيغة YYYY-MM-DD. إذا لم يكن الطلب أمراً للتطبيق أعد {"action":"none"}.';
+        var out = await askAI(systemPrompt, [{ role: 'user', content: message }]);
+        if (!out) return res.json({ ok: false, error: 'ai_unavailable' });
+        var m = String(out.text || '').match(/\{[\s\S]*\}/);
+        if (!m) return res.json({ ok: false, error: 'no_action' });
+        var parsed = null;
+        try { parsed = JSON.parse(m[0]); } catch (e) { parsed = null; }
+        if (!parsed || !parsed.action || parsed.action === 'none') return res.json({ ok: false, error: 'no_action' });
+        res.json({ ok: true, action: parsed.action, params: parsed.params || {} });
+    } catch (err) {
+        console.error('AI action error:', err.message);
+        res.json({ ok: false, error: 'ai_error' });
+    }
+});
+
 app.get('/api/ai/chat', userAuthRequired, async function(req, res) {
     try {
         var chat = aiChats[req.userId] || { messages: [], expiresAt: 0 };
@@ -1669,10 +1709,41 @@ app.get('/api/stats/today', userAuthRequired, async function(req, res) {
 var REWARD_LEVELS = [0, 150, 400, 750, 1200, 1800, 2600, 3600, 4900, 6500];
 
 var REWARD_SHOP = [
-    { id: 'boost2_30', name: 'مضاعف ×2 (30 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف لمدة 30 دقيقة', cost: 100, type: 'boost', mult: 2, minutes: 30, icon: 'fa-bolt' },
+    { id: 'boost2_15', name: 'مضاعف ×2 (15 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف ×2 لمدة 15 دقيقة', cost: 60, type: 'boost', mult: 2, minutes: 15, icon: 'fa-bolt' },
+    { id: 'boost2_30', name: 'مضاعف ×2 (30 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف ×2 لمدة 30 دقيقة', cost: 100, type: 'boost', mult: 2, minutes: 30, icon: 'fa-bolt' },
+    { id: 'boost2_60', name: 'مضاعف ×2 (ساعة)', desc: 'النقاط من كل مهمة تتضاعف ×2 لمدة ساعة كاملة', cost: 180, type: 'boost', mult: 2, minutes: 60, icon: 'fa-bolt' },
+    { id: 'boost2_180', name: 'مضاعف ×2 (3 ساعات)', desc: 'النقاط من كل مهمة تتضاعف ×2 لمدة 3 ساعات', cost: 420, type: 'boost', mult: 2, minutes: 180, icon: 'fa-bolt' },
     { id: 'boost3_15', name: 'مضاعف ×3 (15 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف ×3 لمدة 15 دقيقة', cost: 180, type: 'boost', mult: 3, minutes: 15, icon: 'fa-fire-flame-curved' },
-    { id: 'repair_discount', name: 'تخفيض الترميم 10 نقاط', desc: 'ينخفض سعر ترميم الأيام الفائتة 10 نقاط (الحد الأدنى 10)', cost: 150, type: 'repair', amount: 10, icon: 'fa-wrench' }
+    { id: 'boost3_30', name: 'مضاعف ×3 (30 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف ×3 لمدة 30 دقيقة', cost: 320, type: 'boost', mult: 3, minutes: 30, icon: 'fa-fire-flame-curved' },
+    { id: 'boost3_60', name: 'مضاعف ×3 (ساعة)', desc: 'النقاط من كل مهمة تتضاعف ×3 لمدة ساعة', cost: 560, type: 'boost', mult: 3, minutes: 60, icon: 'fa-fire-flame-curved' },
+    { id: 'boost4_20', name: 'مضاعف ×4 (20 دقيقة)', desc: 'النقاط من كل مهمة تتضاعف ×4 لمدة 20 دقيقة', cost: 420, type: 'boost', mult: 4, minutes: 20, icon: 'fa-rocket' },
+    { id: 'boost5_10', name: 'مضاعف ×5 (10 دقائق)', desc: 'النقاط من كل مهمة تتضاعف ×5 لمدة 10 دقائق', cost: 360, type: 'boost', mult: 5, minutes: 10, icon: 'fa-rocket' },
+    { id: 'repair_discount', name: 'تخفيض الترميم 10 نقاط', desc: 'ينخفض سعر ترميم الأيام الفائتة 10 نقاط (الحد الأدنى 10)', cost: 150, type: 'repair', amount: 10, icon: 'fa-wrench' },
+    { id: 'repair_20', name: 'تخفيض الترميم 20 نقطة', desc: 'ينخفض سعر ترميم الأيام الفائتة 20 نقطة (الحد الأدنى 10)', cost: 280, type: 'repair', amount: 20, icon: 'fa-screwdriver-wrench' },
+    { id: 'repair_35', name: 'تخفيض الترميم 35 نقطة', desc: 'ينخفض سعر ترميم الأيام الفائتة 35 نقطة (الحد الأدنى 10)', cost: 460, type: 'repair', amount: 35, icon: 'fa-screwdriver-wrench' },
+    { id: 'mystery_box', name: 'صندوق مفاجآت', desc: 'صندوق إضافي: نقاط أو مضاعف عشوائي فوراً', cost: 200, type: 'box', box: 'normal', icon: 'fa-box-open' },
+    { id: 'mega_box', name: 'صندوق ذهبي', desc: 'صندوق أقوى: حتى 100 نقطة أو مضاعف ×4 لمدة أطول', cost: 500, type: 'box', box: 'mega', icon: 'fa-treasure-chest' }
 ];
+
+var REWARD_MEGA_BOX = [
+    { type: 'points', amount: 50, weight: 30 },
+    { type: 'points', amount: 75, weight: 25 },
+    { type: 'points', amount: 100, weight: 15 },
+    { type: 'boost', mult: 2, minutes: 60, weight: 15 },
+    { type: 'boost', mult: 3, minutes: 30, weight: 10 },
+    { type: 'boost', mult: 4, minutes: 20, weight: 5 }
+];
+
+function rewardPickBox(table) {
+    var totalW = table.reduce(function(s, r) { return s + r.weight; }, 0);
+    var roll = Math.random() * totalW;
+    var picked = table[0];
+    for (var i = 0; i < table.length; i++) {
+        roll -= table[i].weight;
+        if (roll <= 0) { picked = table[i]; break; }
+    }
+    return picked;
+}
 
 var REWARD_BOX = [
     { type: 'points', amount: 20, weight: 30 },
@@ -1920,10 +1991,27 @@ app.post('/api/rewards/buy', userAuthRequired, async function(req, res) {
                 repairCount: stats.repair_count || 0,
                 lastRepairDay: stats.last_repair_day
             });
+        } else if (item.type === 'box') {
+            var boxTable = item.box === 'mega' ? REWARD_MEGA_BOX : REWARD_BOX;
+            var picked = rewardPickBox(boxTable);
+            if (picked.type === 'points') {
+                await db.updateUserPoints(req.userId, picked.amount);
+                item.boxReward = { type: 'points', amount: picked.amount, label: '+' + picked.amount + ' نقطة' };
+            } else {
+                var bBoost = {
+                    mult: picked.mult,
+                    minutes: picked.minutes,
+                    expiresAt: Date.now() + picked.minutes * 60000,
+                    label: 'مضاعف ×' + picked.mult + ' (' + picked.minutes + ' دقيقة)'
+                };
+                ctx.rewards.boosts.push(bBoost);
+                item.boxReward = { type: 'boost', mult: picked.mult, minutes: picked.minutes, label: bBoost.label };
+            }
+            ctx.rewards.boxesOpened = (ctx.rewards.boxesOpened || 0) + 1;
         }
 
         ctx.rewards.purchases = (ctx.rewards.purchases || 0) + 1;
-        ctx.rewards.history.push({ day: rewardDateStr(), label: 'شراء: ' + item.name + ' (-' + item.cost + ')', ts: Date.now() });
+        ctx.rewards.history.push({ day: rewardDateStr(), label: 'شراء: ' + item.name + (item.boxReward ? ' → ' + item.boxReward.label : '') + ' (-' + item.cost + ')', ts: Date.now() });
         if (ctx.rewards.history.length > 50) ctx.rewards.history = ctx.rewards.history.slice(-50);
         await saveRewards(req.userId, ctx.ud, ctx.extras, ctx.rewards);
 
@@ -1932,6 +2020,7 @@ app.post('/api/rewards/buy', userAuthRequired, async function(req, res) {
         res.json({
             ok: true,
             item: { id: item.id, name: item.name },
+            reward: item.boxReward || null,
             points: finalPoints,
             level: rewardLevelInfo(finalPoints),
             repairCost: finalStats.repair_cost || 20,

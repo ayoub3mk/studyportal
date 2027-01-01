@@ -637,6 +637,14 @@ body {
 .p42-term-btn.active { background: #16264d; border-color: #16264d; color: #fff; }
 .p42-term-btn.p42-type.active { background: #0e7490; border-color #0e7490; }
 
+/* الثلاثيات: بطاقات مراقبة/تأليفي */
+.p43-type-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.p43-type-card { border: 2px solid #cbd5e1; background: #f8fafc; border-radius: 14px; padding: 10px 8px; color: #334155; display: flex; flex-direction: column; gap: 2px; align-items: center; text-align: center; }
+.dark .p43-type-card { background: #334155; border-color: #64748b; color: #e2e8f0; }
+.p43-type-card.active { background: #0e7490; border-color: #0e7490; color: #fff; }
+.p43-type-avg { font-size: 20px; font-weight: 900; line-height: 1.1; }
+@media (max-width: 480px) { .p43-type-cards { gap: 5px; } .p43-type-card { padding: 7px 4px; } .p43-type-avg { font-size: 16px; } }
+
 /* مرفقات: تكبير */
 #attachmentViewerBody img, #attachmentViewerBody iframe { transition: transform .12s; transform-origin: center center; }
 

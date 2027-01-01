@@ -7056,13 +7056,22 @@ function renderSeries() {
     var list = document.getElementById('seriesList');
     if (!list) return;
     var filter = document.getElementById('seriesFilter').value;
-    var items = (appState.series || []).filter(function(s) { return !filter || s.subjectId === filter; });
+    var allItems = (appState.series || []).filter(function(s) { return !filter || s.subjectId === filter; });
+    /* السلاسل المكتملة تُنقل إلى أيقونة أعلى التبويب */
+    var isFinishedSeries = function(s) {
+        var arr = s.items || [];
+        if (!arr.length) return false;
+        return arr.filter(function(it) { return it.checked; }).length >= arr.length;
+    };
+    var doneItems = allItems.filter(isFinishedSeries);
+    var items = allItems.filter(function(s) { return !isFinishedSeries(s); });
+    if (typeof p43RenderSeriesDone === 'function') p43RenderSeriesDone(doneItems);
 
     if (items.length === 0) {
         list.innerHTML = '<div class="text-center py-10 bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700">' +
             '<i class="fa-solid fa-pen-ruler text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>' +
-            '<p class="font-bold text-slate-700 dark:text-slate-300">لا توجد سلاسل بعد</p>' +
-            '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">اضغط "+ سلسلة" للبدء</p></div>';
+            '<p class="font-bold text-slate-700 dark:text-slate-300">' + (doneItems.length ? 'كل السلاسل مكتملة ✓' : 'لا توجد سلاسل بعد') + '</p>' +
+            '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">' + (doneItems.length ? 'اضغط الأيقونة أعلى التبويب لرؤية السلاسل المكتملة' : 'اضغط "+ سلسلة" للبدء') + '</p></div>';
         return;
     }
 

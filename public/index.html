@@ -58,7 +58,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/css/main.css?v=33">
-<link rel="stylesheet" href="/css/wael.css?v=8">
+<link rel="stylesheet" href="/css/wael.css?v=9">
 </head>
 
 
@@ -1334,14 +1334,21 @@ tailwind.config = {
                 <h3 class="text-lg font-black">📚 سلاسل التمارين</h3>
                 <p class="text-[11px] text-emerald-100 mt-0.5">تابع تقدّمك في تمارين كل مادة</p>
             </div>
-            <button onclick="openSeriesModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold">
-                <i class="fa-solid fa-plus"></i><span>سلسلة</span>
-            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" id="p43SeriesDoneBtn" onclick="p43ToggleSeriesDone()" title="السلاسل المكتملة" class="relative flex items-center justify-center w-11 h-11 rounded-xl bg-white/20 hover:bg-white/30 text-white text-lg font-bold">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span id="p43SeriesDoneCount" class="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-900 text-[10px] font-black flex items-center justify-center">0</span>
+                </button>
+                <button onclick="openSeriesModal()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white text-sm font-bold">
+                    <i class="fa-solid fa-plus"></i><span>سلسلة</span>
+                </button>
+            </div>
         </div>
     </div>
     <select id="seriesFilter" onchange="renderSeries()" class="w-full mb-4 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-bold">
         <option value="">كل المواد</option>
     </select>
+    <div id="p43SeriesDoneBox" class="hidden mb-4 rounded-2xl border-2 border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 p-3"></div>
     <div id="seriesList" class="space-y-3"></div>
 </section>
 <!-- ===== تبويب الامتحانات ===== -->
@@ -3571,5 +3578,6 @@ tailwind.config = {
 <script src="js/p18.js" defer></script>
 <script src="js/p19.js" defer></script>
 <script src="js/p20.js" defer></script>
+<script src="/js/p43.js?v=1" defer></script>
 </body>
 </html>
