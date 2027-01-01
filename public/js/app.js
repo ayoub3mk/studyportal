@@ -124,7 +124,7 @@ function submitAccRegister(e) {
 }
 
 /* ============================================================
-   الجزء 6: لوحة المستخدمين
+   الجزء 6: لوحة الحسابات
    ============================================================ */
 function enterAccountPanel() {
     document.getElementById('accountScreen').classList.add('hidden');
@@ -147,7 +147,7 @@ function loadUsers() {
     })
     .catch(function(err) {
         console.error('Load users error:', err);
-        /* وضع عدم الاتصال: استخدام قائمة المستخدمين المحفوظة */
+        /* وضع عدم الاتصال: استخدام قائمة الحسابات المحفوظة */
         try {
             var cached = CURRENT_ACCOUNT ? JSON.parse(localStorage.getItem('sp_users_' + CURRENT_ACCOUNT.id) || '[]') : [];
             if (cached && cached.length) { CURRENT_USERS = cached; renderUsersList(); }
@@ -159,7 +159,7 @@ function renderUsersList() {
     var c = document.getElementById('usersList');
     c.innerHTML = '';
     if (CURRENT_USERS.length === 0) {
-        c.innerHTML = '<div class="col-span-2 text-center py-12 text-slate-500 dark:text-slate-400"><i class="fa-solid fa-users text-4xl mb-3 opacity-30"></i><p>لا يوجد مستخدمون بعد</p><p class="text-xs mt-2">انقر "إضافة مستخدم" للبدء</p></div>';
+        c.innerHTML = '<div class="col-span-2 text-center py-12 text-slate-500 dark:text-slate-400"><i class="fa-solid fa-users text-4xl mb-3 opacity-30"></i><p>لا توجد حسابات بعد</p><p class="text-xs mt-2">انقر "إضافة حساب" للبدء</p></div>';
         return;
     }
     CURRENT_USERS.forEach(function(u) {
@@ -195,7 +195,7 @@ function submitAddUser(e) {
     var err = document.getElementById('addUserError');
     var btn = document.getElementById('addUserBtn');
     err.classList.add('hidden');
-    if (!name) { err.textContent = 'اسم المستخدم مطلوب'; err.classList.remove('hidden'); return; }
+    if (!name) { err.textContent = 'اسم الحساب مطلوب'; err.classList.remove('hidden'); return; }
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner loading"></i>';
     fetch('/api/users', {
@@ -228,7 +228,7 @@ function submitAddUser(e) {
 }
 
 function deleteUser(userId) {
-    if (!confirm('حذف المستخدم؟ سيتم حذف كل بياناته.')) return;
+    if (!confirm('حذف الحساب؟ سيتم حذف كل بياناته.')) return;
     fetch('/api/users/' + userId, {
         method: 'DELETE',
         credentials: 'include',
@@ -301,7 +301,7 @@ function submitUserPassword(e) {
 }
 
 /* ============================================================
-   الجزء 7: دخول المستخدم للتطبيق
+   الجزء 7: دخول الحساب للتطبيق
    ============================================================ */
 function enterUserApp() {
     document.getElementById('usersScreen').classList.add('hidden');
@@ -369,6 +369,7 @@ function applyUserData(u) {
         applyThemeColor();
         applyLanguage();
         renderApp();
+        try { spHandleLaunchParams(); } catch (e) { }
 }
 
 /* ============================================================
@@ -3323,6 +3324,24 @@ function setText(id, txt) {
     if (el) el.textContent = txt;
 }
 
+/* اختصارات التطبيق والإشعارات: ?tab=... و ?action=pomodoro|exam */
+var spLaunchParamsDone = false;
+function spHandleLaunchParams() {
+    if (spLaunchParamsDone) return;
+    spLaunchParamsDone = true;
+    var q;
+    try { q = new URLSearchParams(location.search || ''); } catch (e) { return; }
+    var tab = q.get('tab');
+    var act = q.get('action');
+    if (!tab && !act) return;
+    try {
+        if (tab && typeof switchTab === 'function') switchTab(tab);
+        if (act === 'pomodoro' && typeof openFocusModal === 'function') openFocusModal();
+        if (act === 'exam' && typeof enterExamMode === 'function') enterExamMode();
+        if (history && history.replaceState) history.replaceState(null, '', location.pathname);
+    } catch (e) { }
+}
+
 function showAccountScreen() {
     document.getElementById('accountScreen').classList.remove('hidden');
     document.getElementById('usersScreen').classList.add('hidden');
@@ -3344,7 +3363,7 @@ switchTab = function(tab) {
 var _originalRenderTimetable = renderTimetable;
 
 /* ============================================================
-   الجزء 30: دوال النسخ من مستخدم
+   الجزء 30: دوال النسخ من حساب
    ============================================================ */
 function toggleCopyOptions() {
     var checkbox = document.getElementById('copyFromExisting');
@@ -3389,7 +3408,7 @@ submitAddUser = function(e) {
     var btn = document.getElementById('addUserBtn');
     err.classList.add('hidden');
     if (!name) {
-        err.textContent = 'اسم المستخدم مطلوب';
+        err.textContent = 'اسم الحساب مطلوب';
         err.classList.remove('hidden');
         return;
     }
@@ -3399,13 +3418,13 @@ submitAddUser = function(e) {
     var copyBadges = document.getElementById('copyBadgesToo') && document.getElementById('copyBadgesToo').checked;
     
     if (copyFrom && !sourceUserId) {
-        err.textContent = 'اختر المستخدم المصدر';
+        err.textContent = 'اختر الحساب المصدر';
         err.classList.remove('hidden');
         return;
     }
     
     if (copyBadges && !sourceUserId) {
-        err.textContent = 'اختر المستخدم المصدر لنسخ الشارات';
+        err.textContent = 'اختر الحساب المصدر لنسخ الشارات';
         err.classList.remove('hidden');
         return;
     }
@@ -6256,7 +6275,7 @@ function closeFocusModal() {
    استرجاع الجلسة عند إعادة تحميل الصفحة
    ============================================================ */
 window.addEventListener('DOMContentLoaded', function() {
-    /* إذا كان المستخدم مسجلاً، تحقق من جلسة نشطة */
+    /* إذا كان الحساب مسجلاً، تحقق من جلسة نشطة */
     setTimeout(function() {
         if (!CURRENT_USER) return;
         
@@ -7366,13 +7385,12 @@ function renderAdmin(t) {
     }
     var html = '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4">' +
         card('الحسابات', t.accounts, 'indigo') +
-        card('المستخدمون', t.users, 'emerald') +
         card('أولياء الأمور', t.parents, 'amber') +
         card('جدد هذا الأسبوع', t.newWeek, 'sky') +
         card('نشطون اليوم', t.activeDay, 'rose') +
         card('نشطون هذا الأسبوع', t.activeWeek, 'teal') +
         '</div>';
-    html += '<input id="adminSearch" oninput="renderAdminUsers()" type="text" placeholder="بحث باسم المستخدم أو الحساب..." class="w-full mb-3 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">';
+    html += '<input id="adminSearch" oninput="renderAdminUsers()" type="text" placeholder="بحث باسم الحساب..." class="w-full mb-3 px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">';
     html += '<div id="adminUsersList" class="space-y-2"></div>';
     document.getElementById('adminContent').innerHTML = html;
     
@@ -7446,7 +7464,6 @@ function renderAdminOverviewTab(box) {
         }
         grid.innerHTML =
             card('الحسابات', t.accounts, 'indigo', 'fa-user-tie') +
-            card('المستخدمون', t.users, 'emerald', 'fa-users') +
             card('أولياء الأمور', t.parents, 'amber', 'fa-user-shield') +
             card('جدد هذا الأسبوع', t.newWeek, 'sky', 'fa-user-plus') +
             card('نشطون اليوم', t.activeDay, 'rose', 'fa-fire') +
@@ -7473,7 +7490,7 @@ function renderAdminOverviewTab(box) {
                 data: {
                     labels: act.map(function(a) { return a.date.substring(5); }),
                     datasets: [{
-                        label: 'مستخدمون نشطون',
+                        label: 'حسابات نشطة',
                         data: act.map(function(a) { return a.active_users; }),
                         borderColor: '#6366f1',
                         backgroundColor: 'rgba(99, 102, 241, 0.1)',
@@ -7499,7 +7516,7 @@ function renderAdminOverviewTab(box) {
     });
 }
 
-/* ---------- تبويب: المستخدمون ---------- */
+/* ---------- تبويب: الحسابات ---------- */
 function renderAdminUsersTab(box) {
     box.innerHTML = `
         <div class="flex flex-col sm:flex-row gap-2 mb-4">
@@ -7612,7 +7629,7 @@ function renderAdminMessagesTab(box) {
             
             var conv = d.conversations || [];
             if (conv.length === 0) {
-                box.innerHTML = '<div class="text-center py-10"><i class="fa-solid fa-inbox text-4xl text-slate-300 dark:text-slate-600 mb-3"></i><p class="font-bold text-slate-700 dark:text-slate-300">لا محادثات بعد</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ستظهر هنا عندما يرسل مستخدم رسالة</p></div>';
+                box.innerHTML = '<div class="text-center py-10"><i class="fa-solid fa-inbox text-4xl text-slate-300 dark:text-slate-600 mb-3"></i><p class="font-bold text-slate-700 dark:text-slate-300">لا محادثات بعد</p><p class="text-xs text-slate-500 dark:text-slate-400 mt-1">ستظهر هنا عندما يرسل حساب رسالة</p></div>';
                 return;
             }
             
@@ -7666,11 +7683,11 @@ function renderAdminAnnouncementTab(box) {
                 </div>
                 <form onsubmit="submitAnnouncement(event)">
                     <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-2">نص الإعلان</label>
-                    <textarea id="announcementInput" rows="4" maxlength="500" placeholder="اكتب الإعلان الذي سيظهر لكل المستخدمين..." 
+                    <textarea id="announcementInput" rows="4" maxlength="500" placeholder="اكتب الإعلان الذي سيظهر لكل الحسابات..." 
                         class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">${hasAnn ? escapeHtml(ann.text) : ''}</textarea>
                     <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5">
                         <i class="fa-solid fa-lightbulb me-0.5"></i>
-                        سيظهر كبانر أعلى الشاشة لكل المستخدمين. 500 حرف كحد أقصى.
+                        سيظهر كبانر أعلى الشاشة لكل الحسابات. 500 حرف كحد أقصى.
                     </p>
                     <p id="announcementError" class="text-xs font-semibold text-red-500 mt-2 hidden"></p>
                     <div class="flex gap-2 justify-end pt-3 mt-3 border-t border-slate-200 dark:border-slate-700">
@@ -7773,7 +7790,7 @@ function submitTerms(e) {
 
 function toggleUserDisabled(userId, isDisabled, userName) {
     var action = isDisabled ? 'تفعيل' : 'تعطيل';
-    if (!confirm(action + ' المستخدم "' + userName + '"؟')) return;
+    if (!confirm(action + ' الحساب "' + userName + '"؟')) return;
     
     var url = '/api/admin/users/' + userId + (isDisabled ? '/enable' : '/disable');
     
@@ -7781,7 +7798,7 @@ function toggleUserDisabled(userId, isDisabled, userName) {
         .then(r => r.json())
         .then(function(d) {
             if (d.ok) {
-                showToast('✓ تم ' + action + ' المستخدم');
+                showToast('✓ تم ' + action + ' الحساب');
                 renderAdminUsersTab(document.getElementById('adminContent'));
             } else {
                 showToast('❌ ' + (d.message || 'خطأ'));
@@ -7835,7 +7852,7 @@ function submitResetPwd(e) {
             return;
         }
         closeResetPwd();
-        alert('✅ تم إعادة تعيين كلمة السر إلى:\n\n' + newPwd + '\n\nأعطها للمستخدم.');
+        alert('✅ تم إعادة تعيين كلمة السر إلى:\n\n' + newPwd + '\n\nأعطها للحساب.');
     })
     .catch(function() {
         btn.disabled = false;
@@ -8038,7 +8055,7 @@ function renderAdminUsers() {
     box.innerHTML = html;
 }
 /* ============================================================
-   محادثة المستخدم مع المدير
+   محادثة الحساب مع المدير
    ============================================================ */
 
 var _userChatInterval = null;
@@ -8074,7 +8091,7 @@ function closeUserChat() {
     }
 }
 
-/* جلب رسائل المستخدم */
+/* جلب رسائل الحساب */
 function loadUserMessages() {
     fetch('/api/messages', { credentials: 'include', cache: 'no-store' })
         .then(function(r) { return r.ok ? r.json() : null; })
@@ -8257,13 +8274,13 @@ enterUserApp = function() {
     }, 2000);
 };
 
-/* عند دخول المستخدم للتطبيق — فعّل التحديث الدوري */
+/* عند دخول الحساب للتطبيق — فعّل التحديث الدوري */
 var _originalEnterUserAppForChat = enterUserApp;
 var _chatBadgeInterval = null;
 enterUserApp = function() {
     _originalEnterUserAppForChat();
     
-    /* انتظر 3 ثواني قبل أول طلب (بعد دخول المستخدم) */
+    /* انتظر 3 ثواني قبل أول طلب (بعد دخول الحساب) */
     setTimeout(refreshUserChatBadge, 3000);
     
     /* أوقف المؤقت القديم إن وجد */
@@ -9500,7 +9517,7 @@ function submitAIQuestion(e) {
     
     if (!message || aiState.isSending) return;
     
-    /* أضف رسالة المستخدم فورًا */
+    /* أضف رسالة الحساب فورًا */
     aiState.messages.push({ role: 'user', content: message, timestamp: Date.now() });
     renderAIMessages();
     
@@ -12635,7 +12652,7 @@ if (document.readyState === 'complete' || document.readyState === 'interactive')
     offlineUpdateIndicator();
 }
 
-/* ---- جلسة عدم الاتصال: حفظ الحساب وقائمة المستخدمين محلياً ---- */
+/* ---- جلسة عدم الاتصال: حفظ الحساب وقائمة الحسابات محلياً ---- */
 function offlineCacheAccount() {
     try {
         if (CURRENT_ACCOUNT) localStorage.setItem('sp_account', JSON.stringify(CURRENT_ACCOUNT));
@@ -12997,7 +13014,7 @@ function renderSocialFriends() {
     if (!box) return;
     var friends = (socialState.social && socialState.social.friends) || [];
     if (!friends.length) {
-        box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا أصدقاء بعد. اكتب اسم مستخدم من نفس الحساب وأرسل طلب صداقة.</p>';
+        box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا أصدقاء بعد. اكتب اسم حساب من نفس الحساب وأرسل طلب صداقة.</p>';
         return;
     }
     box.innerHTML = friends.map(function(f) {
@@ -13013,7 +13030,7 @@ function renderSocialFriends() {
 function requestFriend() {
     var inp = document.getElementById('friendNameInput');
     var name = inp ? inp.value.trim() : '';
-    if (!name) { showToast('اكتب اسم المستخدم'); return; }
+    if (!name) { showToast('اكتب اسم الحساب'); return; }
     socialApi('/api/social/friends/request', 'POST', { name: name }).then(function(data) {
         socialState.social = socialNormLocal(data.social);
         if (inp) inp.value = '';
@@ -14408,7 +14425,7 @@ loadRewards = function() {
     setTimeout(p42InitStore, 50);
 };
 
-/* ---------- 5) المجتمع: إحصائيات كل المستخدمين ---------- */
+/* ---------- 5) المجتمع: إحصائيات كل الحسابات ---------- */
 var P42_GLOBAL = null;
 function p42RenderGlobalStats() {
     var el = document.getElementById('socialGlobalStats');
@@ -14416,7 +14433,7 @@ function p42RenderGlobalStats() {
     var g = P42_GLOBAL;
     if (!g) { el.innerHTML = ''; return; }
     var items = [
-        { label: 'المستخدمون', val: g.users || 0, icon: 'fa-users', color: 'brand' },
+        { label: 'ملفات الحسابات', val: g.users || 0, icon: 'fa-users', color: 'brand' },
         { label: 'الحسابات', val: g.accounts || 0, icon: 'fa-user-group', color: 'emerald' },
         { label: 'مجموع النقاط', val: g.points || 0, icon: 'fa-star', color: 'amber' },
         { label: 'أفضل سلسلة', val: g.bestStreak || 0, icon: 'fa-fire', color: 'rose' }
@@ -14695,7 +14712,7 @@ function p42RenderAdminCoefTab(box) {
         .then(function(d) {
             var coefs = (d && d.coefficients) || {};
             var txt = Object.keys(coefs).map(function(k) { return k + '=' + coefs[k]; }).join('\n');
-            box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">المعاملات الأوتوماتيكية: اكتب كل مادة في سطر بصيغة <code>المادة=المعامل</code>. تُطبَّق تلقائياً على نتائج المستخدمين.</p>' +
+            box.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2">المعاملات الأوتوماتيكية: اكتب كل مادة في سطر بصيغة <code>المادة=المعامل</code>. تُطبَّق تلقائياً على نتائج الحسابات.</p>' +
                 '<textarea id="p42CoefText" rows="12" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-xs font-mono">' + escapeHtml(txt || 'رياضيات=4\nعربية=3\nفرنسية=2\nإنجليزية=2') + '</textarea>' +
                 '<button type="button" onclick="p42SaveAdminCoefs()" class="mt-3 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"><i class="fa-solid fa-save me-1"></i>حفظ المعاملات</button>';
         })
@@ -14795,7 +14812,7 @@ renderGroupChat = function() {
         var ukey = String(m.userId || m.userName || '');
         var first = ukey !== prevUser;
         prevUser = ukey;
-        var uname = String(m.userName || 'مستخدم');
+        var uname = String(m.userName || 'حساب');
         var color = colors[Math.abs(gcHash(ukey)) % colors.length];
         var av = '';
         if (!mine) av = first ? '<div class="gc-av" style="background:' + color + '">' + escapeHtml(uname.charAt(0)) + '</div>' : '<div class="gc-av" style="visibility:hidden"></div>';

@@ -1,6 +1,6 @@
 /* ============================================================
    p43.js — الجزء 43
-   1) دمج الحساب والمستخدم: الدخول من الشاشة الخارجية يفتح الرئيسية
+   1) دمج الحساب والحساب: الدخول من الشاشة الخارجية يفتح الرئيسية
    2) السلاسل المكتملة داخل أيقونة أعلى تبويب السلاسل
    3) الثلاثيات: بطاقات مراقبة/تأليفي لكل واحدة نسخة خاصة
    4) المتجر: ضمان تحميل وعرض العناصر
@@ -10,7 +10,7 @@
 'use strict';
 
 /* ============================================================
-   1) دمج الحساب والمستخدم
+   1) دمج الحساب والحساب
    ============================================================ */
 var p43AutoBusy = false;
 
@@ -60,8 +60,8 @@ function p43AutoEnter() {
     p43FetchUsers()
         .then(function (users) {
             if (users && users.length) return users;
-            /* لا يوجد مستخدم بعد: أنشئ ملفاً باسم الحساب تلقائياً */
-            var name = (CURRENT_ACCOUNT && CURRENT_ACCOUNT.username) ? String(CURRENT_ACCOUNT.username) : 'مستخدم';
+            /* لا يوجد حساب بعد: أنشئ ملفاً باسم الحساب تلقائياً */
+            var name = (CURRENT_ACCOUNT && CURRENT_ACCOUNT.username) ? String(CURRENT_ACCOUNT.username) : 'حساب';
             return fetch('/api/users', {
                 method: 'POST', credentials: 'include', headers: p43AuthHeaders(),
                 body: JSON.stringify({ name: name, password: '' })

@@ -65,7 +65,7 @@ tailwind.config = {
 <body class="h-full font-sans antialiased text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-900">
 
 <!-- ============================================================
-     ا— الإعلان العام (يظهر لكل المستخدمين)
+     ا— الإعلان العام (يظهر لكل الحسابات)
      ============================================================ -->
 <div id="announcementBanner" class="hidden fixed top-0 left-0 right-0 z-[300] bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-white shadow-lg">
     <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center gap-3">
@@ -205,7 +205,7 @@ tailwind.config = {
 
 
 <!-- ============================================================
-     الشاشة 2: لوحة المستخدمين
+     الشاشة 2: لوحة الحسابات
      ============================================================ -->
 <div id="usersScreen" class="fixed inset-0 z-[90] bg-slate-50 dark:bg-slate-900 overflow-y-auto hidden">
     
@@ -216,7 +216,7 @@ tailwind.config = {
                     <i class="fa-solid fa-graduation-cap text-lg"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-sm text-slate-900 dark:text-white">مستخدموك</h1>
+                    <h1 class="font-bold text-sm text-slate-900 dark:text-white">حساباتك</h1>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400" id="accountNameDisplay">—</p>
                 </div>
             </div>
@@ -227,7 +227,7 @@ tailwind.config = {
                 </button>
                 <button onclick="openAddUserModal()" class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white transition-colors">
                     <i class="fa-solid fa-user-plus"></i>
-                    <span class="hidden sm:inline">إضافة مستخدم</span>
+                    <span class="hidden sm:inline">إضافة حساب</span>
                 </button>
                 <button onclick="logoutAccount()" class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 transition-colors">
                     <i class="fa-solid fa-right-from-bracket"></i>
@@ -240,7 +240,7 @@ tailwind.config = {
     <div class="max-w-4xl mx-auto p-4 sm:p-6">
         <div class="text-center mb-6">
             <h2 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-2">مرحباً بك</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">اختر مستخدماً للدخول إلى بياناته، أو أضف مستخدماً جديداً</p>
+            <p class="text-sm text-slate-500 dark:text-slate-400">اختر حساباً للدخول إلى بياناته، أو أضف حساباً جديداً</p>
         </div>
         
         <div id="usersList" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
@@ -249,7 +249,7 @@ tailwind.config = {
 
 
 <!-- ============================================================
-     الشاشة 3: كلمة مرور المستخدم
+     الشاشة 3: كلمة مرور الحساب
      ============================================================ -->
 <div id="userPasswordModal" class="fixed inset-0 z-[95] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700">
@@ -257,7 +257,7 @@ tailwind.config = {
             <div class="w-16 h-16 rounded-full bg-brand-100 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 mx-auto flex items-center justify-center text-2xl mb-3">
                 <i class="fa-solid fa-lock"></i>
             </div>
-            <h3 class="text-xl font-bold text-slate-900 dark:text-white">كلمة سر المستخدم</h3>
+            <h3 class="text-xl font-bold text-slate-900 dark:text-white">كلمة سر الحساب</h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">أدخل كلمة السر للدخول إلى: <strong id="userPasswordName" class="text-brand-600 dark:text-brand-400"></strong></p>
         </div>
         
@@ -278,12 +278,12 @@ tailwind.config = {
 
 
 <!-- ============================================================
-     الشاشة 4: نافذة إضافة مستخدم جديد
+     الشاشة 4: نافذة إضافة حساب جديد
      ============================================================ -->
 <div id="addUserModal" class="fixed inset-0 z-[95] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700">
         <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-lg font-bold text-slate-900 dark:text-white">إضافة مستخدم جديد</h3>
+            <h3 class="text-lg font-bold text-slate-900 dark:text-white">إضافة حساب جديد</h3>
             <button onclick="closeAddUserModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
                 <i class="fa-solid fa-xmark text-lg"></i>
             </button>
@@ -291,7 +291,7 @@ tailwind.config = {
         
         <form onsubmit="submitAddUser(event)" class="space-y-4">
             <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">اسم المستخدم</label>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">اسم الحساب</label>
                 <input type="text" id="newUserName" required minlength="2" placeholder="مثال: Ayoub" class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-brand-500 transition-all">
             </div>
             
@@ -304,13 +304,13 @@ tailwind.config = {
 <div class="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/50 rounded-xl p-3">
     <label class="flex items-center gap-2 cursor-pointer">
         <input type="checkbox" id="copyFromExisting" onchange="toggleCopyOptions()" class="w-4 h-4 rounded accent-brand-600">
-        <span class="text-xs font-bold text-blue-700 dark:text-blue-300">نسخ إعدادات من مستخدم موجود</span>
+        <span class="text-xs font-bold text-blue-700 dark:text-blue-300">نسخ إعدادات من حساب موجود</span>
     </label>
     <p class="text-[10px] text-blue-600 dark:text-blue-400 mt-1 ms-6">ينسخ: المواد + الجدول + إعدادات الملف (بدون الأوراق)</p>
     
     <div id="copyOptions" class="hidden mt-3 pt-3 border-t border-blue-200 dark:border-blue-800 space-y-3">
         <div>
-            <label class="block text-[10px] font-bold text-blue-700 dark:text-blue-300 mb-1">اختر المستخدم المصدر</label>
+            <label class="block text-[10px] font-bold text-blue-700 dark:text-blue-300 mb-1">اختر الحساب المصدر</label>
             <select id="copySourceSelect" class="w-full px-3 py-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
                 <option value="">— اختر —</option>
             </select>
@@ -320,7 +320,7 @@ tailwind.config = {
             <input type="checkbox" id="copyBadgesToo" class="w-4 h-4 rounded accent-amber-600">
             <span class="text-xs font-bold text-amber-700 dark:text-amber-300">🏅 نسخ الشارات أيضاً</span>
         </label>
-        <p class="text-[10px] text-amber-600 dark:text-amber-400 ms-6">انسخ كل الشارات المفتوحة من المستخدم المصدر</p>
+        <p class="text-[10px] text-amber-600 dark:text-amber-400 ms-6">انسخ كل الشارات المفتوحة من الحساب المصدر</p>
     </div>
 </div>
 
@@ -340,7 +340,7 @@ tailwind.config = {
 
 
 <!-- ============================================================
-     الشاشة 5: التطبيق الرئيسي (بعد دخول المستخدم)
+     الشاشة 5: التطبيق الرئيسي (بعد دخول الحساب)
      ============================================================ -->
 <div id="app" class="min-h-screen flex flex-col hidden">
 
@@ -382,7 +382,7 @@ tailwind.config = {
     <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-800/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-700 shadow-sm">
         <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
             
-            <button onclick="backToUsers()" class="wael-user flex items-center gap-2 group text-start">
+            <button onclick="switchTab('checklist');window.scrollTo(0,0)" title="الرئيسية" class="wael-user flex items-center gap-2 group text-start">
                 <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-600 to-teal-500 text-white flex items-center justify-center shadow-md">
                     <i class="fa-solid fa-graduation-cap text-base"></i>
                 </div>
@@ -430,9 +430,9 @@ tailwind.config = {
                 </button>
                 
                 <!-- رجوع -->
-                <button onclick="backToUsers()" title="رجوع إلى المستخدمين" class="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
-                    <i class="fa-solid fa-arrow-right"></i>
-                    <span class="hidden sm:inline">رجوع</span>
+                <button onclick="switchTab('checklist');window.scrollTo(0,0)" title="الرئيسية" class="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    <i class="fa-solid fa-house"></i>
+                    <span class="hidden sm:inline">الرئيسية</span>
                 </button>
                 
                 <!-- اللغة -->
@@ -458,9 +458,9 @@ tailwind.config = {
                             </button>
                             
                             <!-- رجوع -->
-                            <button onclick="backToUsers(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
-                                <i class="fa-solid fa-arrow-right text-slate-500 w-5 text-center"></i>
-                                <span>رجوع للمستخدمين</span>
+                            <button onclick="switchTab('checklist'); toggleMobileMenu(); window.scrollTo(0,0);" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                <i class="fa-solid fa-house text-slate-500 w-5 text-center"></i>
+                                <span>الرئيسية</span>
                             </button>
                             <!-- وضع الامتحان -->
 <button onclick="enterExamMode(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
@@ -490,10 +490,10 @@ tailwind.config = {
                             <!-- فاصل -->
                             <div class="h-px bg-slate-200 dark:bg-slate-700 my-1"></div>
                             
-                            <!-- إعدادات المستخدم -->
+                            <!-- إعدادات الحساب -->
                             <button onclick="openSettingsModal(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
                                 <i class="fa-solid fa-gear text-slate-500 w-5 text-center"></i>
-                                <span>إعدادات المستخدم</span>
+                                <span>إعدادات الحساب</span>
                             </button>
                             <!-- إعادة الجولة التعليمية -->
                             <button onclick="openResetTutorialDialog(); toggleMobileMenu();" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
@@ -637,7 +637,7 @@ tailwind.config = {
     </div>
 </div>
 
-        <!-- بانر المستخدم -->
+        <!-- بانر الحساب -->
         <div class="rounded-2xl p-4 text-white shadow-xl mb-4 relative overflow-hidden" style="background: linear-gradient(120deg, #14395f 0%, #16264d 60%, #0f6b7d 100%);">
             <div class="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
@@ -1497,7 +1497,7 @@ tailwind.config = {
         <div class="border border-slate-200 dark:border-slate-700 rounded-2xl p-3 mb-3">
             <h4 class="text-sm font-black text-slate-900 dark:text-white mb-2"><i class="fa-solid fa-user-group text-brand-500 me-1"></i>الأصدقاء</h4>
             <div class="flex gap-2 mb-2">
-                <input type="text" id="friendNameInput" placeholder="اسم المستخدم..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-xs">
+                <input type="text" id="friendNameInput" placeholder="اسم الحساب..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-xs">
                 <button type="button" onclick="requestFriend()" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold whitespace-nowrap">إرسال طلب</button>
             </div>
             <div id="socialRequestsList" class="mb-2"></div>
@@ -1586,12 +1586,12 @@ tailwind.config = {
 
 
 <!-- ============================================================
-     مودال إعدادات المستخدم
+     مودال إعدادات الحساب
      ============================================================ -->
 <div id="settingsModal" class="fixed inset-0 z-[80] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full p-5 border border-slate-200 dark:border-slate-700 custom-scrollbar max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200 dark:border-slate-700">
-            <h3 class="text-base font-bold text-slate-900 dark:text-white" id="modalSettingsTitle">إعدادات المستخدم</h3>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white" id="modalSettingsTitle">إعدادات الحساب</h3>
             <button onclick="closeSettingsModal()" class="text-slate-400"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <form onsubmit="saveProfileSettings(event)" class="space-y-3">
@@ -1643,7 +1643,7 @@ tailwind.config = {
                 <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">تتجمّد أسابيع A/B خلال هذه الفترات.</p>
             </div>
             <div class="pt-3 flex items-center justify-between gap-2 border-t border-slate-200 dark:border-slate-700">
-                <button type="button" onclick="deleteCurrentUser()" class="text-xs font-bold text-red-600 dark:text-red-400 py-2 px-2 rounded-lg">حذف المستخدم</button>
+                <button type="button" onclick="deleteCurrentUser()" class="text-xs font-bold text-red-600 dark:text-red-400 py-2 px-2 rounded-lg">حذف الحساب</button>
                 <div class="flex gap-2">
                     <button type="button" onclick="closeSettingsModal()" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 text-xs font-semibold">إلغاء</button>
                     <button type="submit" class="px-4 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">حفظ</button>
@@ -1847,7 +1847,7 @@ tailwind.config = {
 <script src="/js/vendor/ably.min.js"></script>
 <script>function googleTranslateElementInit(){ try { new google.translate.TranslateElement({pageLanguage:'ar', includedLanguages:'ar,fr,en', autoDisplay:false}, 'google_translate_element'); } catch(e){} }</script>
 <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" defer></script>
-<script src="/js/app.js?v=62"></script>
+<script src="/js/app.js?v=63"></script>
 <script src="/js/p16.js?v=1"></script>
 <script src="/js/p13.js?v=2"></script>
 <script src="/js/p13b.js?v=2"></script>
@@ -1961,7 +1961,7 @@ tailwind.config = {
     </div>
 </div>
 <!-- ============================================================
-     نافذة تغيير كلمة سر المستخدم
+     نافذة تغيير كلمة سر الحساب
      ============================================================ -->
 <div id="changePasswordModal" class="fixed inset-0 z-[90] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-5 border border-slate-200 dark:border-slate-700">
@@ -3329,7 +3329,7 @@ tailwind.config = {
                 <i class="fa-solid fa-chart-line me-1"></i> نظرة عامة
             </button>
             <button onclick="switchAdminTab('users')" data-admin-tab="users" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
-                <i class="fa-solid fa-users me-1"></i> المستخدمون
+                <i class="fa-solid fa-users me-1"></i> الحسابات
             </button>
             <button onclick="switchAdminTab('messages')" data-admin-tab="messages" class="admin-tab-btn px-3 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 border-b-2 border-transparent whitespace-nowrap">
                 <i class="fa-solid fa-comments me-1"></i> المحادثات
@@ -3383,13 +3383,13 @@ tailwind.config = {
             <button onclick="closeResetPwd()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-            المستخدم: <strong id="resetPwdUserName" class="text-slate-900 dark:text-white"></strong>
+            الحساب: <strong id="resetPwdUserName" class="text-slate-900 dark:text-white"></strong>
         </p>
         <form onsubmit="submitResetPwd(event)">
             <label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-2">كلمة السر الجديدة</label>
             <input type="text" id="resetPwdInput" required minlength="4" placeholder="4 أحرف على الأقل" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm font-mono">
             <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1.5">
-                <i class="fa-solid fa-lightbulb me-0.5"></i> ستظهر للمستخدم — أعطه إياها.
+                <i class="fa-solid fa-lightbulb me-0.5"></i> ستظهر للحساب — أعطه إياها.
             </p>
             <p id="resetPwdError" class="text-xs font-semibold text-red-500 mt-2 hidden"></p>
             <div class="flex gap-2 justify-end pt-3 mt-3 border-t border-slate-200 dark:border-slate-700">
@@ -3400,7 +3400,7 @@ tailwind.config = {
     </div>
 </div>
 <!-- ============================================================
-     نافذة محادثة المستخدم مع المدير
+     نافذة محادثة الحساب مع المدير
      ============================================================ -->
 <div id="userChatModal" class="fixed inset-0 z-[130] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
     <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 dark:border-slate-700 flex flex-col" style="max-height: 90vh;">
@@ -3602,7 +3602,7 @@ tailwind.config = {
 <script src="js/p18.js" defer></script>
 <script src="js/p19.js" defer></script>
 <script src="js/p20.js" defer></script>
-<script src="/js/p43.js?v=1" defer></script>
+<script src="/js/p43.js?v=2" defer></script>
 <script src="/js/p44.js?v=3" defer></script>
 </body>
 </html>
