@@ -491,6 +491,23 @@ app.get('/api/me', userAuthRequired, async function(req, res) {
         var homework = [];
         try { subjects = JSON.parse(profData.subjects || '[]'); } catch (e) { subjects = []; }
         try { homework = JSON.parse(profData.homework || '[]'); } catch (e) { homework = []; }
+        /* جلسة فارغة: نرجع مواد المستخدم الأصلي (لأن جدول الأوقات ثابت ويحتاج أسماء المواد) لكن بلا أوراق */
+        if (sessId !== baseId && (!Array.isArray(subjects) || subjects.length === 0)) {
+            var baseSubjectsSrc = [];
+            try { baseSubjectsSrc = JSON.parse(baseData.subjects || '[]'); } catch (e) { baseSubjectsSrc = []; }
+            subjects = (Array.isArray(baseSubjectsSrc) ? baseSubjectsSrc : []).map(function (s) {
+                var copy = JSON.parse(JSON.stringify(s || {}));
+                if (Array.isArray(copy.sections)) {
+                    copy.sections = copy.sections.map(function (sec) {
+                        sec = sec || {};
+                        sec.items = [];
+                        return sec;
+                    });
+                }
+                copy.items = [];
+                return copy;
+            });
+        }
         /* الثابت بين الجلسات من المستخدم الأصلي */
         var timetable = parseJsonField(baseData.timetable, {});
         var preparation = parseJsonField(baseData.preparation, {});
