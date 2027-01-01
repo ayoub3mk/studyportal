@@ -651,7 +651,8 @@ body {
 /* الترجمة التلقائية */
 .p42-translate { display: inline-block; }
 .p42-translate select { font-size: 11px; padding: 2px 4px; border-radius: 8px; border: 1px solid #cbd5e1; background: transparent; color: inherit; }
-.goog-te-banner-frame, .skiptranslate iframe { display: none !important; }
+.goog-te-banner-frame, .skiptranslate iframe, #goog-gt-tt, .goog-te-balloon-frame, .goog-logo-link, .goog-te-gadget img, .goog-te-gadget-simple img, .VIpgJd-ZVi9od-ORHb-OEVmcd { display: none !important; }
+body { top: 0 !important; }
 body { top: 0 !important; }
 
 /* الطباعة */

@@ -2621,6 +2621,7 @@ function changeLanguage(l) {
     applyLanguage();
     renderApp();
     saveState();
+    try { spGoogleTranslate(l); } catch (e) {}
 }
 function applyLanguage() {
     document.title = t('pageTitle');
@@ -2630,6 +2631,29 @@ function applyLanguage() {
         var v = t(k);
         if (v) elts[i].textContent = v;
     }
+    try { spGoogleTranslate(appState.lang); } catch (e) {}
+}
+/* ترجمة جوجل: تعمل فقط عند تغيير اللغة (ar/fr/en) من إعدادات اللغة، بلا شعار */
+var _spGoogleTimer = null;
+function spGoogleTranslate(l) {
+    l = (l === 'fr' || l === 'en') ? l : 'ar';
+    function applyOnce() {
+        var combo = document.querySelector('.goog-te-combo');
+        if (!combo) return false;
+        try {
+            if (combo.value === l) return true;
+            if (l === 'ar' && !combo.value) return true;
+            combo.value = l;
+            combo.dispatchEvent(new Event('change'));
+            return true;
+        } catch (e) { return false; }
+    }
+    if (applyOnce()) return;
+    if (_spGoogleTimer) clearInterval(_spGoogleTimer);
+    var tries = 0;
+    _spGoogleTimer = setInterval(function () {
+        if (applyOnce() || ++tries > 60) { clearInterval(_spGoogleTimer); _spGoogleTimer = null; }
+    }, 250);
 }
 function toggleDarkMode() {
     appState.darkMode = !appState.darkMode;
@@ -12428,6 +12452,7 @@ function renderExercisesFileArea() {
     var html = '<label class="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mb-1.5"><i class="fa-solid fa-paperclip text-amber-500 me-1"></i>مرفق الورقة (صورة أو PDF)</label><div class="flex items-center gap-2 flex-wrap">';
     if (f) {
         html += '<button onclick="openExerciseFile()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold"><i class="fa-solid fa-eye"></i>' + escapeHtml(f.name || 'عرض المرفق') + '</button>';
+        html += '<button onclick="spOpenSmartExerciseFile()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 text-[11px] font-bold"><i class="fa-solid fa-wand-magic-sparkles"></i>محتوى ذكي</button>';
         html += '<button onclick="removeExerciseFile()" class="text-[11px] font-bold text-red-500 px-1">إزالة</button>';
         html += '<button onclick="triggerUpload(\'exercise\')" class="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-bold"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>';
     } else {
@@ -12435,6 +12460,10 @@ function renderExercisesFileArea() {
     }
     html += '</div>';
     area.innerHTML = html;
+}
+function spOpenSmartExerciseFile() {
+    var item = getCurrentExerciseItem();
+    if (item && item.exercises && item.exercises.file && typeof window.p17OpenAttachment === 'function') window.p17OpenAttachment(item.exercises.file);
 }
 
 function openExerciseFile() {
@@ -12471,6 +12500,7 @@ function openAttachmentViewer(file, ctx) {
     var replaceBtn = document.getElementById('attachmentViewerReplace');
     if (!modal || !body) return;
     attachmentContext = ctx || null;
+    window.__spCurrentAttachment = file;
     if (replaceBtn) replaceBtn.classList.toggle('hidden', !attachmentContext);
     if (title) title.textContent = file.name || 'مرفق';
     if (openLink) openLink.href = file.url;

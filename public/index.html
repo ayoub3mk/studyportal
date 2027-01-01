@@ -58,7 +58,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/css/main.css?v=33">
-<link rel="stylesheet" href="/css/wael.css?v=12">
+<link rel="stylesheet" href="/css/wael.css?v=13">
 </head>
 
 
@@ -436,7 +436,7 @@ tailwind.config = {
                 </button>
                 
                 <!-- اللغة -->
-                <div id="google_translate_element" class="p42-translate" title="الترجمة التلقائية"></div>
+                <div id="google_translate_element" class="p42-translate" aria-hidden="true" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;"></div>
                 <select id="langSelect" onchange="changeLanguage(this.value)" class="hidden sm:bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-600 cursor-pointer">
                     <option value="ar">العربية</option>
                     <option value="fr">Français</option>
@@ -1847,7 +1847,7 @@ tailwind.config = {
 <script src="/js/vendor/ably.min.js"></script>
 <script>function googleTranslateElementInit(){ try { new google.translate.TranslateElement({pageLanguage:'ar', includedLanguages:'ar,fr,en', autoDisplay:false}, 'google_translate_element'); } catch(e){} }</script>
 <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" defer></script>
-<script src="/js/app.js?v=63"></script>
+<script src="/js/app.js?v=64"></script>
 <script src="/js/p16.js?v=1"></script>
 <script src="/js/p13.js?v=2"></script>
 <script src="/js/p13b.js?v=2"></script>
@@ -3554,6 +3554,7 @@ tailwind.config = {
         <div class="flex items-center justify-between gap-2 p-3 border-b border-slate-200 dark:border-slate-700">
             <h3 id="attachmentViewerTitle" class="text-sm font-black text-slate-900 dark:text-white truncate">مرفق</h3>
             <div class="flex items-center gap-2 flex-shrink-0">
+                <button id="attachmentViewerSmart" onclick="if(window.p17OpenAttachment)window.p17OpenAttachment(window.__spCurrentAttachment)" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>محتوى ذكي</button>
                 <button id="attachmentViewerReplace" onclick="replaceCurrentAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"><i class="fa-solid fa-rotate me-1"></i>استبدال</button>
                 <button id="attachmentViewerDelete" onclick="p42DeleteAttachment()" class="hidden text-[11px] font-bold px-2 py-1 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800"><i class="fa-solid fa-trash me-1"></i>حذف</button>
                 <button onclick="p42Zoom(-1)" title="تصغير" class="text-[11px] font-bold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
@@ -3598,10 +3599,10 @@ tailwind.config = {
 </div>
 
 <div id="printArea"></div>
-<script src="js/p17.js" defer></script>
-<script src="js/p18.js" defer></script>
+<script src="js/p17.js?v=2" defer></script>
+<script src="js/p18.js?v=2" defer></script>
 <script src="js/p19.js" defer></script>
-<script src="js/p20.js" defer></script>
+<script src="js/p20.js?v=2" defer></script>
 <script src="/js/p43.js?v=2" defer></script>
 <script src="/js/p44.js?v=3" defer></script>
 </body>

@@ -21,7 +21,9 @@ function handleDeepLink(){
 
 var deferredPrompt=null;
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;showInstallBanner();});
+function isMobileDevice(){ try{ return window.matchMedia('(max-width: 768px)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||''); }catch(e){ return false; } }
 function showInstallBanner(){
+ if(!isMobileDevice())return;
  if(document.getElementById('p18Install'))return;
  var b=document.createElement('div');
  b.id='p18Install';
@@ -34,6 +36,7 @@ function showInstallBanner(){
 window.addEventListener('appinstalled',function(){var b=document.getElementById('p18Install');if(b)b.remove();});
 
 function injectFab(){
+ if(!isMobileDevice())return;
  if(document.getElementById('p18Fab'))return;
  var btn=document.createElement('button');
  btn.id='p18Fab';btn.type='button';btn.textContent='📱';btn.title='الجوال';

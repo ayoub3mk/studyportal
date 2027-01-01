@@ -9,44 +9,44 @@ function showToastSafe(msg){try{if(typeof showToast==='function')showToast(msg);
 /* ---- dynamic script loader ---- */
 function loadScript(src){return new Promise(function(resolve,reject){if(document.querySelector('script[src="'+src+'"]')){resolve();return;}var s=document.createElement('script');s.src=src;s.onload=function(){resolve();};s.onerror=function(){reject(new Error('load failed: '+src));};document.head.appendChild(s);});}
 
-/* ---- floating button + modal ---- */
-function injectFab(){
- if(document.getElementById('p20Fab'))return;
- var btn=document.createElement('button');
- btn.id='p20Fab'; btn.type='button'; btn.textContent='🏆'; btn.title='المرحلة الفريدة';
- btn.style.cssText='position:fixed;inset-inline-end:20px;bottom:130px;z-index:9990;width:44px;height:44px;border:none;border-radius:50%;background:#f59e0b;color:#fff;font-size:20px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;';
- btn.onclick=openModal;
- document.body.appendChild(btn);
-}
-function openModal(){
- if(document.getElementById('p20Overlay')){document.getElementById('p20Overlay').style.display='flex';refresh();return;}
- var ov=document.createElement('div');
- ov.id='p20Overlay';
- ov.style.cssText='position:fixed;inset:0;z-index:9995;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
- ov.innerHTML='<div style="background:#fff;border-radius:16px;max-width:640px;width:100%;max-height:90vh;overflow:auto;padding:16px;">'+
-  '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'+
-   '<h3 style="margin:0;font-size:18px;font-weight:800;">🏆 المرحلة الفريدة</h3>'+
-   '<button type="button" id="p20Close" style="border:none;background:#e2e8f0;border-radius:8px;padding:6px 10px;cursor:pointer;">✕</button>'+
-  '</div>'+
+/* ---- بطاقة المرحلة الفريدة داخل تبويب الإحصائيات ---- */
+var P20_TABS=[['heat','Heatmap سنوي'],['shot','Screenshot إنجاز'],['cert','شهادة PDF'],['grp','Pomodoro جماعي']];
+function buildCard(){
+ if(document.getElementById('p20StatsCard'))return true;
+ var host=document.getElementById('tab-stats'); if(!host)return false;
+ var card=document.createElement('div');
+ card.id='p20StatsCard';
+ card.className='bg-white dark:bg-slate-800 rounded-2xl shadow-md border border-slate-200 dark:border-slate-700 p-4 mb-4';
+ card.innerHTML='<h3 style="font-weight:900;font-size:16px;margin:0 0 10px;">🏆 المرحلة الفريدة</h3>'+
   '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">'+
-   '<button class="p20tab" data-tab="heat">Heatmap سنوي</button>'+
-   '<button class="p20tab" data-tab="shot">Screenshot إنجاز</button>'+
-   '<button class="p20tab" data-tab="cert">شهادة PDF</button>'+
-   '<button class="p20tab" data-tab="grp">Pomodoro جماعي</button>'+
+   P20_TABS.map(function(t){return '<button type="button" class="p20tab" data-tab="'+t[0]+'">'+t[1]+'</button>';}).join('')+
   '</div>'+
   '<div id="p20heat" class="p20panel"></div>'+
   '<div id="p20shot" class="p20panel" style="display:none"></div>'+
   '<div id="p20cert" class="p20panel" style="display:none"></div>'+
-  '<div id="p20grp" class="p20panel" style="display:none"></div>'+
- '</div>';
- document.body.appendChild(ov);
- document.getElementById('p20Close').onclick=function(){ov.style.display='none';};
- ov.addEventListener('click',function(e){if(e.target===ov)ov.style.display='none';});
- document.querySelectorAll('.p20tab').forEach(function(b){b.style.cssText='padding:8px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;font-size:13px;';b.onclick=function(){switchTab(b.getAttribute('data-tab'));};});
+  '<div id="p20grp" class="p20panel" style="display:none"></div>';
+ host.appendChild(card);
+ card.querySelectorAll('.p20tab').forEach(function(b){b.onclick=function(){switchTab(b.getAttribute('data-tab'));};});
  refresh();
  switchTab('heat');
+ return true;
 }
-function switchTab(t){['heat','shot','cert','grp'].forEach(function(x){var el=document.getElementById('p20'+x);if(el)el.style.display=(x===t?'block':'none');});}
+function markActive(t){
+ document.querySelectorAll('#p20StatsCard .p20tab').forEach(function(b){
+  var on=b.getAttribute('data-tab')===t;
+  b.style.cssText='padding:7px 11px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;border:1px solid '+(on?'#16264d':'#cbd5e1')+';background:'+(on?'#16264d':'#f8fafc')+';color:'+(on?'#fff':'#334155')+';';
+ });
+}
+function openModal(){
+ if(!buildCard())return;
+ try{if(typeof window.switchTab==='function')window.switchTab('stats');}catch(e){}
+ var c=document.getElementById('p20StatsCard'); if(c&&c.scrollIntoView){try{c.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){} }
+ refresh();
+}
+function switchTab(t){
+ ['heat','shot','cert','grp'].forEach(function(x){var el=document.getElementById('p20'+x);if(el)el.style.display=(x===t?'block':'none');});
+ markActive(t);
+}
 function refresh(){renderHeat();renderShot();renderCert();renderGroup();}
 
 /* ---- Yearly heatmap ---- */
@@ -235,7 +235,7 @@ function checkDeepLink(){
  }catch(e){}
 }
 
-function init(){injectFab();checkDeepLink();}
+function init(){ if(!buildCard()){ var n=0,t=setInterval(function(){ if(buildCard()||++n>20)clearInterval(t); },400); } checkDeepLink(); }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(init,700);}); else setTimeout(init,700);
 
 })();

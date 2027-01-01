@@ -8,14 +8,7 @@ function loadMM(){try{return localStorage.getItem(MM_KEY)||'';}catch(e){return''
 function saveMM(v){try{localStorage.setItem(MM_KEY,v);}catch(e){}}
 function esc(s){return String(s||'').replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function ytId(v){v=String(v||'').trim();var m=v.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);return m?m[1]:(/^[A-Za-z0-9_-]{11}$/.test(v)?v:'');}
-function injectFab(){
- if(document.getElementById('p17Fab'))return;
- var b=document.createElement('button');
- b.id='p17Fab'; b.type='button'; b.textContent='محتوى ذكي';
- b.style.cssText='position:fixed;inset-inline-end:20px;bottom:20px;z-index:9990;padding:10px 14px;border:none;border-radius:999px;background:#7c3aed;color:#fff;font-weight:700;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;';
- b.onclick=function(){openModal();};
- document.body.appendChild(b);
-}
+function injectFab(){ /* أُزيل الزر العائم: المحتوى الذكي صار مع المرفقات */ }
 function openModal(){
  if(document.getElementById('p17Overlay')){document.getElementById('p17Overlay').style.display='flex';return;}
  var ov=document.createElement('div');
@@ -118,7 +111,7 @@ function renderDict(){
         });
       });
       if(!html) html='<p>لا تعريفات.</p>';
-      html+='<p style="font-size:12px;color:#64748b;">ترجمة: <a href="https://translate.google.com/?sl=auto&tl=ar&text='+encodeURIComponent(w)+'" target="_blank" rel="noopener">Google Translate</a></p>';
+      html+='<p style="font-size:12px;color:#64748b;">ترجمة: <a href="https://translate.google.com/?sl=auto&tl=ar&text='+encodeURIComponent(w)+'" target="_blank" rel="noopener">ترجمة</a></p>';
       box.innerHTML=html;
     }).catch(function(){
       box.innerHTML='<p style="color:#dc2626;">لا توجد نتائج. <a href="https://translate.google.com/?sl=auto&tl=ar&text='+encodeURIComponent(w)+'" target="_blank" rel="noopener">ترجمة</a></p>';
@@ -168,6 +161,24 @@ function renderQr(){
  };
 }
 window.p17Open=openModal;
+function addAttachmentSource(file){
+ if(!file||!file.url)return;
+ var url=String(file.url);
+ var arr=loadSources();
+ for(var i=0;i<arr.length;i++){ if(arr[i].url===url)return; }
+ var title=file.name||'مرفق';
+ var type=/\.pdf(\?|$)/i.test(url.split('?')[0])?'pdf':(file.resourceType==='image'?'link':'video');
+ if(type==='video'&&!/youtu|video/i.test(url+title))type='link';
+ arr.unshift({title:title,url:url,type:type});
+ saveSources(arr);
+}
+window.p17OpenAttachment=function(file){
+ openModal();
+ addAttachmentSource(file);
+ renderSources();
+ switchTab('src');
+ if(typeof showToastSafe==='function')showToastSafe('أُضيف المرفق إلى المصادر');
+};
 function init(){injectFab();}
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){setTimeout(init,0);}); else setTimeout(init,0);
 })();
