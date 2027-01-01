@@ -1931,10 +1931,26 @@ async function getOrCreateScopeProfile(baseUserId, scope, term) {
     var client = await pool.connect();
     try {
         await client.query('BEGIN');
+        /* قفل لكل (مستخدم، جلسة) حتى لا يتكرر الإنشاء عند الطلبات المتوازية */
+        await client.query('SELECT pg_advisory_xact_lock($1, $2)', [baseUserId, 1000 + (k.scope === 'synthesis' ? 10 : 0) + k.term]);
+        var recheck = await client.query('SELECT profile_user_id FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, k.key]);
+        if (recheck.rows[0]) {
+            await client.query('COMMIT');
+            return recheck.rows[0].profile_user_id;
+        }
+        /* اسم فريد داخل الحساب */
+        var profName = base.name + ' · ' + label;
+        var seq = 2;
+        while (seq <= 20) {
+            var dup = await client.query('SELECT 1 FROM users WHERE account_id = $1 AND name = $2', [base.account_id, profName]);
+            if (!dup.rows[0]) break;
+            profName = base.name + ' · ' + label + ' ' + seq;
+            seq++;
+        }
         var ures = await client.query(
             `INSERT INTO users (account_id, name, password, avatar, grade, term, exam_type, school_year)
              VALUES ($1, $2, '', $3, $4, $5, $6, $7) RETURNING id`,
-            [base.account_id, base.name + ' · ' + label, base.avatar || '', base.grade || '', base.term || '', base.exam_type || '', base.school_year || '']
+            [base.account_id, profName, base.avatar || '', base.grade || '', base.term || '', base.exam_type || '', base.school_year || '']
         );
         var newId = ures.rows[0].id;
         /* نسخ بيانات المستخدم مع بداية جديدة للمكافآت والعدادات */
