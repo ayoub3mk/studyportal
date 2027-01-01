@@ -1883,6 +1883,21 @@ async function ensureScopeTable() {
                       WHERE q.base_user_id = p.base_user_id AND q.scope = p.scope || ':1'
                   )
             `);
+            /* إصلاح مرة واحدة: جلسات الجزء 45 الأولى نُسخت لها بيانات المستخدم. نفرّغ المتغير منها
+               ونُبقي «تأليفي · الثلاثي 1» (الملف القديم) كما هو. */
+            await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TIMESTAMP DEFAULT NOW())`);
+            var emptyDone = await pool.query("SELECT 1 FROM app_settings WHERE key = 'scope_profiles_empty_v1'");
+            if (!emptyDone.rows[0]) {
+                var profs = await pool.query("SELECT profile_user_id FROM user_scope_profiles WHERE scope <> 'synthesis:1'");
+                for (var pi = 0; pi < profs.rows.length; pi++) {
+                    var pid = profs.rows[pi].profile_user_id;
+                    await pool.query("UPDATE user_data SET subjects = '[]', homework = '[]', extras = '{}' WHERE user_id = $1", [pid]);
+                    await pool.query('DELETE FROM exam_results WHERE user_id = $1', [pid]);
+                    await pool.query('DELETE FROM exam_schedule WHERE user_id = $1', [pid]);
+                    await pool.query('DELETE FROM subject_coefficients WHERE user_id = $1', [pid]);
+                }
+                await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ('scope_profiles_empty_v1', '1', NOW()) ON CONFLICT (key) DO NOTHING");
+            }
         })().catch(function (e) { scopeTableReady = null; throw e; });
     }
     return scopeTableReady;
@@ -1903,9 +1918,9 @@ async function getScopeProfileId(baseUserId, scope, term) {
     return r.rows[0] ? r.rows[0].profile_user_id : null;
 }
 
-/* يرجع معرف جلسة (مراقبة/تأليفي × ثلاثي)، وينشئها أول مرة بنسخة من بيانات المستخدم.
+/* يرجع معرف جلسة (مراقبة/تأليفي × ثلاثي)، وينشئها أول مرة فارغة من البيانات المتغيرة.
    المستخدم الأصلي = البيانات الثابتة (الجدول، التحضير، الإحصائيات، المجتمع، الدروس...)
-   وكل جلسة = بياناتها المتغيرة (المواد، الواجبات، السلاسل، الملاحظات، النتائج، الفروض) */
+   وكل جلسة = بياناتها المتغيرة (المواد، الواجبات، السلاسل، الملاحظات، النتائج، الفروض) وتبدأ فارغة. */
 async function getOrCreateScopeProfile(baseUserId, scope, term) {
     var k = parseScopeKey(scope, term);
     await ensureScopeTable();
@@ -1917,16 +1932,6 @@ async function getOrCreateScopeProfile(baseUserId, scope, term) {
     }
     var base = await findUserById(baseUserId);
     if (!base) return baseUserId;
-    /* حدود الثلاثي من جدول terms (إن وُجدت) */
-    var startDate = null, endDate = null;
-    try {
-        var tr = await pool.query('SELECT start_date, end_date FROM terms WHERE term_number = $1', [k.term]);
-        if (tr.rows[0]) {
-            startDate = tr.rows[0].start_date ? String(tr.rows[0].start_date).slice(0, 10) : null;
-            endDate = tr.rows[0].end_date ? String(tr.rows[0].end_date).slice(0, 10) : null;
-        }
-    } catch (e) { }
-    var hasRange = !!(startDate && endDate);
     var label = (SCOPE_LABELS[k.scope] || k.scope) + ' · الثلاثي ' + k.term;
     var client = await pool.connect();
     try {
@@ -1953,64 +1958,13 @@ async function getOrCreateScopeProfile(baseUserId, scope, term) {
             [base.account_id, profName, base.avatar || '', base.grade || '', base.term || '', base.exam_type || '', base.school_year || '']
         );
         var newId = ures.rows[0].id;
-        /* نسخ بيانات المستخدم مع بداية جديدة للمكافآت والعدادات */
-        var dres = await client.query('SELECT * FROM user_data WHERE user_id = $1', [baseUserId]);
-        var ud = dres.rows[0] || {};
-        var extras = parseJsonField(ud.extras, {}) || {};
-        delete extras.rewards;
-        delete extras.badgeCounters;
+        /* جلسة جديدة تبدأ فارغة من البيانات المتغيرة (المواد، الواجبات، النتائج، الفروض، الإضافات) */
+        var bres = await client.query('SELECT lang, dark_mode FROM user_data WHERE user_id = $1', [baseUserId]);
+        var bd = bres.rows[0] || {};
         await client.query(
             `INSERT INTO user_data (user_id, subjects, timetable, homework, preparation, prep_checked, extras, lang, dark_mode)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [newId,
-                JSON.stringify(parseJsonField(ud.subjects, [])),
-                JSON.stringify(parseJsonField(ud.timetable, {})),
-                JSON.stringify(parseJsonField(ud.homework, [])),
-                JSON.stringify(parseJsonField(ud.preparation, {})),
-                JSON.stringify(parseJsonField(ud.prep_checked, { date: null, checked: {} })),
-                JSON.stringify(extras),
-                ud.lang || 'ar',
-                ud.dark_mode ? 1 : 0]
-        );
-        /* نسخ نتائج هذا النوع وهذه الفترة من المستخدم الأصلي (تبقى نسخة الأصل) */
-        var scopeCond = k.scope === 'synthesis'
-            ? "exam_type = 'synthesis'"
-            : "(exam_type IS NULL OR exam_type = '' OR exam_type LIKE 'control%')";
-        var termCond = '';
-        var params = [newId, baseUserId];
-        if (hasRange) {
-            termCond = ' AND exam_date >= $3::date AND exam_date <= $4::date';
-            params.push(startDate, endDate);
-        } else if (k.term !== 1) {
-            termCond = ' AND FALSE';
-        }
-        await client.query(
-            `INSERT INTO exam_results (user_id, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note)
-             SELECT $1, subject_id, subject_name, exam_type, exam_date, score, max_score, coefficient, note
-             FROM exam_results WHERE user_id = $2 AND ` + scopeCond + termCond,
-            params
-        );
-        /* نسخ معاملات المواد */
-        await client.query(
-            `INSERT INTO subject_coefficients (user_id, subject_id, coefficient)
-             SELECT $1, subject_id, coefficient FROM subject_coefficients WHERE user_id = $2
-             ON CONFLICT (user_id, subject_id) DO NOTHING`,
-            [newId, baseUserId]
-        );
-        /* نسخ الفروض الخاصة بهذه الفترة */
-        var schParams = [newId, baseUserId];
-        var schTermCond = '';
-        if (hasRange) {
-            schTermCond = ' AND exam_date >= $3::date AND exam_date <= $4::date';
-            schParams.push(startDate, endDate);
-        } else if (k.term !== 1) {
-            schTermCond = ' AND FALSE';
-        }
-        await client.query(
-            `INSERT INTO exam_schedule (user_id, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note)
-             SELECT $1, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note
-             FROM exam_schedule WHERE user_id = $2` + schTermCond,
-            schParams
+             VALUES ($1, '[]', '{}', '[]', '{}', $2, '{}', $3, $4)`,
+            [newId, JSON.stringify({ date: null, checked: {} }), bd.lang || 'ar', bd.dark_mode ? 1 : 0]
         );
         await client.query('INSERT INTO user_scope_profiles (base_user_id, scope, profile_user_id) VALUES ($1, $2, $3)', [baseUserId, k.key, newId]);
         await client.query('COMMIT');
