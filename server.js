@@ -103,18 +103,34 @@ function userAuthRequired(req, res, next) {
     if (!token) {
         return res.status(401).json({ error: 'not_authenticated' });
     }
+    var payload;
     try {
-        var payload = jwt.verify(token, JWT_SECRET);
+        payload = jwt.verify(token, JWT_SECRET);
         if (payload.type !== 'user') {
             return res.status(401).json({ error: 'wrong_token_type' });
         }
-        req.userId = payload.userId;
-        req.accountId = payload.accountId;
-        req.userName = payload.name;
-        next();
     } catch (e) {
         return res.status(401).json({ error: 'invalid_token' });
     }
+    req.baseUserId = payload.userId;
+    req.accountId = payload.accountId;
+    req.userName = payload.name;
+    /* نوع الملف: مراقبة (المستخدم الأصلي) أو تأليفي (مستخدم فرعي مستقل) */
+    var scope = String(req.headers['x-sp-scope'] || req.cookies.sp_scope || '').toLowerCase();
+    if (scope !== 'synthesis') scope = 'control';
+    req.scope = scope;
+    req.userId = payload.userId;
+    if (scope === 'synthesis' && db.getOrCreateScopeProfile) {
+        db.getOrCreateScopeProfile(payload.userId, scope).then(function (profileId) {
+            if (profileId) req.userId = profileId;
+            next();
+        }).catch(function (e) {
+            console.error('Scope profile error:', e.message);
+            next();
+        });
+        return;
+    }
+    next();
 }
 
 function setCookie(res, name, token, days) {
@@ -463,9 +479,13 @@ try { homework = JSON.parse(data.homework || '[]'); } catch (e) { homework = [];
 preparation = parseJsonField(data.preparation, {});
 prepChecked = parseJsonField(data.prep_checked, { date: null, checked: {} });
 var extras = parseJsonField(data.extras, {});       
+        var baseUser = (req.baseUserId && req.baseUserId !== user.id) ? await db.findUserById(req.baseUserId) : user;
 res.json({
     user: {
         id: user.id,
+        baseId: req.baseUserId || user.id,
+        scope: req.scope || 'control',
+        displayName: baseUser ? baseUser.name : user.name,
         name: user.name,
         avatar: user.avatar || '',
         grade: user.grade || '',

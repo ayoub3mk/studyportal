@@ -73,8 +73,9 @@ async function createUser(accountId, name, hashedPassword) {
 }
 
 async function getUsersByAccount(accountId) {
+    await ensureScopeTable();
     var result = await pool.query(
-        'SELECT id, name, avatar, grade, term, exam_type, school_year FROM users WHERE account_id = $1 ORDER BY created_at ASC',
+        'SELECT id, name, avatar, grade, term, exam_type, school_year FROM users WHERE account_id = $1 AND id NOT IN (SELECT profile_user_id FROM user_scope_profiles) ORDER BY created_at ASC',
         [accountId]
     );
     return result.rows;
@@ -113,6 +114,17 @@ async function updateUserProfile(userId, profile) {
 }
 
 async function deleteUser(userId) {
+    /* احذف ملفات النوع (تأليفي) المرتبطة بالمستخدم أولاً */
+    try {
+        await ensureScopeTable();
+        var scopeRows = await pool.query('SELECT profile_user_id FROM user_scope_profiles WHERE base_user_id = $1', [userId]);
+        await pool.query('DELETE FROM user_scope_profiles WHERE base_user_id = $1 OR profile_user_id = $1', [userId]);
+        for (var si = 0; si < scopeRows.rows.length; si++) {
+            await deleteUser(scopeRows.rows[si].profile_user_id);
+        }
+    } catch (e) {
+        console.error('delete scope profiles error:', e.message);
+    }
     /* حذف كل بيانات المستخدم المرتبطة ثم المستخدم نفسه — داخل معاملة واحدة */
     var client = await pool.connect();
     try {
@@ -146,6 +158,7 @@ async function deleteUser(userId) {
    لوحة المدير: نظرة عامة على الموقع
    ============================================================ */
 async function getAdminOverview() {
+    await ensureScopeTable();
     var out = { totals: {}, users: [] };
 
     async function count(sql) {
@@ -160,11 +173,11 @@ async function getAdminOverview() {
 
     out.totals = {
         accounts:  await count('SELECT COUNT(*)::int AS n FROM accounts'),
-        users:     await count('SELECT COUNT(*)::int AS n FROM users'),
+        users:     await count('SELECT COUNT(*)::int AS n FROM users WHERE id NOT IN (SELECT profile_user_id FROM user_scope_profiles)'),
         parents:   await count('SELECT COUNT(*)::int AS n FROM parent_accounts'),
-        newWeek:   await count("SELECT COUNT(*)::int AS n FROM users WHERE created_at > NOW() - INTERVAL '7 days'"),
-        activeDay: await count("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '1 day'"),
-        activeWeek: await count("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '7 days'")
+        newWeek:   await count("SELECT COUNT(*)::int AS n FROM users WHERE created_at > NOW() - INTERVAL '7 days' AND id NOT IN (SELECT profile_user_id FROM user_scope_profiles)"),
+        activeDay: await count("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '1 day' AND user_id NOT IN (SELECT profile_user_id FROM user_scope_profiles)"),
+        activeWeek: await count("SELECT COUNT(*)::int AS n FROM user_data WHERE updated_at > NOW() - INTERVAL '7 days' AND user_id NOT IN (SELECT profile_user_id FROM user_scope_profiles)")
     };
 
     try {
@@ -178,6 +191,7 @@ async function getAdminOverview() {
             JOIN accounts a ON a.id = u.account_id
             LEFT JOIN user_data d ON d.user_id = u.id
             LEFT JOIN user_stats s ON s.user_id = u.id
+            WHERE u.id NOT IN (SELECT profile_user_id FROM user_scope_profiles)
             ORDER BY d.updated_at DESC NULLS LAST
             LIMIT 500
         `);
@@ -1288,6 +1302,7 @@ async function getUnreadCount(userId, as) {
 
 /* قائمة المحادثات للمدير (مجموعة حسب المستخدم) */
 async function getConversationsList() {
+    await ensureScopeTable();
     var result = await pool.query(`
         SELECT 
             u.id AS user_id,
@@ -1313,6 +1328,7 @@ async function getConversationsList() {
             ORDER BY created_at DESC
             LIMIT 1
         ) m ON TRUE
+        WHERE u.id NOT IN (SELECT profile_user_id FROM user_scope_profiles)
         ORDER BY 
             COALESCE((
                 SELECT COUNT(*)::int FROM messages 
@@ -1329,6 +1345,7 @@ async function getConversationsList() {
 /* -------- 4) النشاط اليومي (للرسم البياني) -------- */
 
 async function getAdminActivity(days) {
+    await ensureScopeTable();
     days = parseInt(days, 10) || 30;
     if (days < 1) days = 1;
     if (days > 90) days = 90;
@@ -1340,6 +1357,7 @@ async function getAdminActivity(days) {
                 SELECT COUNT(DISTINCT ud.user_id)::int
                 FROM user_data ud
                 WHERE DATE(ud.updated_at) = d.day
+                  AND ud.user_id NOT IN (SELECT profile_user_id FROM user_scope_profiles)
             ), 0) AS active_users
         FROM generate_series(
             CURRENT_DATE - ($1::int - 1) * INTERVAL '1 day',
@@ -1356,29 +1374,34 @@ async function getAdminActivity(days) {
 
 /* مستخدمون جدد خلال آخر N يوم */
 async function getNewUsersCount(days) {
+    await ensureScopeTable();
     days = parseInt(days, 10) || 7;
     var result = await pool.query(`
         SELECT COUNT(*)::int AS n
         FROM users
         WHERE created_at > NOW() - ($1 || ' days')::interval
+          AND id NOT IN (SELECT profile_user_id FROM user_scope_profiles)
     `, [days]);
     return result.rows[0].n || 0;
 }
 
 /* مستخدمون معطّلون */
 async function getDisabledCount() {
+    await ensureScopeTable();
     var result = await pool.query(
-        'SELECT COUNT(*)::int AS n FROM users WHERE disabled = TRUE'
+        'SELECT COUNT(*)::int AS n FROM users WHERE disabled = TRUE AND id NOT IN (SELECT profile_user_id FROM user_scope_profiles)'
     );
     return result.rows[0].n || 0;
 }
 
 /* عدد الرسائل غير المقروءة للمدير (كل المستخدمين) */
 async function getTotalUnreadForAdmin() {
+    await ensureScopeTable();
     var result = await pool.query(`
         SELECT COUNT(*)::int AS n
         FROM messages
         WHERE sender = 'user' AND is_read = FALSE
+          AND user_id NOT IN (SELECT profile_user_id FROM user_scope_profiles)
     `);
     return result.rows[0].n || 0;
 }
@@ -1833,7 +1856,108 @@ async function focusGroupDelete(code) {
     await pool.query('DELETE FROM focus_group_rooms WHERE code = $1', [String(code).toUpperCase()]);
 }
 
+/* ============================================================
+   ملفات تعريف النوع: «مراقبة» (المستخدم الأصلي) و«تأليفي» (مستخدم فرعي)
+   كل نوع كأنه مستخدم مستقل: له بياناته ونقاطه وشاراته وسلسلته ونتائجه
+   ============================================================ */
+var SCOPE_LABELS = { control: 'مراقبة', synthesis: 'تأليفي' };
+var scopeTableReady = null;
+async function ensureScopeTable() {
+    if (!scopeTableReady) {
+        scopeTableReady = pool.query(`
+            CREATE TABLE IF NOT EXISTS user_scope_profiles (
+                base_user_id INTEGER NOT NULL,
+                scope TEXT NOT NULL,
+                profile_user_id INTEGER NOT NULL,
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                PRIMARY KEY (base_user_id, scope)
+            )
+        `).catch(function (e) { scopeTableReady = null; throw e; });
+    }
+    return scopeTableReady;
+}
+ensureScopeTable().catch(function (e) { console.error('scope table error:', e.message); });
+
+async function getScopeProfileId(baseUserId, scope) {
+    await ensureScopeTable();
+    var r = await pool.query('SELECT profile_user_id FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, scope]);
+    return r.rows[0] ? r.rows[0].profile_user_id : null;
+}
+
+/* يرجع معرف الملف الفرعي للنوع، وينشئه أول مرة بنسخة من بيانات المستخدم */
+async function getOrCreateScopeProfile(baseUserId, scope) {
+    scope = String(scope || 'control').toLowerCase();
+    if (scope !== 'synthesis') return baseUserId;
+    await ensureScopeTable();
+    var existingId = await getScopeProfileId(baseUserId, scope);
+    if (existingId) {
+        var existingUser = await findUserById(existingId);
+        if (existingUser) return existingId;
+        await pool.query('DELETE FROM user_scope_profiles WHERE base_user_id = $1 AND scope = $2', [baseUserId, scope]);
+    }
+    var base = await findUserById(baseUserId);
+    if (!base) return baseUserId;
+    var label = SCOPE_LABELS[scope] || scope;
+    var client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        var ures = await client.query(
+            `INSERT INTO users (account_id, name, password, avatar, grade, term, exam_type, school_year)
+             VALUES ($1, $2, '', $3, $4, $5, $6, $7) RETURNING id`,
+            [base.account_id, base.name + ' · ' + label, base.avatar || '', base.grade || '', base.term || '', base.exam_type || '', base.school_year || '']
+        );
+        var newId = ures.rows[0].id;
+        /* نسخ بيانات المستخدم مع بداية جديدة للمكافآت والعدادات والشارات */
+        var dres = await client.query('SELECT * FROM user_data WHERE user_id = $1', [baseUserId]);
+        var ud = dres.rows[0] || {};
+        var extras = parseJsonField(ud.extras, {}) || {};
+        delete extras.rewards;
+        delete extras.badgeCounters;
+        await client.query(
+            `INSERT INTO user_data (user_id, subjects, timetable, homework, preparation, prep_checked, extras, lang, dark_mode)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+            [newId,
+                JSON.stringify(parseJsonField(ud.subjects, [])),
+                JSON.stringify(parseJsonField(ud.timetable, {})),
+                JSON.stringify(parseJsonField(ud.homework, [])),
+                JSON.stringify(parseJsonField(ud.preparation, {})),
+                JSON.stringify(parseJsonField(ud.prep_checked, { date: null, checked: {} })),
+                JSON.stringify(extras),
+                ud.lang || 'ar',
+                ud.dark_mode ? 1 : 0]
+        );
+        /* نقل نتائج التأليفي من المستخدم الأصلي إلى ملف التأليفي */
+        await client.query("UPDATE exam_results SET user_id = $1 WHERE user_id = $2 AND exam_type = 'synthesis'", [newId, baseUserId]);
+        /* نسخ معاملات المواد */
+        await client.query(
+            `INSERT INTO subject_coefficients (user_id, subject_id, coefficient)
+             SELECT $1, subject_id, coefficient FROM subject_coefficients WHERE user_id = $2
+             ON CONFLICT (user_id, subject_id) DO NOTHING`,
+            [newId, baseUserId]
+        );
+        /* نسخ توزيع الفروض */
+        await client.query(
+            `INSERT INTO exam_schedule (user_id, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note)
+             SELECT $1, subject_id, subject_name, exam_type, exam_date, time_start, time_end, room, note FROM exam_schedule WHERE user_id = $2`,
+            [newId, baseUserId]
+        );
+        await client.query('INSERT INTO user_scope_profiles (base_user_id, scope, profile_user_id) VALUES ($1, $2, $3)', [baseUserId, scope, newId]);
+        await client.query('COMMIT');
+        return newId;
+    } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+    } finally {
+        client.release();
+    }
+}
+
 module.exports = {
+    /* ملفات النوع (مراقبة/تأليفي) */
+    ensureScopeTable: ensureScopeTable,
+    getScopeProfileId: getScopeProfileId,
+    getOrCreateScopeProfile: getOrCreateScopeProfile,
+    SCOPE_LABELS: SCOPE_LABELS,
     /* رسائل المجموعات */
     addGroupMessage: addGroupMessage,
     getGroupMessages: getGroupMessages,

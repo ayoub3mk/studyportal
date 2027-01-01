@@ -323,7 +323,7 @@ function loadUserData() {
         applyUserData(data.user);
         offlinePendingSync = false;
         offlineSaveSnapshot(data.user, false);
-        try { localStorage.setItem('sp_last_user', JSON.stringify({ userId: data.user.id, accountId: CURRENT_ACCOUNT && CURRENT_ACCOUNT.id })); } catch (e) {}
+        try { localStorage.setItem('sp_last_user', JSON.stringify({ userId: data.user.baseId || data.user.id, accountId: CURRENT_ACCOUNT && CURRENT_ACCOUNT.id })); } catch (e) {}
         offlineUpdateIndicator();
     })
     .catch(function(err) {
