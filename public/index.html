@@ -58,7 +58,7 @@ tailwind.config = {
 <meta name="apple-mobile-web-app-title" content="Study Portal">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="/css/main.css?v=33">
-<link rel="stylesheet" href="/css/wael.css?v=11">
+<link rel="stylesheet" href="/css/wael.css?v=12">
 </head>
 
 
@@ -1528,26 +1528,6 @@ tailwind.config = {
                 <button type="button" onclick="joinGroup()" class="px-3 py-2 rounded-xl bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold whitespace-nowrap">انضمام</button>
             </div>
             <div id="socialGroupsList" class="space-y-1.5"></div>
-            <div id="groupBoardBox" class="hidden mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700">
-                <div class="flex items-center justify-between mb-2">
-                    <p id="groupBoardTitle" class="text-xs font-black text-slate-900 dark:text-white"></p>
-                    <button type="button" onclick="closeGroupBoard()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div id="groupBoardList" class="space-y-1"></div>
-            </div>
-            <div id="groupChatBox" class="hidden mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40 border border-slate-200 dark:border-slate-700">
-                <div class="flex items-center justify-between mb-2">
-                    <p id="groupChatTitle" class="text-xs font-black text-slate-900 dark:text-white"></p>
-                    <button type="button" onclick="closeGroupChat()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div id="groupChatList" class="space-y-1.5 max-h-64 overflow-y-auto mb-2"></div>
-                <div class="flex gap-2">
-                    <input type="text" id="groupChatInput" maxlength="1000" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupMessage();}" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs">
-                    <button type="button" onclick="p42PickGroupImage()" title="إرسال صور" class="px-2.5 py-2 rounded-xl bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-xs font-bold"><i class="fa-solid fa-image"></i></button>
-                    <input type="file" id="p42GroupImgInput" accept="image/*" multiple class="hidden" onchange="p42GroupImageChosen(event)">
-                    <button type="button" onclick="sendGroupMessage()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap">إرسال</button>
-                </div>
-            </div>
         </div>
 
         <!-- المسابقات المباشرة -->
@@ -1867,7 +1847,7 @@ tailwind.config = {
 <script src="/js/vendor/ably.min.js"></script>
 <script>function googleTranslateElementInit(){ try { new google.translate.TranslateElement({pageLanguage:'ar', includedLanguages:'ar,fr,en', autoDisplay:false}, 'google_translate_element'); } catch(e){} }</script>
 <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit" defer></script>
-<script src="/js/app.js?v=61"></script>
+<script src="/js/app.js?v=62"></script>
 <script src="/js/p16.js?v=1"></script>
 <script src="/js/p13.js?v=2"></script>
 <script src="/js/p13b.js?v=2"></script>
@@ -3583,6 +3563,37 @@ tailwind.config = {
             </div>
         </div>
         <div id="attachmentViewerBody" class="flex-1 overflow-auto p-3 bg-slate-100 dark:bg-slate-900 flex items-center justify-center min-h-[200px]"></div>
+    </div>
+</div>
+
+<!-- ===== صفحة المجموعة الداخلية (محادثة مثل ماسنجر/إنستغرام) ===== -->
+<div id="groupChatBox" class="hidden fixed inset-0 z-[130] bg-slate-100 dark:bg-slate-900 flex flex-col">
+    <header class="flex items-center gap-2 px-2.5 py-2 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm flex-shrink-0">
+        <button type="button" onclick="closeGroupChat()" title="رجوع" class="w-9 h-9 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex-shrink-0">
+            <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        <div id="groupChatAvatar" class="w-10 h-10 rounded-full bg-emerald-600 text-white font-black flex items-center justify-center flex-shrink-0 text-base">م</div>
+        <div class="min-w-0 flex-1">
+            <p id="groupChatTitle" class="text-sm font-black text-slate-900 dark:text-white truncate"></p>
+            <p id="groupChatMeta" class="text-[10px] text-slate-500 dark:text-slate-400 truncate"></p>
+        </div>
+        <button type="button" onclick="openGroupChatBoard()" title="ترتيب المجموعة" class="w-9 h-9 rounded-full flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-slate-100 dark:hover:bg-slate-700 flex-shrink-0">
+            <i class="fa-solid fa-ranking-star"></i>
+        </button>
+    </header>
+    <div id="groupBoardBox" class="hidden gc-sheet p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+            <p id="groupBoardTitle" class="text-xs font-black text-slate-900 dark:text-white"></p>
+            <button type="button" onclick="closeGroupBoard()" class="text-slate-400 hover:text-slate-600 text-xs"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="groupBoardList" class="space-y-1"></div>
+    </div>
+    <div id="groupChatList" class="flex-1 overflow-y-auto px-3 py-3 space-y-1"></div>
+    <div class="flex items-center gap-2 p-2.5 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex-shrink-0">
+        <button type="button" onclick="p42PickGroupImage()" title="إرسال صور" class="w-10 h-10 rounded-full flex items-center justify-center bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/60 flex-shrink-0"><i class="fa-solid fa-image"></i></button>
+        <input type="file" id="p42GroupImgInput" accept="image/*" multiple class="hidden" onchange="p42GroupImageChosen(event)">
+        <input type="text" id="groupChatInput" maxlength="1000" placeholder="اكتب رسالة..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupMessage();}" class="flex-1 min-w-0 px-4 py-2.5 rounded-full border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white text-sm">
+        <button type="button" onclick="sendGroupMessage()" title="إرسال" class="w-10 h-10 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-paper-plane"></i></button>
     </div>
 </div>
 

@@ -13220,7 +13220,11 @@ function openGroupChat(id) {
     socialState.chatMessages = [];
     var box = document.getElementById('groupChatBox');
     var title = document.getElementById('groupChatTitle');
-    if (title) title.textContent = '💬 ' + (group.name || 'المجموعة');
+    if (title) title.textContent = group.name || 'المجموعة';
+    var av = document.getElementById('groupChatAvatar');
+    if (av) av.textContent = String(group.name || 'م').trim().charAt(0) || 'م';
+    var meta = document.getElementById('groupChatMeta');
+    if (meta) meta.textContent = ((group.members || []).length) + ' عضو · كود ' + (group.code || '');
     if (box) box.classList.remove('hidden');
     renderGroupChat();
     socialSubscribeGroupChannel(group.id);
@@ -13237,7 +13241,13 @@ function openGroupChat(id) {
     }, 50);
 }
 
+function openGroupChatBoard() {
+    if (!socialState.chatGroupId) return;
+    showGroupBoard(socialState.chatGroupId);
+}
+
 function closeGroupChat() {
+    closeGroupBoard();
     if (socialState.chatChannel) {
         try { socialState.chatChannel.unsubscribe(); } catch (e) { /* تجاهل */ }
     }
@@ -14734,29 +14744,70 @@ function p42GroupImageChosen(e) {
         });
     })(0);
 }
+/* الجزء 45: صفحة المجموعة الداخلية — رسائل مثل ماسنجر/إنستغرام */
+function gcTime(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    var h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+}
+function gcDayLabel(d) {
+    var now = new Date();
+    var a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var b = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var diff = Math.round((a - b) / 86400000);
+    if (diff === 0) return 'اليوم';
+    if (diff === 1) return 'أمس';
+    try { return d.toLocaleDateString('ar', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; }
+}
+function gcHash(s) {
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return h;
+}
 renderGroupChat = function() {
     var listEl = document.getElementById('groupChatList');
     if (!listEl) return;
     var myId = (typeof CURRENT_USER !== 'undefined' && CURRENT_USER) ? String(CURRENT_USER.id) : '';
     var msgs = socialState.chatMessages || [];
     if (!msgs.length) {
-        listEl.innerHTML = '<p class="text-[11px] text-slate-500 dark:text-slate-400">لا رسائل بعد. اكتب أول رسالة.</p>';
+        listEl.innerHTML = '<div class="gc-empty">💬 لا رسائل بعد.<br>اكتب أول رسالة في المجموعة.</div>';
         return;
     }
-    listEl.innerHTML = msgs.map(function(m) {
+    var colors = ['#0ea5e9', '#8b5cf6', '#f59e0b', '#ec4899', '#14b8a6', '#6366f1', '#ef4444', '#10b981'];
+    var html = '';
+    var lastDay = '', prevUser = null;
+    msgs.forEach(function(m) {
         var mine = String(m.userId) === myId;
+        var d = m.createdAt ? new Date(m.createdAt) : null;
+        var dayKey = (d && !isNaN(d.getTime())) ? (d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate()) : '';
+        if (dayKey && dayKey !== lastDay) {
+            lastDay = dayKey; prevUser = null;
+            html += '<div class="gc-day">' + escapeHtml(gcDayLabel(d)) + '</div>';
+        }
         var body = String(m.body || '');
         var imgs = '';
         var text = body.replace(/\[\[img\]\](\S+)/g, function(_, url) {
-            if (/^https:\/\//i.test(url)) imgs += '<img src="' + escapeHtml(url) + '" alt="صورة" class="mt-1 rounded-lg max-w-[200px] max-h-[200px] object-cover cursor-pointer" onclick="openAttachmentViewer({url:this.src,name:\'صورة\'},null)">';
+            if (/^https:\/\//i.test(url)) imgs += '<img src="' + escapeHtml(url) + '" alt="صورة" onclick="openAttachmentViewer({url:this.src,name:\'صورة\'},null)">';
             return '';
         }).trim();
-        return '<div class="flex ' + (mine ? 'justify-end' : 'justify-start') + '">' +
-            '<div class="max-w-[80%] px-3 py-1.5 rounded-2xl text-[11px] ' + (mine ? 'bg-emerald-600 text-white' : 'bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-600') + '">' +
-            '<div class="font-bold opacity-80 mb-0.5 text-[10px]">' + escapeHtml(m.userName || '') + '</div>' +
-            (text ? '<div class="whitespace-pre-wrap break-words">' + escapeHtml(text) + '</div>' : '') + imgs +
+        var ukey = String(m.userId || m.userName || '');
+        var first = ukey !== prevUser;
+        prevUser = ukey;
+        var uname = String(m.userName || 'مستخدم');
+        var color = colors[Math.abs(gcHash(ukey)) % colors.length];
+        var av = '';
+        if (!mine) av = first ? '<div class="gc-av" style="background:' + color + '">' + escapeHtml(uname.charAt(0)) + '</div>' : '<div class="gc-av" style="visibility:hidden"></div>';
+        html += '<div class="gc-row' + (mine ? ' mine' : '') + '">' + av +
+            '<div class="gc-bubbles">' +
+            ((!mine && first) ? '<div class="gc-name">' + escapeHtml(uname) + '</div>' : '') +
+            (text ? '<div class="gc-bub">' + escapeHtml(text) + '</div>' : '') +
+            (imgs ? '<div class="gc-bub" style="padding:4px">' + imgs + '</div>' : '') +
+            '<div class="gc-time">' + escapeHtml(gcTime(m.createdAt)) + '</div>' +
             '</div></div>';
-    }).join('');
+    });
+    listEl.innerHTML = html;
     listEl.scrollTop = listEl.scrollHeight;
 };
 

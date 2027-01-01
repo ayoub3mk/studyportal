@@ -700,3 +700,22 @@ body.print-mode #printArea { display: block; position: fixed; inset: 0; z-index:
 }
 /* النوع صار في الشريط العلوي: أخفِ أزرار النوع داخل النتائج */
 #p42TermBar, .p43-type-cards { display: none !important; }
+
+/* الجزء 45: صفحة المجموعة الداخلية (محادثة مثل ماسنجر/إنستغرام) */
+#groupChatBox { height: 100dvh; }
+#groupChatList { overscroll-behavior: contain; }
+.gc-sheet { position: absolute; top: 62px; inset-inline: 10px; z-index: 5; max-height: 60vh; overflow-y: auto; }
+.gc-day { text-align: center; font-size: 10px; font-weight: 800; color: #64748b; margin: 8px 0 4px; }
+.gc-row { display: flex; align-items: flex-end; gap: 6px; }
+.gc-row.mine { justify-content: flex-end; }
+.gc-av { width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; flex-shrink: 0; }
+.gc-bubbles { max-width: 78%; display: flex; flex-direction: column; gap: 2px; }
+.gc-bub { padding: 7px 11px; border-radius: 16px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; background: #fff; color: #1e293b; border: 1px solid #e2e8f0; border-start-start-radius: 4px; }
+.dark .gc-bub { background: #334155; color: #f1f5f9; border-color: #475569; }
+.gc-row.mine .gc-bub { background: #059669; color: #fff; border-color: #059669; border-start-start-radius: 16px; border-start-end-radius: 4px; }
+.gc-name { font-size: 10px; font-weight: 800; color: #059669; margin-bottom: 1px; }
+.dark .gc-name { color: #34d399; }
+.gc-time { font-size: 9px; color: #94a3b8; margin-top: 2px; text-align: end; }
+.gc-row.mine .gc-time { color: #d1fae5; text-align: start; }
+.gc-bub img { display: block; max-width: 220px; max-height: 220px; border-radius: 10px; margin-top: 4px; object-fit: cover; cursor: pointer; }
+.gc-empty { text-align: center; font-size: 12px; color: #64748b; padding: 30px 10px; }
