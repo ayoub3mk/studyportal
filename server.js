@@ -116,9 +116,17 @@ function userAuthRequired(req, res, next) {
     req.accountId = payload.accountId;
     req.userName = payload.name;
     /* الجلسة: مراقبة/تأليفي × الثلاثي (1..3). الأصلي = البيانات الثابتة، الفرعي = بيانات الجلسة المتغيرة */
-    var scope = String(req.headers['x-sp-scope'] || req.cookies.sp_scope || '').toLowerCase();
+    var hScope = req.headers['x-sp-scope'] || req.cookies.sp_scope || '';
+    var hTerm = req.headers['x-sp-term'] || req.cookies.sp_term || '';
+    /* طلبات من Service Worker أو غيره بلا رؤوس: نأخذ الجلسة من جسم الطلب */
+    if (!hScope && req.body && req.body.spSessionKey) {
+        var _sp = String(req.body.spSessionKey).split(':');
+        hScope = _sp[0] || '';
+        hTerm = _sp[1] || '';
+    }
+    var scope = String(hScope).toLowerCase();
     if (scope !== 'synthesis') scope = 'control';
-    var term = parseInt(req.headers['x-sp-term'] || req.cookies.sp_term || '1', 10);
+    var term = parseInt(hTerm || '1', 10);
     if (!term || term < 1 || term > 3) term = 1;
     req.scope = scope;
     req.term = term;

@@ -1886,8 +1886,11 @@ async function ensureScopeTable() {
             /* إصلاح مرة واحدة: جلسات الجزء 45 الأولى نُسخت لها بيانات المستخدم. نفرّغ المتغير منها
                ونُبقي «تأليفي · الثلاثي 1» (الملف القديم) كما هو. */
             await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TIMESTAMP DEFAULT NOW())`);
-            var emptyDone = await pool.query("SELECT 1 FROM app_settings WHERE key = 'scope_profiles_empty_v1'");
-            if (!emptyDone.rows[0]) {
+            /* v1: أول إفراغ. v2: طلبات الخدمة (SW) والتبديل السريع أعادوا كتابة بيانات قديمة في الجلسات. */
+            var emptyFlags = ['scope_profiles_empty_v1', 'scope_profiles_empty_v2'];
+            for (var fi = 0; fi < emptyFlags.length; fi++) {
+                var emptyDone = await pool.query('SELECT 1 FROM app_settings WHERE key = $1', [emptyFlags[fi]]);
+                if (emptyDone.rows[0]) continue;
                 var profs = await pool.query("SELECT profile_user_id FROM user_scope_profiles WHERE scope <> 'synthesis:1'");
                 for (var pi = 0; pi < profs.rows.length; pi++) {
                     var pid = profs.rows[pi].profile_user_id;
@@ -1896,7 +1899,7 @@ async function ensureScopeTable() {
                     await pool.query('DELETE FROM exam_schedule WHERE user_id = $1', [pid]);
                     await pool.query('DELETE FROM subject_coefficients WHERE user_id = $1', [pid]);
                 }
-                await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ('scope_profiles_empty_v1', '1', NOW()) ON CONFLICT (key) DO NOTHING");
+                await pool.query('INSERT INTO app_settings (key, value, updated_at) VALUES ($1, \'1\', NOW()) ON CONFLICT (key) DO NOTHING', [emptyFlags[fi]]);
             }
         })().catch(function (e) { scopeTableReady = null; throw e; });
     }

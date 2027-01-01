@@ -1,4 +1,4 @@
-var CACHE_NAME = 'study-portal-v83';
+var CACHE_NAME = 'study-portal-v84';
 var OFFLINE_DB_NAME = 'study-portal-offline';
 var OFFLINE_DB_VERSION = 2;
 var OFFLINE_SNAPSHOT_STORE = 'snapshots';
@@ -162,9 +162,13 @@ function offlineStorePut(storeName, value) {
 }
 
 function offlineSendAction(action) {
-    var opts = { method: action.method, credentials: 'same-origin' };
+    var opts = { method: action.method, credentials: 'same-origin', headers: {} };
+    if (action.scope) {
+        opts.headers['X-SP-Scope'] = action.scope;
+        opts.headers['X-SP-Term'] = String(action.term || 1);
+    }
     if (action.body) {
-        opts.headers = { 'Content-Type': 'application/json' };
+        opts.headers['Content-Type'] = 'application/json';
         opts.body = JSON.stringify(action.body);
     }
     return fetch(action.url, opts).then(function(r) {
@@ -182,10 +186,14 @@ function offlineFlushSnapshot() {
         var chain = Promise.resolve();
         pending.forEach(function(snap) {
             chain = chain.then(function() {
+                /* لا نرسل نسخة بلا جلسة معروفة حتى لا تُكتب في جلسة خاطئة */
+                var key = snap.body && snap.body.spSessionKey;
+                if (!key) return false;
+                var parts = String(key).split(':');
                 return fetch('/api/me', {
                     method: 'PUT',
                     credentials: 'same-origin',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-SP-Scope': parts[0] || 'control', 'X-SP-Term': parts[1] || '1' },
                     body: JSON.stringify(snap.body)
                 }).then(function(r) {
                     return r.json().catch(function() { return {}; }).then(function(d) {

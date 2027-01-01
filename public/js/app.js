@@ -2708,6 +2708,13 @@ function saveState() {
         lang: appState.lang,
         darkMode: appState.darkMode
     };
+    /* اسم الجلسة (مراقبة/تأليفي × الثلاثي): يرسله السيرفر مع الطلبات التي لا تمر عبر الواجهة (SW) */
+    try {
+        if (typeof p44GetSession === 'function') {
+            var _p44s = p44GetSession();
+            body.spSessionKey = _p44s.scope + ':' + _p44s.term;
+        }
+    } catch (e) { }
     /* حفظ نسخة محلية في IndexedDB (وضع عدم الاتصال) */
     var snapUser = offlineBuildSnapUser(body);
     offlineSaveSnapshot(snapUser, true, body);
@@ -12683,6 +12690,13 @@ function offlineQueueWrite(q) {
 
 function offlineQueueAdd(action) {
     if (!action.id) action.id = 'q_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    try {
+        if (!action.scope && typeof p44GetSession === 'function') {
+            var _q = p44GetSession();
+            action.scope = _q.scope;
+            action.term = _q.term;
+        }
+    } catch (e) { }
     var q = offlineQueueRead();
     q.push(action);
     offlineQueueWrite(q);
@@ -12697,8 +12711,12 @@ function offlineQueueFlush() {
     if (!q.length) return Promise.resolve(true);
     var action = q[0];
     var opts = { method: action.method, credentials: 'include' };
+    if (action.scope) {
+        opts.headers = { 'X-SP-Scope': action.scope, 'X-SP-Term': String(action.term || 1) };
+    }
     if (action.body) {
-        opts.headers = { 'Content-Type': 'application/json' };
+        opts.headers = opts.headers || {};
+        opts.headers['Content-Type'] = 'application/json';
         opts.body = JSON.stringify(action.body);
     }
     var hadFard = false;

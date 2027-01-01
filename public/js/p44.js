@@ -15,6 +15,7 @@ var SESSION_KEY = 'sp_profile_session_v2';
 var DEFAULT_SCOPE = 'synthesis';
 var DEFAULT_TERM = 1;
 var p44Busy = false;
+var p44Pending = null; /* جلسة قيد التبديل: تُستخدم في رؤوس الطلبات بدل المحفوظة */
 
 function p44ParseSession(v) {
     var parts = String(v || '').split(':');
@@ -51,9 +52,9 @@ window.fetch = function (input, init) {
         if (url.indexOf('/api/') === 0 || url.indexOf(location.origin + '/api/') === 0) {
             init = init ? Object.assign({}, init) : {};
             var h = new Headers(init.headers || (input && input.headers) || undefined);
-            var s = p44GetSession();
-            h.set('X-SP-Scope', s.scope);
-            h.set('X-SP-Term', String(s.term));
+            var s = p44Pending || p44GetSession();
+            if (!h.has('X-SP-Scope')) h.set('X-SP-Scope', s.scope);
+            if (!h.has('X-SP-Term')) h.set('X-SP-Term', String(s.term));
             init.headers = h;
         }
     } catch (e) { }
@@ -93,6 +94,14 @@ renderApp = function () {
     p44UpdateBar();
 };
 
+/* منع حفظ بيانات الجلسة القديمة أثناء التبديل (كان يكتبها في الجلسة الجديدة) */
+var _p44OrigSaveState = (typeof window.saveState === 'function') ? window.saveState : null;
+window.saveState = function () {
+    if (p44Busy) return Promise.resolve(false);
+    if (typeof _p44OrigSaveState !== 'function') return Promise.resolve(false);
+    return _p44OrigSaveState.apply(this, arguments);
+};
+
 /* تبديل الجلسة: مراقبة/تأليفي × الثلاثي */
 function p44SwitchSession(scope, term) {
     scope = scope === 'synthesis' ? 'synthesis' : 'control';
@@ -104,27 +113,35 @@ function p44SwitchSession(scope, term) {
     p44Busy = true;
     var finish = function (msg) {
         p44Busy = false;
+        p44Pending = null;
         p44UpdateBar();
         if (msg && typeof showToast === 'function') showToast(msg);
     };
     Promise.resolve()
-        .then(function () { return (typeof saveState === 'function') ? saveState() : null; })
+        .then(function () {
+            /* حفظ الجلسة القديمة قبل أي تغيير */
+            if (typeof _p44OrigSaveState === 'function') return _p44OrigSaveState();
+            return null;
+        })
         .catch(function () { })
         .then(function () {
-            p44SaveSession(scope, term);
-            p44UpdateBar();
+            /* لا نغيّر الجلسة المحفوظة قبل جهوزة بيانات الجلسة الجديدة،
+               حتى لا يُحفظ شيء من بيانات القديمة في الجديدة */
+            p44Pending = { scope: scope, term: term };
             return fetch('/api/me', { credentials: 'include', cache: 'no-store' })
                 .then(function (r) { return r.ok ? r.json() : null; });
         })
         .then(function (data) {
             if (!data || !data.user) {
-                p44SaveSession(cur.scope, cur.term);
                 finish('❌ تعذر تبديل الجلسة');
                 return;
             }
             if (typeof P42_TYPE_FILTER !== 'undefined') P42_TYPE_FILTER = 'all';
             if (typeof CURRENT_RESULTS_TERM !== 'undefined') CURRENT_RESULTS_TERM = 'all';
             applyUserData(data.user);
+            p44SaveSession(scope, term);
+            p44Pending = null;
+            p44Busy = false;
             p44ApplyLabels();
             p44UpdateBar();
             /* بيانات الجلسة المتغيرة: النتائج والفروض */
@@ -134,7 +151,6 @@ function p44SwitchSession(scope, term) {
             finish('✓ ' + p44SessionLabel(scope, term));
         })
         .catch(function () {
-            p44SaveSession(cur.scope, cur.term);
             finish('❌ خطأ في الاتصال');
         });
 }
